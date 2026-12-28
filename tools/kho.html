@@ -1,0 +1,134 @@
+<!DOCTYPE html>
+<html lang="vi">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Kho hình Hapitown</title>
+<style>
+*{box-sizing:border-box}
+body{margin:auto;max-width:1220px;padding:22px 16px 72px;font:15px/1.5 system-ui;background:#fff4db;color:#352239}
+header{background:#19584e;padding:22px;color:#fffbee;border:3px solid #322434;box-shadow:0 5px #322434}
+h1{margin:0;font-size:clamp(24px,5vw,36px);letter-spacing:-1px}
+header small{font-weight:bold;color:#f8cf69;letter-spacing:3px}
+p{margin:5px 0}
+nav{display:flex;gap:10px;flex-wrap:wrap;padding:14px 0;position:sticky;top:0;background:#fff4db;z-index:1}
+input,select{font:inherit;color:inherit;padding:10px;border:2px solid #352239;background:#fffdf5;border-radius:4px;min-width:0}
+input{flex:1 1 220px}select{flex:0 1 200px}
+section{margin:18px 0 30px}
+h2{font-size:20px;color:#19584e;margin:0 0 10px}
+details{scroll-margin-top:130px;margin:8px 0;background:#fffdf5;border:1px solid #d8b487;box-shadow:0 2px #dbba8d}
+summary{cursor:pointer;display:flex;align-items:center;gap:12px;padding:10px}
+summary:hover,details[open] summary{background:#ffe3a1}
+summary span{flex:1;overflow-wrap:anywhere}summary small{display:block;font-size:13px}
+summary:after{content:'＋';font-weight:bold}details[open] summary:after{content:'−'}
+summary img{width:52px;height:52px;object-fit:contain}
+img{image-rendering:pixelated}
+details div{display:grid;grid-template-columns:repeat(auto-fill,minmax(118px,1fr));gap:8px;padding:10px}
+a{color:#165249}details>a[hidden]{display:none}details>a{display:inline-block;margin:10px 12px 0}
+div a{display:grid;grid-template-rows:100px auto;font-size:12px;overflow-wrap:anywhere;text-align:center;text-decoration:none}
+div a:hover{outline:2px solid #165249}
+div img{width:100%;height:100px;object-fit:contain;background:#acbbb0}
+footer{display:flex;align-items:center;justify-content:center;gap:12px;padding:10px}
+button{cursor:pointer;padding:6px 12px;border:1px solid #19584e;background:#19584e;color:white;font:inherit;border-radius:4px}
+button:disabled{opacity:.4;cursor:default}
+div a small{color:#674727}
+[hidden]{display:none}
+</style>
+<header><small>HAPITOWN</small><h1>Kho hình và âm thanh</h1><a href="ready.html" style="color:#ffdc88">Tra hình đã xử lý ↗</a><p id="count" aria-live="polite"></p></header>
+<nav><input type="search" placeholder="Tìm gói, tệp hoặc chủ đề như đèn lồng, mèo, Tết…" aria-label="Tìm hình"><select aria-label="Nhóm hình"><option value="">Tất cả nhóm</option></select><select id="size" aria-label="Kích thước ảnh"><option value="">Mọi kích thước</option><option>16×16</option><option>32×32</option><option>48×48</option><option>64×64</option><option value="other">Kích thước khác</option></select></nav>
+<main></main>
+<script>
+const packs=/*PACKS*/
+const main=document.querySelector('main'), search=document.querySelector('input'),category=document.querySelector('select')
+function el(parent,tag,text){
+ const n=document.createElement(tag)
+ if(text!=null)n.textContent=text
+ parent.append(n)
+ return n
+}
+const url=f=>f.split('/').map(encodeURIComponent).join('/')
+const plain=t=>t.toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g,'').replace(/đ/g,'d').replace(/[-_]/g,' ')
+const size=document.querySelector('#size'),pageSize=96
+const sections=new Map()
+for(const p of packs){
+ if(!sections.has(p.group)){
+  el(category,'option',p.label).value=p.group
+  const s=el(main,'section')
+  el(s,'h2',p.label)
+  sections.set(p.group,s)
+ }
+ const d=p.node=el(sections.get(p.group),'details'),head=el(d,'summary')
+ const cover=p.images.find(f=>/\/(lion_dance_head|plum_blossom|teapot|mooncake|compass|candle|clock|drum|satay|tuk_tuk)\.png$/i.test(f))||p.images[0]
+ if(cover){const img=el(head,'img');img.loading='lazy';img.alt='';img.src=url(cover)}
+ const name=el(head,'span')
+ el(name,'b',p.pack)
+ el(name,'small',p.tags||p.label)
+ p.total=el(head,'small')
+ p.links=p.sources.map(f=>{
+  const a=el(d,'a',f.split('/').at(-1));a.href=url(f)
+  if(/\.(ogg|mp3|wav)$/i.test(f)){a.target='_blank';a.rel='noopener';a.textContent='▶ '+a.textContent}
+  return a
+ })
+ if(p.license)el(d,'a','Tài liệu kèm gói').href=url(p.license)
+ const grid=p.grid=el(d,'div')
+ const pager=p.pager=el(d,'footer')
+ const prev=el(pager,'button','‹ Trước'),label=el(pager,'span'),next=el(pager,'button','Sau ›')
+ function jump(delta){
+  p.page+=delta
+  render()
+  if(d.getBoundingClientRect().top<0)d.scrollIntoView({block:'start'})
+ }
+ prev.onclick=()=>jump(-1)
+ next.onclick=()=>jump(1)
+ p.terms=plain([p.group,p.label,p.pack,p.tags].join(' '))
+ p.paths=p.images.map((f,i)=>plain(f+' '+(p.keywords[i]||'')))
+ d.ontoggle=()=>{if(d.open&&!grid.childElementCount)render()}
+ function render(){
+  grid.replaceChildren()
+  const start=p.page*pageSize, pages=Math.ceil(p.matches.length/pageSize)
+  pager.hidden=pages<=1
+  prev.disabled=!p.page
+  next.disabled=p.page+1>=pages
+  label.textContent=(p.page+1)+' / '+pages
+  for(const i of p.matches.slice(start,start+pageSize)){
+   const f=p.images[i]
+   const a=el(grid,'a');a.title=[p.keywords[i],f].filter(Boolean).join(' · ');a.href=url(f);a.target='_blank';a.rel='noopener'
+   const img=el(a,'img');img.alt='';img.loading='lazy';img.src=a.href
+   const text=el(a,'span',f.split('/').at(-1))
+   if(p.sizes[i])el(text,'small',' · '+p.sizes[i])
+  }
+ }
+}
+function filter(){
+ let total=0,n=0,sources=0
+ for(const s of sections.values())s.hidden=true
+ const q=plain(search.value.trim())
+ for(const p of packs){
+  const whole=p.terms.includes(q)
+  p.matches=[]
+  p.page=0
+  const selected=!category.value||category.value===p.group
+  if(selected)p.images.forEach((_,i)=>{
+   const fits=size.value==='other'?!['16×16','32×32','48×48','64×64'].includes(p.sizes[i]):!size.value||p.sizes[i]===size.value
+   if(fits&&(whole||p.paths[i].includes(q)))p.matches.push(i)
+  })
+  const count=p.matches.length
+  p.grid.replaceChildren()
+  let hasSource=0
+  p.links.forEach((a,i)=>{
+   a.hidden=!!size.value||!selected||(!whole&&!plain(p.sources[i]).includes(q))
+   if(!a.hidden)hasSource++
+  })
+  p.node.hidden=!count&&!hasSource
+  p.node.open=!!q&&(count>0||hasSource>0)&&count<100
+  if(!count&&!hasSource)continue
+  if(p.node.open)p.node.ontoggle()
+  p.node.parentNode.hidden=false
+  p.total.textContent=count?count+' hình':hasSource+' tệp nguồn'
+  total+=count;sources+=hasSource;n++
+ }
+ document.getElementById('count').textContent=n?n+' gói · '+total.toLocaleString('vi-VN')+' hình · '+sources+' tệp khác':'Chưa tìm thấy tài nguyên phù hợp.'
+}
+size.onchange=category.onchange=search.oninput=filter
+filter()
+</script>
+</html>

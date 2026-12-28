@@ -1,0 +1,28 @@
+const assert=require('node:assert/strict')
+const create=require('./game')
+let state
+const restart=()=>create(require('crypto'),state,v=>state=JSON.parse(JSON.stringify(v)))
+let api=restart()
+let now=Date.parse('2026-12-24T16:59:59Z')
+Date.now=()=>now
+const join=name=>api({a:'join',name}).me.token
+const a=join('An'),b=join('Vy')
+const daily=()=>api({a:'daily',token:a})
+assert.equal(daily().me.coins,35)
+assert.throws(daily)
+now+=1000
+assert.equal(daily().me.coins,40)
+api({a:'post',body:'Hẹn nhau 5 giờ',token:a})
+const result=api({a:'quiz',question:'Thủ đô Việt Nam?',answer:'Hà Nội',token:a})
+assert.match(result.chat.at(-1).msg,/câu đố mới/)
+assert(!JSON.stringify(result).includes('Hà Nội'.toLowerCase()))
+const solve=(token,answer=' HÀ  NỘI ')=>api({a:'solve',token,answer,id:2})
+assert.throws(()=>solve(a))
+assert.throws(()=>solve(b,'abc'))
+assert.equal(solve(b).me.coins,33)
+api=restart()
+assert.throws(()=>solve(b))
+assert.throws(daily)
+assert.equal(api({token:b}).posts[0].body,'Hẹn nhau 5 giờ')
+assert.equal(api({token:b}).quizzes[0].count,1)
+console.log('OK')

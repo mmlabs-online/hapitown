@@ -1,0 +1,147 @@
+<!doctype html><html lang="vi"><meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Hapitown · Thư viện hình game</title>
+<style>
+*{box-sizing:border-box}
+body{margin:auto;max-width:1320px;background:#fff2d6;color:#36263e;padding:18px;font:15px/1.5 system-ui}
+header{background:#174e46;color:#fff4cf;padding:22px;border:3px solid #342039;box-shadow:0 5px #342039}
+h1{font-size:clamp(20px,4vw,32px);margin:6px 0}header a,header small{color:#ffdc88}
+nav{position:sticky;top:0;background:#fff2d6;display:flex;gap:8px;flex-wrap:wrap;padding:15px 0;align-items:center}
+button,input,select{font:inherit;border:2px solid #43293b;background:white;color:inherit;padding:8px;border-radius:5px}
+input{flex:1;min-width:180px}
+main{display:grid;gap:10px;grid-template-columns:repeat(auto-fill,minmax(182px,1fr))}
+button{cursor:pointer;font-weight:bold;overflow-wrap:anywhere}
+button:hover,button:focus-visible{background:#ffe49a}
+main button{display:grid;align-content:start;text-align:left;gap:5px;background:#fffdf4;box-shadow:0 2px #ab8159}
+figure{margin:0;display:grid;place-items:center;height:118px;background:repeating-conic-gradient(#bed2be 0 25%,#d0e0ce 0 50%) 0/16px 16px}
+canvas{image-rendering:pixelated;max-width:100%}
+code{color:#15594c;font-size:12px;overflow-wrap:anywhere}
+dialog{width:min(94vw,540px);background:#fff7df;color:inherit;border:3px solid #342039;border-radius:8px}
+.playback{display:flex;gap:6px;align-items:center;flex-wrap:wrap;margin-bottom:10px}
+.playback button,.playback select{padding:5px 8px}
+.playback output{font-variant-numeric:tabular-nums}
+dialog::backdrop{background:#211a2baa}
+pre{white-space:pre-wrap;overflow-wrap:anywhere;background:#183e39;color:#fff4cf;padding:12px;font-size:12px}
+#close{float:right}dialog h2{font-size:18px}dialog figure{height:180px}dialog a{color:#15594c}
+</style>
+<header><small>HAPITOWN · VIỆT NAM NHỮNG NĂM 2000</small>
+<h1>Thư viện hình game</h1>
+Chọn một hình để lấy mã, tọa độ và nguồn. <a href="index.html">Tra kho gốc ↗</a> · <a href="../../tools/studio.html">Xưởng Pixel ↗</a></header>
+<nav><input type="search" placeholder="Cáo lửa, pet/fox, đèn lồng…" aria-label="Tìm hình"><select aria-label="Nhóm"><option value="">Tất cả nhóm</option></select><label><input type="checkbox" id="animated" style="min-width:auto"> Có chuyển động</label><b aria-live="polite"></b></nav>
+<main></main>
+<dialog><button id="close">Đóng</button><h2></h2><section></section><pre></pre><button id="copy">Sao chép JSON</button></dialog>
+<script>
+const rows=/*ROWS*/
+const $=s=>document.querySelector(s),groups=$('select'),query=$('input'),main=$('main'),dialog=$('dialog')
+const slug=s=>s.replace(/([a-z0-9])([A-Z])/g,'$1 $2').toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g,'').replace(/đ/g,'d').replace(/[^a-z0-9]+/g,' ').trim()
+function el(parent,tag,text){
+ const node=document.createElement(tag)
+ if(text)node.textContent=text
+ parent.append(node)
+ return node
+}
+const cache=new Map()
+let stopPreview=()=>{}
+dialog.addEventListener('close',()=>stopPreview())
+function preview(parent,o,max,inspectMode=false){
+ const f=el(parent,'figure')
+ if(!o.file){f.textContent='〈 Vẽ bằng mã 〉';return}
+ const c=el(f,'canvas')
+ const [x,y,width,height]=o.rect
+ const a=o.animation
+ const [w,h]=a?.cell||[width,height]
+ c.width=w;c.height=h
+ c.style.width=Math.round(w*Math.min(max/h,(max*1.4)/w,6))+'px'
+ const columns=a?.columns||width/w
+ let cell=a?.idle||0, row=0
+ function paint(){
+  if(!img.naturalWidth)return
+  const g=c.getContext('2d')
+  g.clearRect(0,0,w,h)
+  g.drawImage(img,x+(cell%columns)*w,y+(row+Math.floor(cell/columns))*h,w,h,0,0,w,h)
+ }
+ if(!cache.has(o.file)){
+  const img=new Image()
+  img.src='../../'+o.file
+  cache.set(o.file,img)
+ }
+ const img=cache.get(o.file)
+ if(img.naturalWidth)paint()
+ else img.addEventListener('load',paint,{once:true})
+ if(!inspectMode||!a)return
+ const panel=el(parent,'div')
+ panel.className='playback'
+ const play=el(panel,'button','Phát'), next=el(panel,'button','Khung tiếp'), label=el(panel,'output')
+ const sequence=a.steps||Array.from({length:a.frames},(_,i)=>i)
+ const speed=a.fps||6
+ let index=Math.max(0,sequence.indexOf(cell)), timer=null
+ function show(){
+  cell=sequence[index]
+  label.textContent=(index+1)+' / '+sequence.length+' · '+Number(speed.toFixed(1))+' fps'
+  paint()
+ }
+ function pause(){
+  clearInterval(timer)
+  timer=null
+  play.textContent='Phát'
+ }
+ stopPreview=pause
+ function start(){
+  if(a.loop===false&&index===sequence.length-1)index=0
+  play.textContent='Dừng'
+  show()
+  timer=setInterval(()=>{
+   if(a.loop===false&&index===sequence.length-1)return pause()
+   index=(index+1)%sequence.length
+   show()
+  },1000/speed)
+ }
+ if(a.rows){
+  const direction=el(panel,'select')
+  direction.setAttribute('aria-label','Hướng đi')
+  const names={down:'Xuống',left:'Trái',right:'Phải',up:'Lên'}
+  for(const key of a.rows)el(direction,'option',names[key]||key)
+  direction.onchange=()=>{row=direction.selectedIndex;show()}
+ }
+ play.onclick=()=>timer===null?start():pause()
+ next.onclick=()=>{pause();index=(index+1)%sequence.length;show()}
+ show()
+ if(!window.matchMedia?.('(prefers-reduced-motion: reduce)').matches){index=0;start()}
+}
+function inspect(o){
+ $('h2').textContent=o.name
+ const section=$('section')
+ section.replaceChildren()
+ stopPreview()
+ preview(section,o,156,true)
+ if(o.recipe)el(section,'a','Mở trong Xưởng Pixel ↗').href='../../tools/studio.html#'+encodeURIComponent(JSON.stringify(o.recipe))
+ if(o.file)el(section,'a','Xem bảng hình gốc').href='../../'+o.file
+ $('pre').textContent=JSON.stringify(o,null,2)
+ $('#copy').textContent='Sao chép JSON'
+ dialog.showModal()
+}
+$('#close').onclick=()=>dialog.close()
+$('#copy').onclick=async()=>{
+ try{await navigator.clipboard.writeText($('pre').textContent);$('#copy').textContent='Đã sao chép'}
+ catch{const r=document.createRange();r.selectNodeContents($('pre'));getSelection().removeAllRanges();getSelection().addRange(r);$('#copy').textContent='Nhấn Ctrl+C hoặc ⌘C'}
+}
+for(const k of [...new Set(rows.map(o=>o.id.split('/')[0]))].sort())el(groups,'option',k).value=k
+function update(){
+ main.replaceChildren()
+ const words=slug(query.value).split(' ').filter(Boolean)
+ for(const o of rows){
+  if($('#animated').checked&&!o.animation)continue
+  if(groups.value&&!o.id.startsWith(groups.value+'/'))continue
+  const terms=slug([o.name,o.id,o.source,...o.tags].join(' ')).split(' ')
+  if(!words.every(w=>terms.includes(w)))continue
+  const b=el(main,'button')
+  preview(b,o,98);el(b,'span',o.name);el(b,'code',o.id+(o.animation?' ▶':'')+(o.local?' · Kho cục bộ':''))
+  b.onclick=()=>inspect(o)
+ }
+ $('nav b').textContent=main.childElementCount+' kết quả'
+ if(!main.childElementCount)el(main,'p','Thử từ khóa khác hoặc mở kho gốc.')
+}
+$('#animated').onchange=groups.onchange=query.oninput=update
+if(location.hash==='#effect')groups.value='effect'
+update()
+</script></html>
