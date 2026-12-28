@@ -12,7 +12,7 @@
 
 - Mỗi agent chỉ sửa trong thư mục của mình.
 - Trước khi bắt đầu việc mới: `git merge main`.
-- Xong việc: chạy hết kiểm thử, commit, rồi mới gộp vào `main`.
+- Xong việc: chạy hết kiểm thử, commit, push nhánh rồi mở PR vào `main`. Ming duyệt và merge; agent không tự gộp vào `main`. Ngoại lệ duy nhất: `/run` commit bảng việc và nhật ký trong `work/` thẳng lên `main`.
 - Chạy thử bằng `PORT=3211 node server.js` (đổi cổng theo bảng). Mỗi thư mục có dữ liệu phố riêng trong `.town.live.json`, không đưa vào git.
 - Chỉ khởi động lại máy chủ 3210 sau khi gộp vào `main`, và báo người dùng trước.
 
