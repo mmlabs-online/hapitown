@@ -664,6 +664,39 @@ Các máy cùng mạng mở `http://<IP nội bộ của máy chủ>:3210`. Dùn
 
 Trạng thái máy chủ nằm trong `.town.live.json`. Có thể chỉ định vị trí riêng bằng `TOWN_FILE`. Dừng máy chủ trước khi sao lưu hoặc khôi phục. Không chia sẻ tệp này. Dữ liệu demo cũ `.town.json` được giữ riêng. Máy chủ chạy giờ Việt Nam cho điểm danh, xổ số và bầu cử.
 
+### Lưu vào Postgres
+
+Khi đặt `DATABASE_URL`, khu phố được lưu vào Postgres thay cho tệp (`TOWN_FILE` bị bỏ qua). Với `NODE_ENV=production`, máy chủ không chạy nếu thiếu `DATABASE_URL`. Cần Node 22.
+
+```sh
+npm ci
+node db/migrate.js   # tạo bảng; chạy trước máy chủ, máy chủ không tự chạy
+node server.js
+```
+
+- Mỗi cơ sở dữ liệu chỉ có một máy chủ. Máy chủ thứ hai chờ 30 giây cho máy chủ đầu dừng, rồi thoát với lỗi.
+- Thay đổi được ghi trong vòng 1 giây. Nếu quá 30 giây không ghi được, cả phố tạm dừng và tự chạy lại khi ghi được. Người mở trang trong lúc dừng cần tải lại.
+- Máy chủ chết đột ngột thì mất phần chưa ghi: bình thường dưới 1 giây, nhiều nhất khoảng 30 giây khi đang mất kết nối. Di chuyển và chat chờ lần ghi kế tiếp mới được lưu.
+
+**Khôi phục một bản sao ngày** — `town_history` giữ 14 bản mới nhất. Mỗi bản là khu phố ở lần ghi cuối của ngày đó (giờ Việt Nam), được tạo ở lần ghi đầu tiên của ngày chơi sau. Ngày đầu tiên chưa có bản nào. Dừng máy chủ rồi sao lưu cơ sở dữ liệu ra ngoài thư mục game:
+
+```sh
+(umask 077; pg_dump -Fc "$DATABASE_URL" -f ~/hapitown-truoc-khoi-phuc.dump)
+```
+
+Không chia sẻ tệp này vì nó chứa mã phiên của mọi cư dân. Sau đó chạy trong `psql`:
+
+```sql
+select day, revision, saved_at from town_history order by day desc;
+update town_state s set state = h.state, revision = s.revision + 1, saved_at = now()
+from town_history h where s.id = 1 and h.day = 'YYYY-MM-DD';
+```
+
+Bản sao đưa cả mã phiên và lệnh phạt về ngày đó. Trước khi mở lại cho mọi người:
+
+- Đặt lại các lệnh cấm và khoá đã đặt sau ngày đó.
+- Cấp mã khôi phục mới cho cư dân đã đổi máy bằng mã khôi phục sau ngày đó. Nếu không, máy cũ của họ vào lại được còn máy mới thì không. Khi họ nhập mã mới, máy cũ bị đăng xuất.
+
 ## Các luồng nên thử
 
 1. **Nhà ở** — TTBT, điểm danh, công ích và thuê trả trước. Nhà trọ khu phố luôn có chỗ để nhóm mới bắt đầu. GM chỉnh số nhà và số phòng khách sạn. Mở Văn phòng nhà đất để thấy toàn bộ nhà, căn hộ và biệt thự. Bốn nhà trên bản đồ là lối vào danh sách này.

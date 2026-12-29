@@ -25,14 +25,18 @@ a kit upgrade never overwrites this file. Keep it short; rules themselves live i
 
 ## Prepare
 <!-- Run by /run step 0 so checks can run (install, local DB…). "None" if nothing. -->
-- None (no dependencies, no build step). Needs Node only.
+- `npm ci` (Node 22; the only dependency is `pg`, there is no build step).
+- A throwaway Postgres 16 for `db.test.js`, loopback only, port 55432:
+  `D=$(mktemp -d) && chown postgres "$D" && B=/usr/lib/postgresql/16/bin && su postgres -c "$B/initdb -D $D/data -U postgres --auth=trust && $B/pg_ctl -D $D/data -l $D/log -o '-p 55432 -c listen_addresses=127.0.0.1 -k $D' start"`
+- Then `export TEST_DATABASE_URL=postgres://postgres@127.0.0.1:55432/postgres` in the shell that runs the checks.
 
 ## Checks
 <!-- Every one must pass before a PASS. Omit a row that does not exist. -->
 | Check | Command |
 |---|---|
-| syntax | `(set -e; for f in *.js tools/*.js; do node --check "$f"; done)` |
+| syntax | `(set -e; for f in *.js tools/*.js db/*.js; do node --check "$f"; done)` |
 | test | `(set -e; for f in test.js *.test.js; do node "$f"; done)` |
+| db | `test -n "$TEST_DATABASE_URL" && node db.test.js` |
 
 Bug test level: a case in the matching `*.test.js` (plain Node script); when it cannot see the bug, a one-off scripted check recorded in impl-log.
 
@@ -45,6 +49,7 @@ Bug test level: a case in the matching `*.test.js` (plain Node script); when it 
 <!-- Mirror of `high:` in .github/risk-tiers.yml. Money, secrets, prod deploy config, mail sending, DB migrations. -->
 - `server.js` (HTTP entry point, GM key)
 - `.github/risk-tiers.yml`
+- `db/**` (migrations and the town store)
 - `.github/workflows/release*`, `.github/workflows/deploy*`, `Dockerfile` (none exist yet)
 
 `live.js` and `rules.js` are Medium on purpose (Ming, 2026-12-28): stamps are in-game money, not real money.

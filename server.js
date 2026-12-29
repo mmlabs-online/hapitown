@@ -3,16 +3,22 @@ const http = require('http'),
   zlib = require('zlib'),
   { songs, packItems } = require('./rules')
 const packed = (v, key) => (v?.[key] ? { ...v, [key]: packItems(v[key]) } : v)
-function createTownServer(file, key) {
-  const api = require('./live')(
-    fs.existsSync(file) ? JSON.parse(fs.readFileSync(file)) : null,
-    (state) => {
-      fs.writeFileSync(file + '.tmp', JSON.stringify({ ...state, users: state.users.map((u) => packed(u, 'items')) }), { mode: 0o600 })
-      fs.renameSync(file + '.tmp', file)
-    },
-    key,
-  )
-  const timer = setInterval(api.settle, 1000)
+const serialize = (state) => JSON.stringify({ ...state, users: state.users.map((u) => packed(u, 'items')) })
+const PAUSED = 'Khu phố tạm dừng để lưu dữ liệu. Vui lòng thử lại sau ít giây.'
+const fileStore = (file) => ({
+  state: fs.existsSync(file) ? JSON.parse(fs.readFileSync(file)) : null,
+  save(state) {
+    fs.writeFileSync(file + '.tmp', serialize(state), { mode: 0o600 })
+    fs.renameSync(file + '.tmp', file)
+  },
+  blocked: () => false,
+})
+// The target is the path of a town file, or a store that is already open (db/town-store.js).
+function createTownServer(target, key) {
+  const store = typeof target === 'string' ? fileStore(target) : target
+  const api = require('./live')(store.state, store.save, key)
+  // Settling pays and draws, so it waits too while the town cannot be saved.
+  const timer = setInterval(() => store.blocked() || api.settle(), 1000)
   timer.unref()
   const server = http.createServer((req, res) => {
     res.setHeader('Cache-Control', 'no-store')
@@ -150,6 +156,7 @@ function createTownServer(file, key) {
     })
     req.on('end', () => {
       try {
+        if (store.blocked()) return res.end(JSON.stringify({ error: PAUSED }))
         const ask = JSON.parse(data), reply = api(ask)
         const answer = Buffer.from(JSON.stringify(ask.pack && reply.me ? { ...reply, me: packed(reply.me, 'items') } : reply))
         // A whole town shrinks to a tenth. Small answers are not worth the work.
@@ -165,13 +172,26 @@ function createTownServer(file, key) {
   return server
 }
 module.exports = createTownServer
-if (require.main === module) {
-  const file = process.env.TOWN_FILE || __dirname + '/.town.live.json'
+async function main() {
+  const url = process.env.DATABASE_URL
+  if (!url && process.env.NODE_ENV === 'production') throw new Error('Thiếu DATABASE_URL: bản chạy thật không lưu vào tệp.')
   const key = process.env.GM_KEY || 'GM9999'
-  const server = createTownServer(file, key)
+  const target = url
+    ? await require('./db/town-store')({
+        url,
+        serialize,
+        onFatal() {
+          console.error('Một máy chủ khác đã nhận khu phố. Dừng.')
+          process.exit(1)
+        },
+      })
+    : process.env.TOWN_FILE || __dirname + '/.town.live.json'
+  const server = createTownServer(target, key)
   server.on('error', (e) => {
     console.error('Không mở được máy chủ:', e.message)
     process.exitCode = 1
+    // An open store would keep the process, and the lock, alive.
+    target.close?.()
   })
   server.listen(Number(process.env.PORT || 3210), process.env.HOST || '127.0.0.1', function () {
     console.log('Hapitown http://' + this.address().address + ':' + this.address().port)
@@ -183,3 +203,8 @@ if (require.main === module) {
     }
   })
 }
+if (require.main === module)
+  main().catch((e) => {
+    console.error(e.message)
+    process.exit(1)
+  })
