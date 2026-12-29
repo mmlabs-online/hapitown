@@ -2,7 +2,7 @@
 
 | Field | Value |
 |---|---|
-| State | PLANNING |
+| State | BLOCKED |
 | Priority | P0 |
 | Size | M |
 | Areas | architecture, security |
@@ -11,7 +11,7 @@
 | Needs Ming | — |
 | Attempts | 0 |
 | Created | 2026-12-29 |
-| Claimed by | claude@2026-12-29T09:29:55Z |
+| Claimed by | — |
 | PR | — |
 
 ## Goal
@@ -47,5 +47,12 @@ Every PR is tested automatically and the server ships as an image that can be re
 
 ## Notes / answers from Ming
 - 2026-12-29: Ming approved the migration plan and its defaults. Each ticket's own plan still needs approval.
+- Waiting for Ming: plan approval (High tier)
 
 ## Handoff
+
+### 2026-12-29 — claude — BLOCKED
+- Agent calls: 2 (software-architect ×1 130k total, planner ×1 135k total; in/out split not reported)
+- Done: consult and plan (`plan.md`, READY).
+- In progress / next: Ming approves the plan, then `/run HAP-008` implements it.
+- Gotchas: work is on `claude/great-hamilton-2squd9`, the session's mandated branch. Docker ran in the cloud container once `dockerd` was started by hand, so the image can be tried there.

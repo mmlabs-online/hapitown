@@ -16,3 +16,4 @@ Details: `docs/migration-mmlabs.md` §5 and §6. No ticket waits on these items;
 - [ ] **M-6** — Milestone B, after HAP-004 to HAP-007, HAP-011 and M-5: release, then follow the cutover guide. Create the Cloudflare hostname last.
 - [ ] **M-1** — After M-6 and HAP-002: run the playtest with at least 5 people on real devices for 30 minutes, then fill in the results sheet (`TODO.md` T-02).
 - [x] **M-7** — Approve plan for HAP-003: `work/tickets/HAP-003/plan.md` (branch `claude/great-hamilton-2squd9`). Done 2026-12-29.
+- [ ] **M-8** — Approve plan for HAP-008: `work/tickets/HAP-008/plan.md` (branch `claude/great-hamilton-2squd9`).
