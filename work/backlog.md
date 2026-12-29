@@ -18,4 +18,8 @@ This board is changed only on `main`; each ticket's `ticket.md` is the source of
 | HAP-007 | Grant GM rights by Identity role | BACKLOG | P0 | S | security | HAP-004 | plan-approval | 0 | 2026-12-29 |
 | HAP-011 | Import the old save and write the cutover guide | BACKLOG | P0 | S | db, security | HAP-003, HAP-004 | plan-approval | 0 | 2026-12-29 |
 | HAP-002 | Prepare the multi-device playtest and its measurements | BACKLOG | P0 | S | security | HAP-011 | plan-approval | 0 | 2026-12-29 |
+| BUG-001 | Fix the random failure in `live.test.js` | BACKLOG | P0 | XS | — | — | none | 0 | 2026-12-29 |
+| HAP-012 | Guide new residents through their first 3 minutes | BACKLOG | P1 | M | ui, ux | — | none | 0 | 2026-12-29 |
+| HAP-013 | Make the main windows usable on phones | BACKLOG | P1 | M | ui, ux | — | none | 0 | 2026-12-29 |
+| HAP-014 | Test the main player flow in a real browser | BACKLOG | P1 | M | architecture | HAP-008 | none | 0 | 2026-12-29 |
 | HAP-001 | Back up the town save automatically every day | BLOCKED | P0 | S | security | — | plan-approval | 0 | 2026-12-29 |
