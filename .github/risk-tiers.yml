@@ -13,6 +13,8 @@ high:
   - "Dockerfile"
   # HTTP entry point, GM key
   - "/server.js"
+  # DB migrations and the town store
+  - "db/**"
 # Agent rules (CLAUDE.md, .claude/**) stay medium on purpose: never auto-merged without Ming's "cho merge".
 low:
   - "docs/**"

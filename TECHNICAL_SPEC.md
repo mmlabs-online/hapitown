@@ -4,19 +4,19 @@ Cập nhật 26/12/2026. Tài liệu mô tả **game đang chạy thế nào**. 
 
 ## 1. Phạm vi
 
-Game web 2D cho một nhóm nhỏ, viết bằng JavaScript thuần, không có thư viện ngoài và không có bước build. Có ba cách chạy.
+Game web 2D cho một nhóm nhỏ, viết bằng JavaScript thuần, không có bước build. Thư viện ngoài duy nhất là `pg`, chỉ máy chủ dùng khi lưu vào Postgres. Có ba cách chạy.
 
 | Chế độ | Cách mở | Luật chạy ở đâu | Lưu ở đâu |
 |---|---|---|---|
 | Cá nhân | Mở `index.html` | `live.js` trong trình duyệt | localStorage, khoá `kp2kState` và `kp2kToken` |
-| Máy chủ | `node server.js` | `live.js` trên Node | `.town.live.json` hoặc `TOWN_FILE` |
+| Máy chủ | `node server.js` | `live.js` trên Node | Postgres khi có `DATABASE_URL`; nếu không, `.town.live.json` hoặc `TOWN_FILE` |
 | Demo cũ | `index.html#demo` | `game.js`, `housing.js` | Không lưu |
 
 Hai chế độ đầu dùng chung bộ luật. Demo cũ chỉ để đối chiếu, không thêm tính năng mới vào đó.
 
 **Ngoài phạm vi hiện tại** — Nhiều tiến trình máy chủ.
 
-**Đã duyệt, chưa làm** — Lưu vào Postgres chung, đăng nhập bằng mmlabs Identity và chạy công khai ở `hapitown.mmlabs.online`. Xem [kế hoạch chuyển đổi](docs/migration-mmlabs.md).
+**Đã duyệt, chưa làm** — Đăng nhập bằng mmlabs Identity và chạy công khai ở `hapitown.mmlabs.online`. Xem [kế hoạch chuyển đổi](docs/migration-mmlabs.md).
 
 ## 2. Kiến trúc
 
@@ -64,7 +64,8 @@ index.html  api(a, data) ── POST /api ──▶  server.js ──▶ live.js
 | `townmap.js` | Vị trí các lô đất, tranh bản đồ vẽ bằng mã, tìm địa điểm theo toạ độ |
 | `floating-chat.js` | Cửa sổ nổi, chat và loa phường |
 | `bag.js`, `market.js`, `housing.js`, `game.js` | Phần chủ yếu của demo cũ |
-| `server.js` | HTTP, danh sách tệp được phép phục vụ, ghi tệp trạng thái |
+| `server.js` | HTTP, danh sách tệp được phép phục vụ, ghi tệp trạng thái, tạm dừng khi kho không ghi được |
+| `db/` | Migration (`node db/migrate.js`) và kho Postgres `town-store.js`: một tiến trình ghi, gộp lần ghi, bản sao ngày |
 
 ## 3. Giao thức
 
@@ -92,7 +93,9 @@ Một điểm cuối duy nhất là `POST /api`, thân JSON tối đa 16.384 ký
 
 ## 4. Dữ liệu
 
-Trạng thái là một đối tượng JSON `w`. Các nhánh chính như sau.
+Trạng thái là một đối tượng JSON `w`. Với Postgres, cả `w` nằm trong một dòng của `town_state` (cột `json`, giữ nguyên thứ tự khoá, `items` được nén như trong tệp), và `town_history` giữ 14 bản sao ngày. `persist()` chỉ đánh dấu cần ghi; kho ghi bản mới nhất sau 500 ms, mỗi lúc một lệnh. Quá 30 giây không ghi được thì mọi hành động, kể cả `poll`, trả lỗi tạm dừng và `settle()` không chạy. Cách vận hành và khôi phục ở [README](README.md#lưu-vào-postgres).
+
+Các nhánh chính như sau.
 
 | Nhánh | Nội dung |
 |---|---|

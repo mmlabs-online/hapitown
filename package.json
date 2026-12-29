@@ -1,0 +1,10 @@
+{
+  "name": "hapitown",
+  "private": true,
+  "engines": {
+    "node": ">=22 <23"
+  },
+  "dependencies": {
+    "pg": "^8.23.1"
+  }
+}

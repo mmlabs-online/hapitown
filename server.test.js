@@ -167,11 +167,56 @@ async function test() {
     assert.equal(restored.me.coins, 35, 'five for the room, ten back for the first welcome step')
     assert.equal(restored.level, 'resident')
     assert(!restored.gm)
-    console.log('HTTP handlers, assets, sessions and persistence OK')
+    await pausedStore()
+    production()
+    console.log('HTTP handlers, assets, sessions, persistence, pause and production start OK')
   } finally {
     server?.emit('close')
     fs.rmSync(dir, { recursive: true, force: true })
   }
+}
+// While the store cannot save, nothing may change the town: not a request and not the timer.
+async function pausedStore() {
+  server.emit('close')
+  let paused = false,
+    saves = 0,
+    state
+  const realInterval = global.setInterval
+  let settle
+  global.setInterval = (fn) => {
+    settle = fn
+    return realInterval(() => {}, 1000)
+  }
+  server = create({ state: null, save: (w) => (saves++, (state = w)), blocked: () => paused }, 'special')
+  global.setInterval = realInterval
+  const { token } = (await action({ a: 'join', birth: '1999-03-03', name: 'C' })).me
+  paused = true
+  const before = JSON.stringify(state),
+    count = saves
+  const realNow = Date.now
+  Date.now = () => realNow() + 86400000
+  try {
+    for (const body of [{ a: 'poll', token }, { a: 'move', token, x: 1, y: 1 }, { a: 'join', birth: '1999-03-03', name: 'D' }])
+      assert.deepEqual(await action(body), { error: 'Khu phố tạm dừng để lưu dữ liệu. Vui lòng thử lại sau ít giây.' })
+    settle()
+    assert.equal(JSON.stringify(state), before)
+    assert.equal(saves, count)
+    paused = false
+    settle()
+    assert(saves > count, 'the timer settles again, a day later')
+  } finally {
+    Date.now = realNow
+  }
+}
+function production() {
+  const unused = path.join(dir, 'production.json')
+  const env = { ...process.env, NODE_ENV: 'production', TOWN_FILE: unused, PORT: '0' }
+  delete env.DATABASE_URL
+  const run = require('child_process').spawnSync(process.execPath, [path.join(__dirname, 'server.js')], { env, encoding: 'utf8', timeout: 10000 })
+  assert.equal(run.status, 1)
+  assert.match(run.stderr, /DATABASE_URL/)
+  assert(!run.stdout.includes('http://'))
+  assert(!fs.existsSync(unused))
 }
 test().catch((e) => {
   console.error(e)
