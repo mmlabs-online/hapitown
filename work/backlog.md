@@ -9,7 +9,7 @@ This board is changed only on `main`; each ticket's `ticket.md` is the source of
 | ID | Title | State | Priority | Size | Areas | Depends on | Gate | Attempts | Updated |
 |---|---|---|---|---|---|---|---|---|---|
 | HAP-003 | Store the town in the shared Postgres | MERGED | P0 | M | db, architecture, security | — | plan-approval | 0 | 2026-12-29 |
-| HAP-008 | Add CI, the Docker image and safe shutdown | PLANNING | P0 | M | architecture, security | HAP-003 | plan-approval | 0 | 2026-12-29 |
+| HAP-008 | Add CI, the Docker image and safe shutdown | BLOCKED | P0 | M | architecture, security | HAP-003 | plan-approval | 0 | 2026-12-29 |
 | HAP-009 | Release a version from a release branch | BACKLOG | P0 | S | security | HAP-008 | plan-approval | 0 | 2026-12-29 |
 | HAP-010 | Set up continuous deployment in the deployment repo | BACKLOG | P0 | M | architecture, security | HAP-008 | plan-approval | 0 | 2026-12-29 |
 | HAP-004 | Verify mmlabs tokens and link accounts to residents | BACKLOG | P0 | M | api, security | HAP-003 | plan-approval | 0 | 2026-12-29 |
