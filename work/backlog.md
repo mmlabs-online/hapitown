@@ -8,3 +8,5 @@ This board is changed only on `main`; each ticket's `ticket.md` is the source of
 
 | ID | Title | State | Priority | Size | Areas | Depends on | Gate | Attempts | Updated |
 |---|---|---|---|---|---|---|---|---|---|
+| HAP-001 | Back up the town save automatically every day | BACKLOG | P0 | S | security | — | plan-approval | 0 | 2026-12-29 |
+| HAP-002 | Prepare the multi-device playtest and its measurements | BACKLOG | P0 | S | security | — | plan-approval | 0 | 2026-12-29 |
