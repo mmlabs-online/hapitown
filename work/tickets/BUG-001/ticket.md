@@ -60,3 +60,4 @@
 ## Notes / answers from Ming
 
 ## Handoff
+- 2026-12-29 — claude — recorded; record PR https://github.com/mmlabs-online/hapitown/pull/4
