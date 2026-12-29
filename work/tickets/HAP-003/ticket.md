@@ -2,7 +2,7 @@
 
 | Field | Value |
 |---|---|
-| State | REVIEW |
+| State | DONE |
 | Priority | P0 |
 | Size | M |
 | Areas | db, architecture, security |
@@ -32,13 +32,13 @@ The town survives restarts and server loss because its state lives in the shared
 - Importing the old save (HAP-011).
 
 ## Acceptance criteria
-- [ ] With `DATABASE_URL` set, a restart gives back the same town.
-- [ ] A change is written within 1 second, with one write in flight and the newest state always winning.
-- [ ] A second process on the same database cannot write.
-- [ ] A 10-second database outage loses no action. After 30 seconds without a successful write, state-changing actions are refused until saving works again.
-- [ ] One copy per day is kept for 14 days.
-- [ ] Without `DATABASE_URL`, `TOWN_FILE` works as before; with `NODE_ENV=production` the server refuses to start without `DATABASE_URL`.
-- [ ] Migrations are applied once, in order, and never by the app itself.
+- [x] With `DATABASE_URL` set, a restart gives back the same town.
+- [x] A change is written within 1 second, with one write in flight and the newest state always winning.
+- [x] A second process on the same database cannot write.
+- [x] A 10-second database outage loses no action. After 30 seconds without a successful write, state-changing actions are refused until saving works again.
+- [x] One copy per day is kept for 14 days.
+- [x] Without `DATABASE_URL`, `TOWN_FILE` works as before; with `NODE_ENV=production` the server refuses to start without `DATABASE_URL`.
+- [x] Migrations are applied once, in order, and never by the app itself.
 
 ## Technical notes
 - Files: `server.js` (High), new `db/`, `package.json`, `server.test.js`.
