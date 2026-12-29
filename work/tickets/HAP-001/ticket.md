@@ -2,7 +2,7 @@
 
 | Field | Value |
 |---|---|
-| State | BACKLOG |
+| State | BLOCKED |
 | Priority | P0 |
 | Size | S |
 | Areas | security |
@@ -50,5 +50,6 @@ The town server keeps dated copies of its save on its own, so a damaged or lost 
 - Manual: follow the README steps on `PORT=3211` with test data. Never use live town data or port 3210.
 
 ## Notes / answers from Ming
+- 2026-12-29: on hold (D7). The shared Postgres already has nightly and off-machine backups. Resume only if the move to it is dropped.
 
 ## Handoff

@@ -1,14 +1,14 @@
 # Kế hoạch chuyển Hapitown sang DB chung, SSO và CI/CD của mmlabs
 
-Ngày 29/12/2026 · Trạng thái: **bản nháp, chờ Ming duyệt** · Chưa có ticket nào bắt đầu.
+Ngày 29/12/2026 · Trạng thái: **Ming đã duyệt 29/12/2026** · Ticket nằm trong `work/backlog.md`.
 
 **Kết quả cần đạt** — Người chơi mở `https://hapitown.mmlabs.online`, đăng nhập bằng tài khoản mmlabs và chơi tiếp nhân vật cũ. Dữ liệu nằm trong Postgres chung. Ra bản mới chỉ cần hai thao tác của Ming: đẩy nhánh `release/X.Y.Z` và merge PR triển khai.
 
-## 1. Giả định cần Ming chốt
+## 1. Quyết định đã chốt
 
-Kế hoạch viết theo các mặc định dưới đây. Ming chưa xác nhận.
+Ming chốt cả sáu mặc định ngày 29/12/2026 (`work/decisions.md`, D1 đến D6).
 
-| # | Điểm cần chốt | Mặc định | Nếu đổi |
+| # | Điểm | Đã chốt | Nếu sau này đổi |
 |---|---|---|---|
 | Q1 | Cách lưu | Cả phố là một khối JSON trong Postgres, có bản theo ngày | Tách bảng: phải sửa phần lớn `live.js`, cần kế hoạch riêng |
 | Q2 | Số khu phố | Một phố chung (`org_mode = none`) | Mỗi tổ chức một phố: HAP-003, 004, 005 phải làm lại phần phạm vi dữ liệu |
@@ -36,7 +36,7 @@ Trình duyệt ── đăng nhập, xin token ──▶ api.mmlabs.online (org-
 
 ## 3. Các ticket
 
-Số ticket là dự kiến. Cỡ S dưới nửa ngày công, M khoảng một ngày công.
+Cỡ S dưới nửa ngày công, M khoảng một ngày công.
 
 | Thứ tự | Ticket | Nội dung | Cỡ | Chờ |
 |---|---|---|---|---|
@@ -55,7 +55,7 @@ Số ticket là dự kiến. Cỡ S dưới nửa ngày công, M khoảng một 
 
 CI/CD làm trước SSO để lỗi triển khai lộ ra sớm, khi chưa có người chơi nào phụ thuộc.
 
-**HAP-001 (tự sao lưu)** đề xuất hoãn: Postgres chung đã sao lưu 2 giờ sáng mỗi ngày, chép ra ngoài máy và có sẵn cách khôi phục.
+**HAP-001 (tự sao lưu)** tạm hoãn (D7): Postgres chung đã sao lưu 2 giờ sáng mỗi ngày, chép ra ngoài máy và có sẵn cách khôi phục.
 
 ### HAP-003 · Lưu vào Postgres
 
@@ -125,7 +125,7 @@ Mọi bước tự động, trừ hai chỗ Ming quyết định: thời điểm
 | `.dockerignore` | Loại `.town*.json*`, `.env*`, `assets/kho`, `playtest`, `work`, kiểm thử |
 | `server.js` | `/healthz` (còn sống), `/readyz` (đã giữ khoá và ghi được DB). Khi nhận SIGTERM: ngừng nhận thao tác, ghi nốt, nhả khoá, thoát |
 | `scripts/check-image.sh` | Chạy thử image trước khi mở PR triển khai |
-| `.claude/loop.config.md`, `risk-tiers.yml` | Khai báo mục CI/CD, thêm migration và phần xác thực vào nhóm High |
+| `.claude/loop.config.md`, `risk-tiers.yml` | Khai báo mục CI/CD, thêm phần xác thực vào nhóm High (migration đã thêm ở HAP-003) |
 
 ### 4.2 Repo `deployment` (HAP-010)
 
@@ -147,7 +147,7 @@ Một PR thiết lập, **không** đặt tên nhánh `release/…` vì `pr-scop
 ## 5. Việc của Ming
 
 **Trước Mốc A**
-- [ ] Chốt Q1 đến Q6.
+- [x] Chốt Q1 đến Q6 (29/12/2026).
 - [ ] Tạo repo `mingming21400/hapitown` trên Docker Hub.
 - [ ] Thêm Actions secrets ở repo `hapitown`: `DOCKERHUB_USERNAME`, `DOCKERHUB_TOKEN`, `DEPLOY_REPO_TOKEN`.
 - [ ] Chạy `bash postgres/scripts/add-app-db.sh hapitown` trên nhánh của PR thiết lập, rồi commit.
@@ -186,7 +186,7 @@ Một PR thiết lập, **không** đặt tên nhánh `release/…` vì `pr-scop
 
 ## 8. Cần cập nhật khi thực hiện
 
-- `TECHNICAL_SPEC.md` §1 đang ghi tài khoản và công khai ra Internet là ngoài phạm vi. Sửa sau khi kế hoạch được duyệt.
+- `TECHNICAL_SPEC.md` §1 đang ghi tài khoản và công khai ra Internet là ngoài phạm vi. Đã thêm ghi chú trỏ tới kế hoạch này; mỗi ticket cập nhật phần mình đổi.
 - `README.md`, `AGENTS.md`: `main` không còn là bản đang chơi trên cổng 3210. Bản đang chơi là bản phát hành gần nhất.
 - `TODO.md`: T-03 và Q-04 được giải quyết ở Mốc B, T-04 ở Mốc A.
 

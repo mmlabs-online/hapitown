@@ -7,7 +7,7 @@
 | Size | S |
 | Areas | security |
 | Gate | plan-approval |
-| Depends on | — |
+| Depends on | HAP-011 |
 | Needs Ming | — |
 | Attempts | 0 |
 | Created | 2026-12-29 |
@@ -35,7 +35,7 @@ Give Ming a ready way to run a 30-minute session with at least 5 people on real 
 - [ ] When on, a session yields the number of requests, the number of errors, and typical and worst latency and response size as sent.
 - [ ] The output contains no session tokens, GM key, chat text or resident names.
 - [ ] With measurement off, `/api` answers are unchanged.
-- [ ] A Vietnamese guide in `playtest/` covers starting the server on the LAN with a private `GM_KEY`, joining, what to try in 30 minutes, and collecting the numbers.
+- [ ] A Vietnamese guide in `playtest/` covers opening `hapitown.mmlabs.online`, signing in, what to try in 30 minutes, and collecting the numbers.
 - [ ] A results sheet in `playtest/` has places for devices, errors, latency and response size.
 
 ## Technical notes
@@ -48,5 +48,6 @@ Give Ming a ready way to run a 30-minute session with at least 5 people on real 
 - Manual: short trial on `PORT=3211` with several browser tabs and a separate `TOWN_FILE`.
 
 ## Notes / answers from Ming
+- 2026-12-29: the session runs on the deployed version, after Milestone B (`docs/migration-mmlabs.md` §3), so the numbers include Cloudflare and Postgres.
 
 ## Handoff

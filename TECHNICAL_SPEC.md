@@ -14,7 +14,9 @@ Game web 2D cho một nhóm nhỏ, viết bằng JavaScript thuần, không có 
 
 Hai chế độ đầu dùng chung bộ luật. Demo cũ chỉ để đối chiếu, không thêm tính năng mới vào đó.
 
-**Ngoài phạm vi hiện tại** — Công khai ra Internet, nhiều tiến trình máy chủ, tài khoản và mật khẩu.
+**Ngoài phạm vi hiện tại** — Nhiều tiến trình máy chủ.
+
+**Đã duyệt, chưa làm** — Lưu vào Postgres chung, đăng nhập bằng mmlabs Identity và chạy công khai ở `hapitown.mmlabs.online`. Xem [kế hoạch chuyển đổi](docs/migration-mmlabs.md).
 
 ## 2. Kiến trúc
 

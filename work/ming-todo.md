@@ -8,4 +8,10 @@ Never write a secret value here: name the secret and where Ming puts it.
 - Review and merge the PRs that `/run` opens (`/status` lists them). Agents never merge.
 
 ## Open
-- [ ] **M-1** — Run the playtest: at least 5 people on real devices, 30 minutes together, then fill in the results sheet (`TODO.md` T-02). Do it after HAP-001 and HAP-002 are merged. No ticket waits on this.
+Details: `docs/migration-mmlabs.md` §5 and §6. No ticket waits on these items; each says when it is due.
+- [ ] **M-2** — Before the first release: create `mingming21400/hapitown` on Docker Hub; add Actions secrets `DOCKERHUB_USERNAME`, `DOCKERHUB_TOKEN`, `DEPLOY_REPO_TOKEN` to the hapitown repo. Optional: `MMLABS_RELEASE_CREDENTIAL`.
+- [ ] **M-3** — When the HAP-010 PR is open in the deployment repo: run `bash postgres/scripts/add-app-db.sh hapitown` on its branch, commit, merge, and check that `deploy-postgres` is green.
+- [ ] **M-4** — Milestone A, after HAP-009, M-2 and M-3: push `release/0.1.0` from `main`, then merge the deployment PR. Do not open a public hostname yet.
+- [ ] **M-5** — Before Milestone B: `register-app` for `hapitown` (origin `https://hapitown.mmlabs.online`, `open`, `none`; `dry_run` first); create and assign role `hapitown:gm`; allow the hostname in Turnstile.
+- [ ] **M-6** — Milestone B, after HAP-004 to HAP-007, HAP-011 and M-5: release, then follow the cutover guide. Create the Cloudflare hostname last.
+- [ ] **M-1** — After M-6 and HAP-002: run the playtest with at least 5 people on real devices for 30 minutes, then fill in the results sheet (`TODO.md` T-02).
