@@ -2,7 +2,7 @@
 
 | Field | Value |
 |---|---|
-| State | BLOCKED |
+| State | IN_PROGRESS |
 | Priority | P0 |
 | Size | M |
 | Areas | db, architecture, security |
@@ -11,7 +11,7 @@
 | Needs Ming | — |
 | Attempts | 0 |
 | Created | 2026-12-29 |
-| Claimed by | — |
+| Claimed by | claude@2026-12-29T06:36:55Z |
 | PR | — |
 
 ## Goal
@@ -53,7 +53,7 @@ The town survives restarts and server loss because its state lives in the shared
 ## Notes / answers from Ming
 - 2026-12-29: Ming approved the migration plan and its defaults. Each ticket's own plan still needs approval.
 
-Waiting for Ming: plan approval (High tier)
+- 2026-12-29: Plan approved (2026-12-29), with its four choices, in one PR.
 
 ## Handoff
 
