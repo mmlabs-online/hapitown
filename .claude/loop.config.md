@@ -87,6 +87,13 @@ Bug test level: a case in the matching `*.test.js` (plain Node script); when it 
   `on` lets `/run-batch --auto-merge` squash-merge Low-tier PRs. Medium needs Ming's per-ticket "merge approved" in the
   batch approval round; High is never merged by an agent.
 - Merge method: `squash`
+- Parallel batches: `1` — open batches allowed at the same time in this project; only Ming raises it. `2` or more: each
+  batch works in its own checkout, `.claude/worktrees/batch-<id>`, in its own session. Raise it only when two checkouts can
+  run **Prepare** and **Checks** at the same time (no shared local database, fixed port or file outside the checkout),
+  nothing they need lives in an untracked file (a new checkout has no `.env*`; agents never copy one), and the test, lint
+  and type-check tools ignore `.claude/worktrees/`.
+- Migration paths: `**/migrations/**` — comma-separated globs. Two open batches never build migrations at the same time.
+- High PR cap: `5` — while this many High ticket PRs of this project wait for Ming, no new ticket starts (`0` = no cap).
 
 ## /solo limits
 <!-- Besides ~50 lines / 3 files / High paths, /solo must stop for: -->
