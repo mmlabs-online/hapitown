@@ -2,7 +2,7 @@
 
 | Field | Value |
 |---|---|
-| State | BLOCKED |
+| State | IN_PROGRESS |
 | Priority | P0 |
 | Size | M |
 | Areas | architecture, security |
@@ -11,7 +11,7 @@
 | Needs Ming | — |
 | Attempts | 0 |
 | Created | 2026-12-29 |
-| Claimed by | — |
+| Claimed by | claude@2026-12-29T10:41:51Z |
 | PR | — |
 
 ## Goal
@@ -47,7 +47,7 @@ Every PR is tested automatically and the server ships as an image that can be re
 
 ## Notes / answers from Ming
 - 2026-12-29: Ming approved the migration plan and its defaults. Each ticket's own plan still needs approval.
-- Waiting for Ming: plan approval (High tier)
+- 2026-12-29: Plan approved (2026-12-29), with its points 1 and 2.
 
 ## Handoff
 
