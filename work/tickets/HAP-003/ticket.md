@@ -2,7 +2,7 @@
 
 | Field | Value |
 |---|---|
-| State | PLANNING |
+| State | BLOCKED |
 | Priority | P0 |
 | Size | M |
 | Areas | db, architecture, security |
@@ -11,7 +11,7 @@
 | Needs Ming | — |
 | Attempts | 0 |
 | Created | 2026-12-29 |
-| Claimed by | claude@2026-12-29T06:25:22Z |
+| Claimed by | — |
 | PR | — |
 
 ## Goal
@@ -53,4 +53,12 @@ The town survives restarts and server loss because its state lives in the shared
 ## Notes / answers from Ming
 - 2026-12-29: Ming approved the migration plan and its defaults. Each ticket's own plan still needs approval.
 
+Waiting for Ming: plan approval (High tier)
+
 ## Handoff
+
+### 2026-12-29 — claude — BLOCKED
+- Agent calls: 3 (database-optimizer ×1 sonnet 86k total, software-architect ×1 opus 74k total, planner ×1 opus 91k total; in/out split not reported)
+- Done: consult and plan (`plan.md`, Status: READY). No code written.
+- In progress / next: Ming approves the plan and its four choices; then implement on branch `claude/great-hamilton-2squd9`.
+- Gotchas: the plan's SQL has not been run; `db.test.js` must prove it. The estimate is about 850 changed lines, in one PR.
