@@ -68,3 +68,7 @@ The town survives restarts and server loss because its state lives in the shared
 - Done: implemented, reviewed (PASS, attempt 1), PR opened.
 - In progress / next: Ming reviews and merges. Then HAP-008.
 - Gotchas: two security 🟡 are open (`security-review.md`): `.gitignore` for `.env*` and dumps, and a README warning about restoring old copies.
+
+### 2026-12-29 — claude — DONE (follow-up on the PR)
+- Done: Ming asked to fix both security 🟡 before merging: `.gitignore` covers `.env*` and dumps; `README.md` gives a private dump command and warns what a restore brings back. No code changed.
+- In progress / next: Ming merges.

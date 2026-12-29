@@ -1,5 +1,12 @@
 .DS_Store
 .town*.json*
+
+# Secrets and database dumps. A dump holds every session token.
+.env*
+!.env.example
+*.dump
+*.pgdump
+
 node_modules/
 
 # Original art packs belong to their authors and stay on this machine.
