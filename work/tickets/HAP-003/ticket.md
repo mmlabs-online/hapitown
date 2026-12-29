@@ -11,8 +11,8 @@
 | Needs Ming | — |
 | Attempts | 0 |
 | Created | 2026-12-29 |
-| Claimed by | claude@2026-12-29T06:36:55Z |
-| PR | — |
+| Claimed by | — |
+| PR | https://github.com/mmlabs-online/hapitown/pull/2 |
 
 ## Goal
 The town survives restarts and server loss because its state lives in the shared mmlabs Postgres instead of a local file.
@@ -62,3 +62,9 @@ The town survives restarts and server loss because its state lives in the shared
 - Done: consult and plan (`plan.md`, Status: READY). No code written.
 - In progress / next: Ming approves the plan and its four choices; then implement on branch `claude/great-hamilton-2squd9`.
 - Gotchas: the plan's SQL has not been run; `db.test.js` must prove it. The estimate is about 850 changed lines, in one PR.
+
+### 2026-12-29 — claude — DONE
+- Agent calls: 3 (implementer ×1 98k total, reviewer ×1 68k total, security-ai-generated-code-auditor ×1 73k total; in/out split not reported)
+- Done: implemented, reviewed (PASS, attempt 1), PR opened.
+- In progress / next: Ming reviews and merges. Then HAP-008.
+- Gotchas: two security 🟡 are open (`security-review.md`): `.gitignore` for `.env*` and dumps, and a README warning about restoring old copies.
