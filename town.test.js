@@ -34,7 +34,7 @@ try{
  assert.throws(()=>buy(a,'name','gold'),/không đủ/)
  state.tax=1000
  assert.throws(()=>buy(b,'name','gold'),/đương nhiệm/)
- a('move',{area:9,x:300,y:400});assert.throws(()=>buy(a,'name','gold'),/nhà thầu/i);at(a)
+ a('move',{area:9,x:300,y:400});assert.throws(()=>buy(a,'name','gold'),/kiến trúc sư/i);at(a)
  for(const [target,key,p] of [['title','gold'],['name','constructor',1],['__proto__','gold'],['name','gold',1]])assert.throws(()=>buy(a,target,key,p))
  buy(a,'name','gold');buy(a,'name','glow');buy(a,'slogan','wave')
  let tax=1000-price('gold')-price('glow')-price('wave')
@@ -62,7 +62,7 @@ try{
  // Outdoor items follow the same rule and must be put away first.
  b('supplyBuy',{key:'bench',price:40});tax-=40
  const id=b().outdoors[0].id,offer=R.townResale(40,b().cfg)
- b('arrange',{outside:true,items:[[id,8,12,0]]})
+ b('arrange',{outside:true,items:[[id,60,32,0]]})
  assert.throws(()=>b('townSell',{id,price:offer}),/cất/)
  b('arrange',{outside:true,items:[]})
  assert.throws(()=>a('townSell',{id,price:offer}));assert.throws(()=>b('townSell',{id,price:offer+1}))
@@ -70,6 +70,12 @@ try{
  assert.throws(()=>b('townSell',{id,price:offer}))
  assert.equal(b().tax,tax);assert.equal(b().budget.resold,48+offer);assert.deepEqual(b().outdoors,[])
  assert.equal(b().budget.entries[0].amount,offer)
+ // Several of a kind go at once, the one on the square stays.
+ b('supplyBuy',{key:'bench',price:40,count:4});tax-=160
+ const pile=b().outdoors.map(o=>o.id);b('arrange',{outside:true,items:[[pile[0],60,32,0]]})
+ for(const count of [0,4,-1,1.5])assert.throws(()=>b('townSell',{id:pile[1],count,price:offer}))
+ b('townSell',{id:pile[1],count:3,price:offer});tax+=offer*3
+ assert.equal(b().tax,tax);assert.deepEqual(b().outdoors.map(o=>o.id),[pile[0]])
  // The GM can take a bad banner down.
  gm('gmLogin',{key:'gm'})
  gm('townName',{name:'Hoa Sữa',slogan:''});assert.equal(b().town.slogan,'');assert.equal(R.townTitle(b().town),'Khu phố Hoa Sữa')

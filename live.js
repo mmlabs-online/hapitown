@@ -8,12 +8,17 @@ const runTown = (() => {
     ? require('./square')
     : { room, plaza, yardObjects, tasks, yardGames, spawnInSquare, wishingWell }
   const trivia = server ? require('./trivia') : []
+  const landmarkSecrets = server ? require('./landmark-secrets') : { solved: () => false, answer: () => '', known: () => ({}) }
+  const landmarkQuiz = server ? require('./landmark-quiz') : {}
   const decor = server ? require('./decor') : townDecor
   const weekly = server ? require('./ranking') : townRanking
   const seasons = server ? require('./seasons') : townSeasons
   const events = server ? require('./events') : townEvents
   const center = server ? require('./center') : townCenter
+  const building = server ? require('./build') : townBuild
   const wonder = server ? require('./wonder') : townWonder
+  const landmark = server ? require('./landmark') : townLandmark
+  const commons = server ? require('./commons') : townCommons
   const sky = server ? require('./sky') : townSky
   const feast = server ? require('./party') : birthdayParty
   const council = server ? require('./meeting') : townMeeting
@@ -151,8 +156,13 @@ const runTown = (() => {
     const person = (id) => (Number.isInteger(id) && users[id - 1]?.id === id ? users[id - 1] : undefined)
     const lot = (id) => lots.find((l) => l.id === id)
     const uid = () => ++w.seq
-    const admins = new Set(),
+    // A GM keeps the role with the character: 'owner' runs the town, 'gm' only looks after people.
+    // gmOff hides the GM pages for somebody who wants to play as a plain resident.
+    const roles = { owner: 'Chủ phố', gm: 'GM phụ' }
+    const isGM = (u) => !!u.role && !u.gmOff,
+      isOwner = (u) => u.role === 'owner' && !u.gmOff,
       challenges = new Map()
+    let wrongKeys = { count: 0, until: 0 }
     // Revisions belong to a single server process. Old clients receive a full snapshot after restart.
     const epoch = crypto.randomUUID()
     let revision = 0,
@@ -207,7 +217,7 @@ const runTown = (() => {
       if (same.length > R.chatKeep) w.chat.splice(w.chat.indexOf(same[0]), 1)
     }
     let diary
-    const officesHeld = (u) => [u.id === w.chief && 'chief', admins.has(u.id) && 'gm'].filter(Boolean)
+    const officesHeld = (u) => [u.id === w.chief && 'chief', isGM(u) && 'gm'].filter(Boolean)
     const officeOf = (u) => R.topOffice(officesHeld(u))
     // Announcements keep the office they were made in. Ordinary chat shows the current one from the roster.
     const speaker = (u) => ({ sender: u.id, as: officeOf(u) })
@@ -238,7 +248,7 @@ const runTown = (() => {
         .slice(0, Math.max(0, w.cfg.duoWorkMost - u.duoWork.ids.length))
       for (const v of mates) {
         u.duoWork.ids.push(v.id)
-        u.coins += w.cfg.duoWork
+        u.coins += w.cfg.duoWork + landmark.bonus(w.landmarks, 'duo')
         friends.together([u.id, v.id], 'work')
       }
       return mates
@@ -317,6 +327,11 @@ const runTown = (() => {
         }
       }
     }
+    // Attendance gave far more keys than there were boxes. A number a GM chose stays.
+    if (w.cfg && w.cfg.boxGame === undefined && w.cfg.keyDaily === 25) delete w.cfg.keyDaily
+    // Day, dusk and night used to be three fixed lights.
+    if (w.cfg?.lightMode) w.cfg.skyTime ??= [-1, 720, 1050, 0][w.cfg.lightMode]
+    if (w.cfg) delete w.cfg.lightMode
     w.cfg = R.fitTables({ ...R.defaults, ...w.cfg })
     // Pay used to be a share of the budget.
     delete w.cfg.chiefRate
@@ -371,11 +386,35 @@ const runTown = (() => {
     w.outdoors ||= []
     if (!w.wideRooms) decor.widen(users)
     w.wideRooms = 1
+    if (!(w.yardTiles >= 3)) decor.pave(w.outdoors, !w.yardTiles)
     decor.upgrade(w.outdoors, R.streetSpots, true)
     for (const u of users) decor.upgrade(u.items || [], R.roomSpots, false)
+    // The square turned to the angle of the map: whoever and whatever stands where a stall is now steps aside.
+    w.drops ||= []
+    const turned = !w.isoSquare || w.yardTiles !== 3
+    if (turned) {
+      decor.resettle(w.outdoors)
+      const aside = (o, x = 'x', y = 'y') => {
+        if (!Number.isFinite(o[x]) || !Number.isFinite(o[y])) return
+        const p = square.keepInSquare(o[x], o[y])
+        o[x] = Math.round(p.x)
+        o[y] = Math.round(p.y)
+      }
+      for (const u of users) {
+        aside(u, 'sx', 'sy')
+        if (u.area === 9) aside(u)
+      }
+      w.drops.forEach((d) => aside(d))
+      w.isoSquare = 1
+      // 1: the pieces of the square stand on its paving tiles. 2: wishing well, bins, sand and tree went down to the hedge. 3: four cells to a tile.
+      w.yardTiles = 3
+    }
     // The town's name, banner and their effects outlive every chief.
     w.town = { name: '2K', slogan: '', name_look: [], slogan_look: [], ...w.town }
     w.town.owned = { name: [], slogan: [], ...w.town.owned }
+    // The four old works made way for the landmark. What was given to an unfinished level goes back.
+    for (const work of Object.values(w.works || {})) for (const [id, n] of Object.entries(work.by || {})) { const u = users.find((v) => v.id === +id); if (u) u.coins += n }
+    delete w.works
     w.contests ||= {}
     for (const e of sales) if (e.end) e.step ??= w.cfg.bidStep
     function logBudget(u,amount,what) {
@@ -472,8 +511,13 @@ const runTown = (() => {
         const o = w.outdoors[index]
         check(o.placed == null, 'Hãy cất vật tư trước.')
         const [title, price] = R.supplies[o.k]
-        const message = resell(u, b.price, R.townResale(price, w.cfg), title)
-        w.outdoors.splice(index, 1)
+        // price is for one piece. Several of the same kind can go at once, those standing on the square stay.
+        const n = integer(b.count ?? 1, 1, 500), offer = R.townResale(price, w.cfg)
+        const gone = [o, ...w.outdoors.filter((v) => v !== o && v.k === o.k && v.placed == null)].slice(0, n)
+        check(gone.length === n, 'Kho không đủ món này.')
+        check(b.price === offer, 'Giá thu mua đã thay đổi. Hãy xem lại báo giá.')
+        const message = resell(u, offer * n, offer * n, (n > 1 ? n + ' ' : '') + title)
+        w.outdoors = w.outdoors.filter((v) => !gone.includes(v))
         return message
       }
       check(Object.hasOwn(R.townTargets, b.target ?? '') && Object.hasOwn(R.flair, b.key ?? ''))
@@ -536,15 +580,16 @@ const runTown = (() => {
         const [title,price,publicItem]=R.supplies[b.key]
         check(atStation(u,publicItem?R.contractor:R.supplier),'Hãy tới gặp '+npcIn(publicItem?'contractor':'supplier')+'.')
         check(price===b.price,'Kiểm tra lại giá vật tư.')
+        const count=integer(b.count??1,1,100)
         if(publicItem) {
-          spend(u,price,'Ngoại thất · '+title)
-          w.outdoors.push({id:uid(),k:b.key})
+          spend(u,price*count,'Ngoại thất · '+times(count)+title)
+          for(let i=0;i<count;i++) w.outdoors.push({id:uid(),k:b.key})
         } else {
-          space(u,{k:b.key})
-          pay(u,price)
-          u.items.push(item(b.key))
+          spaceFor(u,{k:b.key},count)
+          pay(u,price*count)
+          for(let i=0;i<count;i++) u.items.push(item(b.key))
         }
-        return 'Đã mua '+title+'.'
+        return 'Đã mua '+times(count)+title+'.'
       }
       if (b.a==='finishBuy') {
         const finish=Object.hasOwn(decor.finishes,b.key||'')&&decor.finishes[b.key]
@@ -720,6 +765,22 @@ const runTown = (() => {
       awardItem(u, item(k))
       return ' · Nhận ' + R.goods[k][0].toLowerCase()
     }
+    // A locked box for a game won, the better the rarer.
+    function wonChest(u, rate) {
+      if (!chance(rate)) return ''
+      const n = rand(100), k = n < 60 ? 'bronze' : n < 90 ? 'silver' : 'gold'
+      awardItem(u, item(k))
+      return ' · Nhận ' + R.goods[k][0].toLowerCase()
+    }
+    // The first attendance of a holiday always brings its box, the later days sometimes.
+    function festDay(u, days, today) {
+      if (!days.length) return ''
+      const had = (u.festDays ||= {}), fresh = days.filter((k) => !(today - had[k] < 60))
+      const day = pick(fresh.length ? fresh : days)
+      if (!fresh.length && !chance(w.cfg.festDaily)) return ''
+      had[day] = today
+      return wonBox(u, day)
+    }
     function wonBox(u, day) {
       const k = Object.keys(R.festBoxes).find((key) => R.festBoxes[key] === day)
       if (!k) return ''
@@ -729,7 +790,7 @@ const runTown = (() => {
     function festPrize(day) {
       if (chance(w.cfg.festSuit)) return item(R.festSuits[day] + pick(['Hat', 'Top', 'Legs', 'Shoes', 'Back', 'Hand']))
       const roll = rand(100), grade = [0, 1, 2, 3, 4, 5][[30, 30, 20, 13, 6, 1].findIndex((v, i, all) => roll < all.slice(0, i + 1).reduce((x, y) => x + y, 0))]
-      if (chance(60)) return item(pick(Object.keys(R.festive).filter((k) => R.festive[k][3] === day)), grade)
+      if (chance(w.cfg.festPet)) return item(pick(Object.keys(R.festive).filter((k) => R.festive[k][3] === day)), grade)
       const k = pick(R.festTreats[day])
       return sealUp(item(k, R.goods[k][4] ? grade : 0))
     }
@@ -803,7 +864,7 @@ const runTown = (() => {
       const index = u.items.findIndex(o => o.k === 'lasso' && !o.broken)
       check(index >= 0, 'Bạn cần mua dây thừng ở tạp hóa.')
       space(u, animal)
-      const odds = R.catchOdds(animal.k, companion(u), w.cfg, attributes(u)[4], wonder.perk(w.works, 'reserve'))
+      const odds = R.catchOdds(animal.k, companion(u), w.cfg, attributes(u)[4], landmark.bonus(w.landmarks, 'tamer'))
       check(b.odds === odds, 'Tỉ lệ đã thay đổi, hãy chọn lại bé.')
       u.items.splice(index, 1)
       if (!chance(odds)) return 'Bé né được vòng dây! Đã dùng 1 dây thừng.'
@@ -864,7 +925,7 @@ const runTown = (() => {
           'Hãy đến gặp bác sĩ thú y.',
         )
         check(p.hp < 100, 'Bé đang khỏe mạnh.')
-        const cost = wonder.vetFee(cfg, w.works)
+        const cost = landmark.off(cfg.vetFee, w.landmarks, 'vet')
         check(b.fee === cost, 'Phí khám đã thay đổi.')
         fee(u, cost)
         p.hp = 100
@@ -893,7 +954,7 @@ const runTown = (() => {
         message = (won ? 'Thắng' : 'Thua') + ' · −' + cost + ' sức khỏe'
         xp = won ? 12 : 5
       }
-      xp = Math.round(xp * R.petPace(attributes(u)[2]))
+      xp = Math.round(xp * R.petPace(attributes(u)[2]) * (1 + landmark.bonus(w.landmarks, 'petxp') / 100))
       p.xp += xp
       message += ' · +' + xp + ' KN'
       if (p.xp >= R.petXP(p.level)) {
@@ -1168,7 +1229,7 @@ const runTown = (() => {
             )
           return 'Chúc mừng sinh nhật! Bạn nhận ' + w.cfg.birthday + ' tem, bánh, mũ và một lượt phát loa.'
         case 'meetingCall':
-          check(u.id === w.chief || admins.has(u.id), 'Chỉ Khu phố trưởng hoặc GM được gọi họp.')
+          check(u.id === w.chief || isGM(u), 'Chỉ Khu phố trưởng hoặc GM được gọi họp.')
           council.call(w, u, t, clean(b.topic || '', 80), integer(b.wait, 1, 60))
           broadcast(
             u.name + ' mời họp khu phố sau ' + b.wait + ' phút: “' + w.meeting.topic + '”. Mời bà con tới trước sân khấu!',
@@ -1183,7 +1244,7 @@ const runTown = (() => {
           council.vote(w, u, t, b.yes)
           return 'Đã ghi nhận: ' + (b.yes ? 'Đồng ý' : 'Không đồng ý') + '.'
         case 'meetingStop':
-          check(w.meeting && (u.id === w.meeting.host || admins.has(u.id)), 'Chỉ người gọi họp hoặc GM được dừng.')
+          check(w.meeting && (u.id === w.meeting.host || isGM(u)), 'Chỉ người gọi họp hoặc GM được dừng.')
           if (w.meeting.opened) {
             w.meeting.end = t
             return 'Đã chốt biểu quyết.'
@@ -1279,13 +1340,14 @@ const runTown = (() => {
         case 'bagGrow': {
           const i = integer(b.bag, 0, R.capacityKeys.length - 1)
           const level = u.bagLevels?.[i] || 0
-          check(level < R.bagSteps, 'Ngăn này đã nới hết cỡ.')
+          const more = R.bagMore(level, i, w.cfg)
+          check(more > 0, 'Ngăn này đã nới hết cỡ.')
           const cost = R.bagPrice(level, w.cfg)
           check(b.price === cost, 'Giá nới túi đã thay đổi. Hãy xem lại.')
           pay(u, cost)
           u.bagLevels ||= R.capacityKeys.map(() => 0)
           u.bagLevels[i]++
-          return 'Đã nới ngăn ' + R.bags[i] + ' · thêm ' + R.bagStep[i] + ' chỗ.'
+          return 'Đã nới ngăn ' + R.bags[i] + ' · thêm ' + more + ' chỗ.'
         }
         case 'extend': {
           const l = staying(u)
@@ -1348,7 +1410,7 @@ const runTown = (() => {
           return 'Lô tô gọi số ' + result + (result === b.number ? ' · Trúng 15 tem!' : ' · Hẹn lượt sau!')
         }
         case 'fine': {
-          check((admins.has(u.id) || !server) && v && clean(b.text))
+          check((isGM(u) || !server) && v && clean(b.text))
           pay(v, w.policy.fine)
           w.tax += w.policy.fine
           w.fines ||= []
@@ -1360,6 +1422,7 @@ const runTown = (() => {
             user: v.id,
             amount: w.policy.fine,
           })
+          noteGM(u, 'Lập biên bản ' + v.name + ' · ' + w.policy.fine + ' tem · ' + clean(b.text), t)
           return 'Đã lập biên bản.'
         }
         case 'appeal':
@@ -1372,18 +1435,209 @@ const runTown = (() => {
             f.due = gameTime(t) + 72 * HOUR
             return 'Đã gửi khiếu nại.'
           }
-          check((admins.has(u.id) || !server) && f.appeal)
+          check((isGM(u) || !server) && f.appeal)
           f.closed = clean(b.text)
           f.refund = b.refund === true
           if (f.refund) {
             person(f.user).coins += f.amount
             w.tax = Math.max(0, w.tax - f.amount)
           }
+          noteGM(u, 'Trả lời khiếu nại của ' + person(f.user).name + (f.refund ? ' · hoàn ' + f.amount + ' tem' : ''), t)
           return 'Đã trả lời.'
         }
         default:
           throw Error('Không có thao tác này.')
       }
+    }
+    const gmActions = ['config', 'npcNames', 'townName', 'appoint', 'rain', 'restore', 'gmCreate', 'gmEdit', 'gmPresence', 'gmJudge', 'gmSky', 'gmLandmark', 'gmHotel', 'gmFigure', 'gmShow', 'gmClearTests', 'gmSceneNames', 'gmDig', 'gmRole']
+    function noteGM(u, text, t) {
+      w.gmLog ||= []
+      w.gmLog.unshift({ at: t, by: u.name, id: u.id, text })
+      w.gmLog.length = Math.min(300, w.gmLog.length)
+    }
+    function gmAction(u, b, t, a, v, c) {
+      if (a === 'gmRole') {
+        check(v && !v.gone && !v.test, 'Không tìm thấy cư dân.')
+        check(v !== u, 'Không thể tự đổi quyền của mình.')
+        check(b.role === 'gm' || b.role === '', 'Quyền không hợp lệ.')
+        check((v.role || '') !== b.role, 'Quyền không có gì thay đổi.')
+        const had = roles[v.role]
+        if (b.role) v.role = b.role
+        else delete v.role
+        delete v.gmOff
+        delete w.recovery[v.id]
+        inform(v, 'gm', b.role ? 'Bạn được giao làm GM phụ. Mở Sổ phố → Điều hành khu phố để bắt đầu.' : 'Quyền ' + had + ' của bạn đã được thu lại.')
+        return b.role ? v.name + ' giờ là GM phụ.' : 'Đã thu quyền ' + had + ' của ' + v.name + '.'
+      }
+      if (a === 'gmCreate') return createTests(b.count)
+      if (a === 'appoint') {
+        check(b.id === 0 || v, 'Không tìm thấy cư dân.')
+        return appoint(b.id === 0 ? null : v, u)
+      }
+      if (a === 'townName') {
+        check(typeof b.name === 'string')
+        const slogan = b.slogan === undefined ? w.town.slogan : sloganText(b.slogan)
+        // Typing the whole "Khu phố ..." works too.
+        const name = b.name.normalize('NFC').replace(/\s+/g, ' ').trim().replace(/^khu phố( |$)/i, '')
+        check(name && name.length <= R.townNameMax, 'Tên khu phố cần từ 1 đến ' + R.townNameMax + ' ký tự.')
+        if (name !== w.town.name) {
+          w.town.name = name
+          say('Khu phố', 'Từ hôm nay phố mình mang tên ' + R.townTitle(w.town) + '!')
+        }
+        if (slogan !== w.town.slogan) hang(slogan, 'Ban quản lý')
+        return 'Đã lưu biển hiệu ' + R.townTitle(w.town) + '.'
+      }
+      if (a === 'npcNames') {
+        check(b.names && typeof b.names === 'object' && !Array.isArray(b.names))
+        const names = {}
+        for (const role of Object.keys(R.npcs)) {
+          const value = b.names[role] ?? ''
+          check(typeof value === 'string' && value.trim().length <= R.npcNameMax, 'Tên NPC tối đa ' + R.npcNameMax + ' ký tự.')
+          // The dot separates the name from the job on a sign.
+          check(!value.includes('·'), 'Tên NPC không dùng dấu ·.')
+          const name = clean(value.replace(/\s+/g, ' '), R.npcNameMax)
+          if (name && name !== R.npcs[role][0]) names[role] = name
+        }
+        const all = Object.keys(R.npcs).map((role) => R.npcName(names, role).toLowerCase())
+        check(new Set(all).size === all.length, 'Hai NPC không thể trùng tên.')
+        check(!users.some((x) => Object.values(names).some((n) => plainName(n) === plainName(x.name))), 'Tên này đang là tên của một cư dân.')
+        w.npc = names
+        return 'Đã lưu tên NPC.'
+      }
+      if (a === 'gmEdit') return editResident(v?.gone ? null : v, b)
+      if (a === 'gmShow') {
+        const old = w.show && seasons.shows[w.show.key]
+        if (b.key) {
+          check(typeof b.key === 'string' && Object.hasOwn(seasons.shows, b.key), 'Không có sự kiện này.')
+          check(w.show?.key !== b.key, 'Sự kiện này đang diễn ra.')
+        } else check(old, 'Không có sự kiện nào đang mở.')
+        // Opening the same event twice in a day is one event, so nobody collects its gifts twice.
+        w.show = b.key ? { key: b.key, start: w.date } : null
+        const host = events.host(gameTime(t), w.show)
+        w.guest = host?.id
+        for (const x of users) meetGuest(x, host)
+        const now = w.show && seasons.shows[b.key]
+        eventNotice('airFestival', 'Loa phường', now ? now.icon + ' ' + now.name + ' đã bắt đầu ở sân khu phố! Ghé giữa sân nhận quà' + (now.guest ? ' và gặp ' + host.name : '') + ' nhé.' : old.icon + ' ' + old.name + ' đã khép lại. Cảm ơn bà con đã tham gia!')
+        return now ? 'Đã mở ' + now.name + '.' : 'Đã kết thúc ' + old.name + '.'
+      }
+      if (a === 'gmSky') {
+        // Takes effect at once and leaves every other setting alone.
+        const weather = integer(b.weather, 0, sky.modes.length - 1)
+        const time = integer(b.time, -1, 1440)
+        const season = integer(b.season, 0, sky.seasonKeys.length - 1)
+        w.cfg.weatherMode = weather
+        w.cfg.seasonMode = season
+        w.cfg.skyTime = time
+        return weather || season || time >= 0 ? 'Đã đổi bầu trời của khu phố.' : 'Bầu trời đã trở lại bình thường.'
+      }
+      if (a === 'gmHotel') {
+        // The auction itself opens with the next tick of the town.
+        const l = lots.find((v) => v.id === b.id && v.kind === 'hotel' && !v.closed)
+        check(l, 'Không tìm thấy khách sạn.')
+        check(!l.owner, 'Khách sạn đang có người kinh doanh.')
+        check(!l.listing, 'Phiên đấu giá đang mở rồi.')
+        delete l.retry
+        return 'Đang mở phiên đấu giá ' + name(l) + '.'
+      }
+      if (a === 'gmLandmark') {
+        // Puts any landmark on the plot at once, with any number of stars. The choice of the chief stays unused.
+        const state = (w.landmarks ||= { spot: null, term: null, built: {}, sites: {} }), { key } = b
+        if (key === '') {
+          check(state.spot, 'Ô landmark đang trống.')
+          restSite(state, t)
+          state.spot = null
+          return 'Đã dọn trống ô landmark. Các landmark đã mở khoá vẫn được giữ.'
+        }
+        check(landmark.known(key), 'Không có landmark này.')
+        const level = integer(b.level, 1, landmark.MOST)
+        if (state.spot !== key) restSite(state, t)
+        state.spot = key
+        state.built[key] = { at: t, chief: '', names: [], ...state.built[key], level }
+        delete state.sites[key]
+        return 'Đã đặt ' + landmark.kinds[key].name + ' ' + '★'.repeat(level) + ' ở giữa khu phố.'
+      }
+      if (a === 'gmDig') {
+        w.cfg.digLevel = integer(b.level, 0, square.yardGames.digBoards.length - 1)
+        const [name, n] = square.yardGames.digBoards[w.cfg.digLevel]
+        return 'Đào cát đã chuyển sang mức ' + name + ' · ' + n + '×' + n + ' ô.'
+      }
+      if (a === 'gmSceneNames') {
+        check(typeof b.on === 'boolean')
+        w.cfg.sceneNames = +b.on
+        return b.on ? 'Đã hiện tên cảnh vật trên sân.' : 'Đã ẩn tên cảnh vật trên sân.'
+      }
+      if (a === 'gmFigure') {
+        const names = { figure: 'Nhân vật trên sân', npcFigure: 'NPC trên sân', petFigure: 'Thú cưng', itemFigure: 'Vật phẩm trên sân' }
+        const key = b.of ?? 'figure'
+        check(typeof key === 'string' && Object.hasOwnProperty.call(names, key))
+        const [, , low, high] = R.config[key]
+        w.cfg[key] = integer(b.size, low, high)
+        return names[key] + ' giờ cỡ x' + String(w.cfg[key] / 100).replace('.', ',') + '.'
+      }
+      if (a === 'gmJudge') return warden.judge(u, v, b, t)
+      if (a === 'gmClearTests') return warden.removeTests(u, t)
+      if (a === 'gmPresence') {
+        check(typeof b.online === 'boolean')
+        const all = b.all === true && b.id === undefined
+        check(all || (b.all === undefined && v?.test), 'Chỉ áp dụng cho nhân vật test.')
+        const targets = all ? users.filter((x) => x.test) : [v]
+        check(all || !warden.banned(v, t), v?.name + ' đang bị khoá.')
+        for (const target of targets) {
+          target.testOnline = b.online
+          if (b.online && !connected(target)) placeTest(target)
+        }
+        return (
+          (all ? targets.length + ' nhân vật test' : v.name) + (b.online ? ' đã online.' : ' đã offline.')
+        )
+      }
+      if (a === 'restore')
+        check(
+          w.audit.some((x) => x.id === b.id),
+          'Bản lưu không còn tồn tại.',
+        )
+      if (a === 'rain') {
+        check(
+          !w.rain &&
+            Array.isArray(b.keys) &&
+            b.keys.length &&
+            b.keys.every(
+              (k) => typeof k === 'string' && R.goods[k]?.[0] && !['tem', 'ring', 'medal'].includes(k),
+            ),
+        )
+        if (b.petGrade != null) {
+          check(b.keys.every((k) => R.pets.includes(k)))
+          integer(b.petGrade, 0, 5)
+        }
+        w.rain = {
+          petGrade: b.petGrade,
+          keys: b.keys,
+          batch: c.batch,
+          left: b.waves === undefined ? c.waves : integer(b.waves, 1, 50),
+          next: t + integer(b.delay, 0, 86400) * 1000,
+          gap: c.gap,
+        }
+        return 'Đã lên lịch Mưa vật phẩm.'
+      }
+      const cfg = settings(
+        a === 'config' ? b.cfg : R.fitTables({ ...R.defaults, ...w.audit.find((x) => x.id === b.id).cfg }),
+      )
+      if (a === 'restore') {
+        // Older versions never shrink the town below what residents use now.
+        for (const [kind, [count, rooms]] of Object.entries(R.homeStock)) {
+          cfg[count] = Math.max(cfg[count], standing(kind).filter(busy).length)
+          if (rooms) cfg[rooms] = Math.max(cfg[rooms], c[rooms])
+        }
+      }
+      for (const x of users)
+        R.capacityKeys.forEach((k, i) => check(R.bagLimit(x, i, cfg) >= used(x, i), 'Sức chứa thấp hơn số ô đang dùng.'))
+      checkStock(cfg)
+      w.audit.unshift({ id: uid(), at: t, by: u.name, cfg: w.cfg })
+      w.audit.length = Math.min(20, w.audit.length)
+      w.cfg = cfg
+      setClock()
+      if (!w.budgetStarted) w.dailyPool = cfg.firstPool
+      expand()
+      return 'Đã cập nhật cấu hình.'
     }
     // Set once the playground below is ready.
     let hexed = () => false
@@ -1419,6 +1673,7 @@ const runTown = (() => {
       R.suitBonus(u.items.filter((o) => o.worn && !o.broken).map((o) => o.k), w.cfg).forEach((n, i) => (a[i] += n))
       if (fullSet(u)) for (let i = 0; i < a.length; i++) a[i] += w.cfg.relicSet
       if (u.title === 'Giáo sư đầu ngõ') a[2] += 3
+      landmark.abilities.forEach((k, i) => (a[i] += landmark.bonus(w.landmarks, k)))
       for (const effect of u.tonics || []) if (effect.end > Date.now()) a[effect.stat] += effect.points
       for (const x of u.training) if (x.end > gameTime()) a[x.stat]++
       const total = a.map((v, i) => Math.min(u.base[i] + w.cfg.maxBonus, 100, Math.max(0, v)))
@@ -1427,7 +1682,8 @@ const runTown = (() => {
     }
     function drop(o, x, y, by = 0) {
       const at = Date.now()
-      w.drops.push({ o, x, y, by, at, expiresAt: R.isSouvenir(o) ? null : at + w.cfg.dropMinutes * 60000 })
+      ;({ x, y } = square.keepInSquare(x, y))
+      w.drops.push({ o, x: Math.round(x), y: Math.round(y), by, at, expiresAt: R.isSouvenir(o) ? null : at + w.cfg.dropMinutes * 60000 })
     }
     // Things exactly alike share one place in the bag, up to pileMax of them. What waits on the market still keeps its place.
     // extra are things about to come in, without is one about to leave.
@@ -1470,7 +1726,7 @@ const runTown = (() => {
       for (let i = 0; i < n; i++) awardItem(u, item(key))
       return ' · Nhận ' + (n > 1 ? n + ' ' : '') + R.flowers[key][0].toLowerCase()
     }
-    const wonFlower = (u, key) => (chance(w.cfg.flowerGame) ? pluck(u, key) : '') + wonKey(u, w.cfg.keyGame)
+    const wonFlower = (u, key) => (chance(w.cfg.flowerGame) ? pluck(u, key) : '') + wonKey(u, w.cfg.keyGame) + wonChest(u, w.cfg.boxGame)
     const plantBed = ['daisy', 'daisy', 'daisy', 'sunflower', 'sunflower', 'rose']
     const times = (n) => (n > 1 ? n + ' × ' : '')
     function space(u, o, replace) {
@@ -1521,6 +1777,7 @@ const runTown = (() => {
     }
     // Best results of the four games in the square by week, month and year. Each list starts afresh in its time.
     const spanNames = { week: 'tuần', month: 'tháng', year: 'năm' }
+    const topBox = { week: 'platinum', month: 'diamond' }
     function rollTops(at) {
       const day = new Date(at + 7 * HOUR).toISOString().slice(0, 10)
       const from = { week: date(diaries.monday(Math.floor((at + 7 * HOUR) / DAY))), month: day.slice(0, 7), year: day.slice(0, 4) }
@@ -1545,7 +1802,13 @@ const runTown = (() => {
         next[span] = { from: from[span], best: {} }
         const leaders = Object.entries(old?.best || {}).filter(([, v]) => person(v.id))
         if (leaders.length)
-          broadcast('🏆 Dẫn đầu trò giữa sân ' + spanNames[span] + ' qua: ' + leaders.map(([k, v]) => seasons.sites[k][1] + ' · ' + person(v.id).name + ' ' + v.points + ' điểm').join(', ') + '. Bảng mới bắt đầu!', npc('quiz'))
+          broadcast('🏆 Dẫn đầu trò giữa sân ' + spanNames[span] + ' qua: ' + leaders.map(([k, v]) => seasons.sites[k][1] + ' · ' + person(v.id).name + ' ' + v.points + ' điểm').join(', ') + '. ' + (topBox[span] ? 'Mỗi người nhận một ' + R.goods[topBox[span]][0].toLowerCase() + '. ' : '') + 'Bảng mới bắt đầu!', npc('quiz'))
+        // One box each, also for somebody who leads two games.
+        if (topBox[span])
+          for (const id of new Set(leaders.map(([, v]) => v.id))) {
+            awardItem(person(id), item(topBox[span]))
+            inform(person(id), 'gift', '🏆 Bạn dẫn đầu trò giữa sân ' + spanNames[span] + ' qua. Phần thưởng: ' + R.goods[topBox[span]][0].toLowerCase() + '.', 'bag')
+          }
       }
       w.centerTops = next
       return turned
@@ -1570,11 +1833,14 @@ const runTown = (() => {
         old.buffs = [...(old.buffs || []), ...fresh.slice(0, more)]
       }
     }
-    // Fusion: the first thing climbs one step, the other two are used up. When it fails the first one stays as it was.
+    // Fusion: the first thing climbs one step, the others are used up. When it fails the first one stays as it was.
     function fuseAction(u, b, given) {
-      const main = given[0], next = wonder.above(main), cost = wonder.fuseFee(main, w.cfg, w.works)
-      check(given.every((o) => wonder.same(o) === wonder.same(main)), 'Dung hợp cần 3 món cùng loại, cùng phẩm.')
+      const main = given[0], next = wonder.above(main), cost = wonder.fuseFee(main, w.cfg, landmark.bonus(w.landmarks, 'shrine'))
+      const rest = given.slice(1)
       check(next, 'Món này đã ở bậc cao nhất.')
+      check(rest.every((o) => wonder.bone(o) || wonder.same(o) === wonder.same(main)), 'Dung hợp cần các món cùng loại.')
+      check(!rest.some((o) => wonder.higher(main, o)), 'Nguyên liệu không được cao hơn món chính.')
+      check(rest.every((o) => wonder.goes(main, o)), 'Hũ xương cá chỉ dùng được cho đồ mặc, xe và thú cưng.')
       let clover
       if (b.clover) {
         check(Object.hasOwn(R.clovers, b.clover), 'Không có loại cỏ này.')
@@ -1583,7 +1849,7 @@ const runTown = (() => {
       }
       check(b.price === cost, 'Phí đã thay đổi. Hãy xem lại.')
       check(u.coins >= cost, 'Bạn chưa đủ tem.')
-      const odds = wonder.fuseOdds(main, attributes(u)[0], b.clover, w.cfg).total
+      const odds = wonder.fuseOdds(main, attributes(u)[0], b.clover, w.cfg, landmark.bonus(w.landmarks, 'fuse')).total
       const won = chance(odds)
       pay(u, cost)
       const gone = [...given.slice(1), ...(clover ? [clover] : [])]
@@ -1608,18 +1874,20 @@ const runTown = (() => {
         wonder: { o: made, fuse: true, won },
       }
     }
-    // Three things go into the well and one comes back.
+    // A few things go into the well and one comes back.
     function wellAction(u, b) {
-      check(atStation(u, R.genie), 'Hãy đến Giếng Thần cạnh cổng sân.')
-      check(Array.isArray(b.ids) && b.ids.length === wonder.NEED && new Set(b.ids).size === wonder.NEED, 'Hãy chọn đủ ' + wonder.NEED + ' món.')
+      check(atStation(u, R.genie), 'Hãy đến Giếng Thần ở bên phải cổng sân.')
+      const lead = Array.isArray(b.ids) && u.items.find((o) => o.id === b.ids[0])
+      const need = b.a === 'wellFuse' && lead && R.goods[lead.k] ? wonder.need(lead, w.cfg) : wonder.NEED
+      check(Array.isArray(b.ids) && b.ids.length === need && new Set(b.ids).size === need, 'Hãy chọn đủ ' + need + ' món.')
       const given = b.ids.map((id) => u.items.find((o) => o.id === id))
       check(given.every((o) => o && wonder.accepts(o)), 'Đồ đang dùng, đồ hỏng và kỷ vật không ném xuống giếng được.')
       if (b.a === 'wellFuse') return fuseAction(u, b, given)
-      const cost = wonder.offerFee(given, w.cfg, w.works)
+      const cost = wonder.offerFee(given, w.cfg, landmark.bonus(w.landmarks, 'shrine'))
       check(b.price === cost, 'Phí đã thay đổi. Hãy xem lại.')
       check(u.coins >= cost, 'Bạn chưa đủ tem.')
       const grade = wonder.draw(wonder.offerOdds(given), rand(10000))
-      const pets = given.every((o) => R.pets.includes(o.k))
+      const pets = wonder.pets(given)
       const made = grade === 5 && !pets && chance(w.cfg.offerRelic) ? item(pick(R.relics)) : sealUp(item(pick(wonder.pool(given, rand(100))), grade))
       pay(u, cost)
       for (const o of given) forget(o)
@@ -1629,6 +1897,24 @@ const runTown = (() => {
       const what = label(made) + ' · ' + R.gradeName(made)
       if (made.grade >= 4) say(npc('genie'), '✨ ' + u.name + ' vừa nhận ' + what + ' từ giếng!')
       return { feedback: 'Giếng trao lại ' + what + ' · −' + cost + ' tem.' + (kept ? '' : ' Túi đầy, quà nằm ở mục đồ chờ nhận.'), wonder: { o: made, fuse: false, won: true } }
+    }
+    // Taken apart: the thing drops a whole grade and loses the points its three stars gave, and bones are left over.
+    function splitAction(u, b) {
+      check(atStation(u, R.genie), 'Hãy đến Giếng Thần ở bên phải cổng sân.')
+      const o = u.items.find((o) => o.id === b.id)
+      check(o && wonder.accepts(o), 'Đồ đang dùng, đồ hỏng và kỷ vật không phân rã được.')
+      check(wonder.below(o), 'Món này không phân rã được.')
+      check(b.grade === o.grade, 'Món đồ đã thay đổi. Hãy xem lại.')
+      const before = R.gradeName(o)
+      o.grade--
+      o.plus = Math.max(0, (o.plus || 0) - wonder.STARS * wonder.starGain(o))
+      if (!o.plus) delete o.plus
+      const bones = Array.from({ length: wonder.BONES }, () => item('fishBone')), kept = fits(u, bones)
+      for (const v of bones) awardItem(u, v)
+      return {
+        feedback: 'Đã phân rã ' + label(o) + ': ' + before + ' → ' + R.gradeName(o) + ' và ' + wonder.BONES + ' hũ xương cá.' + (kept ? '' : ' Túi đầy, phần còn lại nằm ở mục đồ chờ nhận.'),
+        wonder: { o, split: true, won: true },
+      }
     }
     function smashEgg(u, b, t) {
       const egg = u.items.find((o) => o.id === b.id)
@@ -1644,27 +1930,319 @@ const runTown = (() => {
       if (pet.grade >= 4 || tier === 4) say('Tiệm thú cưng', '🐾 ' + u.name + ' đập trứng ra ' + label(pet) + ' · ' + R.grades[pet.grade] + '!')
       return { feedback: 'Trứng nở ra ' + label(pet) + ' · T' + tier + ' · ' + R.grades[pet.grade] + '!', wonder: { o: pet, egg: egg.k } }
     }
-    function giveWork(u, b) {
-      const kind = Object.hasOwn(wonder.kinds, b.key) && wonder.kinds[b.key]
-      check(kind, 'Không có công trình này.')
-      const work = ((w.works ||= {})[b.key] ||= { level: 0, given: 0, by: {}, honours: [] })
-      const cost = wonder.workCost(work.level, w.cfg)
-      check(cost, 'Công trình đã hoàn thiện.')
-      const amount = Math.min(integer(b.amount, 1, 1000000), Math.max(1, cost - work.given))
-      pay(u, amount)
-      work.given += amount
-      work.by[u.id] = (work.by[u.id] || 0) + amount
-      u.month.donate += amount
-      award(u, donationBadge, amount)
-      if (w.chief === u.id) best(u, 2, u.month.donate)
-      if (work.given < cost) return 'Đã góp ' + amount + ' tem cho ' + kind.name + '. Cảm ơn bạn!'
-      const names = Object.entries(work.by).sort((x, y) => y[1] - x[1]).map(([id]) => person(+id)?.name).filter(Boolean).slice(0, 5)
-      work.level++
-      work.given = 0
-      work.by = {}
-      work.honours[work.level - 1] = names
-      broadcast('🎉 Khánh thành ' + kind.name + ' cấp ' + work.level + '! ' + kind.say(wonder.perk(w.works, b.key)) + '. Ghi công: ' + names.join(', ') + '.', npc('police'), 'airProject')
-      return kind.name + ' đã lên cấp ' + work.level + '!'
+    // The landmark on the plot is picked by the chief, as often in a term as the GM allows, then paid by the budget and the residents and raised in shifts.
+    const termNow = () => w.chief + ':' + w.chiefFrom
+    // How often this chief may still pick. Towns saved before the count had one pick for each term.
+    const picksLeft = (state) => Math.max(0, w.cfg.landmarkPicks - (state.term === termNow() ? state.picks ?? 1 : 0))
+    function openSite(state, key, level, t) {
+      // A landmark with all its stars is only restored, for the price of the first one, to look for its hidden task again.
+      const need = landmark.needs(key, landmark.level(state, key) === level ? 1 : level, w.cfg)
+      return (state.sites[key] = { level, need, given: 0, work: 0, by: {}, tally: landmark.newTally(), from: t, until: t + need.days * DAY })
+    }
+    const nameOf = (key, level) => landmark.kinds[key].name + (level > 1 ? ' cấp ' + level : '')
+    // When money and shifts are both there. The days may still have to pass.
+    function filled(now, t) {
+      if (now.given >= now.need.tem && now.work >= now.need.work) now.full ??= now.rest ?? t
+    }
+    // A site that leaves the plot stops its clock. Back on the plot it goes on from there, for the tasks that ask for hours.
+    function restSite(state, t) {
+      const now = landmark.site(state)
+      if (now) now.rest ??= t
+    }
+    function wakeSite(state, t) {
+      const now = landmark.site(state)
+      if (!now?.rest) return
+      const away = t - now.rest
+      if (now.full === undefined) now.from += away
+      now.until += away
+      if (now.last) now.last += away
+      delete now.rest
+    }
+    // Shifts on the site, with what the hidden tasks ask about them: how, when and in what weather.
+    function addWork(u, now, n, t, how) {
+      const game = gameTime(t), { hour } = sky.parts(game), tally = (now.tally ||= landmark.newTally())
+      const add = Math.min(n, now.need.work - now.work)
+      now.work += add
+      now.last = t
+      ;(now.by[u.id] ||= [0, 0])[1] += add
+      if (how === 'perfect') tally.perfect++
+      if (how === 'slow') tally.slow += add
+      if (hour >= 21 || hour < 5) tally.night += add
+      if (hour >= 5 && hour < 8) tally.dawn += add
+      // The real Dragon Bridge breathes fire at nine on weekend evenings. The clock of the town is UTC+7.
+      if (hour >= 21 && hour < 22 && [0, 6].includes(new Date(game + 7 * 3600000).getUTCDay())) tally.fire = (tally.fire || 0) + add
+      if (['rain', 'snow'].includes(sky.weatherAt(game, w.cfg.weatherMode, w.clock?.speed, w.cfg.seasonMode || seasons.shows[w.show?.key]?.season))) tally.wet += add
+      if (seasons.today(game, w.show).length || events.host(game, w.show)) tally.fest += add
+      const day = (tally.days[w.date] ||= [])
+      if (!day.includes(u.id)) day.push(u.id)
+      filled(now, t)
+      return thank(u, now)
+    }
+    // A box for everybody who reaches a good share of a site.
+    function thank(u, now) {
+      const paid = (now.paid ||= {}), mine = landmark.share(now, u.id)
+      let words = ''
+      while (landmark.thanks[paid[u.id] || 0]?.[0] <= mine) {
+        const gift = item(landmark.thanks[paid[u.id] || 0][1])
+        paid[u.id] = (paid[u.id] || 0) + 1
+        awardItem(u, gift)
+        words += ' 🎁 Quà góp công: ' + label(gift) + (u.items.includes(gift) ? '.' : ' (trong đồ chờ nhận).')
+      }
+      return words
+    }
+    // The special gift, once: by the hidden task or by the answers of the town.
+    function foundSecret(key, t, words) {
+      const built = w.landmarks.built[key]
+      if (!built || built.secret) return
+      built.secret = t
+      broadcast('✨ ' + words + '! Buff đặc biệt cho cả phố: ' + landmark.special(key) + '.', npc('police'), 'airProject')
+    }
+    // The goal grows with the town: so many right answers for every resident with a home who came by this week.
+    // A small town still needs a few people.
+    const quizGoal = () => Math.max(5, users.filter((u) => !u.test && !u.gone && status(u) === 'resident' && Date.now() - u.seen < 7 * DAY).length) * w.cfg.landmarkQuizEach
+    const quizDone = (key) => landmark.points(w.landmarks, key) >= quizGoal()
+    const quizWords = (key) => 'Cả phố đã đủ ' + quizGoal() + ' điểm đố vui về ' + landmark.kinds[key].name
+    // Questions about the landmark on the plot. No clock: looking things up is welcome.
+    function quizLandmark(u, b, t) {
+      const state = w.landmarks, key = state?.spot, list = key && landmarkQuiz[key]
+      check(list, 'Chưa có landmark nào để đố vui.')
+      const ask = () => {
+        const left = landmark.open(state, key, u.id, w.date, w.cfg.landmarkQuizDaily)
+        if (!left.length) return delete u.landmarkAsk, null
+        if (u.landmarkAsk?.key !== key || !left.includes(u.landmarkAsk.q)) {
+          const order = [0, 1, 2, 3]
+          for (let i = 3; i; i--) { const j = rand(i + 1); [order[i], order[j]] = [order[j], order[i]] }
+          u.landmarkAsk = { key, q: left[0], order }
+        }
+        const { q, order } = u.landmarkAsk
+        return { key, q, text: list[q][0], options: order.map((i) => list[q][1][i]) }
+      }
+      if (b.a === 'landmarkAsk') return { feedback: '', quiz: { next: ask() } }
+      const now = u.landmarkAsk
+      check(now && now.key === key && now.q === b.q && landmark.open(state, key, u.id, w.date, w.cfg.landmarkQuizDaily).includes(now.q), 'Câu đố đã đổi. Hãy mở lại.')
+      const right = now.order[integer(b.pick, 0, 3)] === 0, [, [answer], more] = list[now.q]
+      const mine = (((state.quiz ||= {})[key] ||= {})[u.id] ||= { right: [], wrong: [], day: 0, today: 0 })
+      if (mine.day !== w.date) Object.assign(mine, { day: w.date, wrong: [], today: 0 })
+      mine.today = (mine.today || 0) + 1
+      mine[right ? 'right' : 'wrong'].push(now.q)
+      delete u.landmarkAsk
+      const tem = right ? w.cfg.landmarkQuizTem : 0
+      u.coins += tem
+      if (quizDone(key)) foundSecret(key, t, quizWords(key))
+      // After a wrong pick the answer stays secret: finding it out is the point of the game.
+      return { feedback: '', quiz: { right, ...(right && { answer, more }), tem, next: ask() } }
+    }
+    function raiseLandmark(u, b, t) {
+      const state = (w.landmarks ||= { spot: null, term: null, built: {}, sites: {} })
+      const call = (now, key, words) => broadcast('🏗️ ' + words + ' ' + nameOf(key, now.level) + '! Cần ' + now.need.tem.toLocaleString('vi-VN') + ' tem và ' + now.need.work + ' công. Khi xong: ' + landmark.say(key, now.level) + '.', npc('police'), 'airProject')
+      // The plan is on the map itself, so the chief decides from anywhere.
+      if (b.a === 'landmarkPick' || b.a === 'landmarkUpgrade') check(u.id === w.chief, 'Chỉ khu phố trưởng đương nhiệm được quyết định landmark.')
+      if (b.a === 'landmarkPick') {
+        const { key } = b
+        check(landmark.known(key), 'Không có landmark này.')
+        check(state.spot !== key, landmark.kinds[key].name + ' đang ở giữa khu phố rồi.')
+        check(picksLeft(state), 'Nhiệm kỳ này bạn đã hết lượt chọn landmark.')
+        const busy = landmark.held(state, t, w.cfg)
+        check(!busy, () => nameOf(state.spot, busy.level) + ' đã góp được ' + Math.floor(landmark.given(busy) * 100) + '%. Hãy cùng cả phố xây xong rồi mới đổi.')
+        restSite(state, t)
+        state.spot = key
+        wakeSite(state, t)
+        state.picks = state.term === termNow() ? (state.picks ?? 1) + 1 : 1
+        state.term = termNow()
+        const level = landmark.level(state, key)
+        if (level) broadcast('🏛️ ' + nameOf(key, level) + ' về giữa khu phố! Cả phố được: ' + landmark.kinds[key].opens.slice(0, level).map((_, i) => landmark.say(key, i + 1)).join(', ') + '.', npc('police'), 'airProject')
+        else call(state.sites[key] || openSite(state, key, 1, t), key, 'Xây')
+        openLandmark(t)
+        return (level ? 'Đã đặt ' : 'Đã khởi công ') + landmark.kinds[key].name + ' ở giữa khu phố.'
+      }
+      if (b.a === 'landmarkUpgrade') {
+        const key = state.spot, level = landmark.level(state, key)
+        check(level, 'Cần một landmark đã xây xong ở giữa khu phố.')
+        check(!state.sites[key], 'Landmark đang được nâng cấp.')
+        const renew = level === landmark.MOST
+        check(b.level <= landmark.MOST && (!renew || !state.built[key].secret), 'Landmark đã đạt cấp cao nhất.')
+        check(b.level === (renew ? level : level + 1), 'Landmark vừa thay đổi. Hãy mở lại trang.')
+        const now = openSite(state, key, b.level, t)
+        if (renew) {
+          broadcast('🏗️ Trùng tu ' + nameOf(key, level) + ' để tìm buff đặc biệt! Cần ' + now.need.tem.toLocaleString('vi-VN') + ' tem và ' + now.need.work + ' công. Câu đố: ' + landmark.secrets[key][0], npc('police'), 'airProject')
+          return 'Đã huy động cả phố trùng tu ' + landmark.kinds[key].name + '.'
+        }
+        call(now, key, 'Nâng cấp')
+        return 'Đã huy động cả phố nâng cấp ' + landmark.kinds[key].name + '.'
+      }
+      if (b.a === 'landmarkWork' && u.build) {
+        check(t >= u.build.end, 'Ca làm chưa xong.')
+        const { key, level } = u.build, now = state.sites[key], wage = w.cfg.landmarkWage
+        delete u.build
+        u.coins += wage
+        // The site may have filled up in the meantime. The pay stays.
+        if (now?.level !== level || now.work >= now.need.work) return 'Công trình đã đủ công. Bạn vẫn nhận ' + wage + ' tem.'
+        const extra = addWork(u, now, 1, t, 'slow')
+        openLandmark(t)
+        return 'Đã góp 1 công cho ' + nameOf(key, level) + '. Nhận ' + wage + ' tem.' + extra
+      }
+      // The end of a short game. Its moves are played again here, so nobody can send a score.
+      if (b.a === 'landmarkPlayed') {
+        const round = u.buildRound
+        check(round && round.id === b.id && t < round.end, 'Lượt đã kết thúc. Mời chơi lại.')
+        check(Array.isArray(b.log) && b.log.length <= 300)
+        check(building.over(round.game, round.seed, b.log, t - round.start + 1500), 'Lượt chơi chưa kết thúc.')
+        const { points, max } = building.play(round.game, round.seed, b.log), now = state.sites[round.key]
+        delete u.buildRound
+        const got = building.shifts(round.game, points, round.seed), wage = w.cfg.landmarkWage * got
+        u.coins += wage
+        const build = { points, max, got }
+        if (now?.level !== round.level || now.work >= now.need.work) return { feedback: 'Công trình đã đủ công. Bạn vẫn nhận ' + wage + ' tem.', build }
+        const extra = addWork(u, now, got, t, got === 3 && 'perfect')
+        openLandmark(t)
+        return { feedback: points + '/' + max + ' điểm · Góp ' + got + ' công cho ' + nameOf(round.key, round.level) + '. Nhận ' + wage + ' tem.' + extra, build }
+      }
+      const key = state.spot, now = landmark.site(state)
+      check(now, 'Chưa có landmark nào đang xây.')
+      const name = nameOf(key, now.level)
+      if (b.a === 'landmarkGoods') {
+        const worth = landmark.goods[b.k]
+        check(typeof b.k === 'string' && Object.hasOwn(landmark.goods, b.k), 'Công trình không cần món này.')
+        const room = now.need.tem - now.given
+        check(room > 0, 'Công trình đã đủ tem và vật liệu.')
+        const mine = u.items.filter((o) => o.k === b.k && !o.worn && !o.signed && !R.isSouvenir(o)), n = Math.min(integer(b.n, 1, 999), Math.ceil(room / worth))
+        check(mine.length >= n, 'Bạn không đủ món này trong túi.')
+        const gone = new Set(mine.slice(0, n).map((o) => o.id)), add = Math.min(room, n * worth)
+        for (const id of gone) forget(u.items.find((o) => o.id === id))
+        u.items = u.items.filter((o) => !gone.has(o.id))
+        now.given += add
+        now.last = t
+        ;(now.by[u.id] ||= [0, 0])[0] += add
+        const { goods } = (now.tally ||= landmark.newTally())
+        goods[b.k] = (goods[b.k] || 0) + n
+        const extra = thank(u, now)
+        filled(now, t)
+        openLandmark(t)
+        return 'Đã góp ' + n + ' ' + R.goods[b.k][0].toLowerCase() + ', tính ' + add + ' tem.' + extra
+      }
+      if (b.a === 'landmarkPlay') {
+        check(now.work < now.need.work, 'Công trình đã đủ công.')
+        check(typeof b.game === 'string' && Object.hasOwn(building.games, b.game), 'Không có trò này.')
+        check(!(u.buildRound?.end > t), 'Bạn đang chơi một lượt khác.')
+        check(turnsLeft(u, 'landmark'), 'Hôm nay bạn đã góp công đủ lượt. Mai quay lại nhé.')
+        useTurn(u, 'landmark')
+        u.buildRound = { id: uid(), game: b.game, key, level: now.level, start: t, end: t + building.games[b.game].time + 10000, seed: rand(1e9) }
+        return building.games[b.game].name + ' bắt đầu!'
+      }
+      if (b.a === 'landmarkWork') {
+        check(now.work < now.need.work, 'Công trình đã đủ công.')
+        check(turnsLeft(u, 'landmark'), 'Hôm nay bạn đã làm đủ ca. Mai quay lại nhé.')
+        useTurn(u, 'landmark')
+        u.build = { key, level: now.level, end: t + landmark.shift(w.cfg, attributes(u)[1]) }
+        return 'Đã vào ca xây ' + name + '. Hết giờ quay lại nhận công.'
+      }
+      const left = now.need.tem - now.given
+      check(left > 0, 'Công trình đã đủ tem.')
+      const amount = Math.min(integer(b.amount, 1, 1000000), left)
+      let extra = ''
+      if (b.a === 'landmarkFund') {
+        spend(u, amount, 'Xây ' + name)
+        ;(now.tally ||= landmark.newTally()).budget += amount
+      }
+      else {
+        pay(u, amount)
+        ;(now.by[u.id] ||= [0, 0])[0] += amount
+        u.month.donate += amount
+        award(u, donationBadge, amount)
+        if (w.chief === u.id) best(u, 2, u.month.donate)
+      }
+      now.given += amount
+      now.last = t
+      if (b.a === 'landmarkGive') extra = thank(u, now)
+      filled(now, t)
+      openLandmark(t)
+      return (b.a === 'landmarkFund' ? 'Đã chi ' : 'Đã góp ') + amount.toLocaleString('vi-VN') + ' tem xây ' + name + '.' + extra
+    }
+    // The festival square: one thing a day from each resident. Every step the town reaches pays all who brought something.
+    function festivalGive(u, b, t) {
+      check(u.area === 28, 'Hãy đến Quảng trường lễ hội.')
+      const now = commons.occasion(gameTime(t), w.show), theme = commons.themes[now.key]
+      check(b.id === now.id, 'Quảng trường vừa đổi sang dịp mới. Hãy mở lại trang.')
+      const kind = integer(b.kind, 0, theme.gifts.length - 1)
+      check(turnsLeft(u, 'festival'), 'Hôm nay bạn đã góp rồi. Mai quay lại nhé.')
+      if (w.festival?.id !== now.id) w.festival = { id: now.id, key: now.key, count: 0, by: {}, paid: {}, items: [] }
+      const f = w.festival, before = commons.steps(f.count, w.cfg)
+      useTurn(u, 'festival')
+      f.count++
+      f.by[u.id] = (f.by[u.id] || 0) + 1
+      f.items.push([u.id, kind])
+      // The square has room for so many; the oldest make way, the count stays.
+      if (f.items.length > 40) f.items.shift()
+      u.coins += w.cfg.festivalWage
+      const step = commons.steps(f.count, w.cfg)
+      let mine = 0
+      // Who comes later still gets the steps already reached.
+      for (const v of users) {
+        if (!f.by[v.id] || v.gone) continue
+        let sum = 0
+        for (let n = (f.paid[v.id] || 0) + 1; n <= step; n++) {
+          sum += commons.reward(n, w.cfg)
+          if (n === commons.STEPS) awardItem(v, item(theme.treat))
+        }
+        f.paid[v.id] = Math.max(step, f.paid[v.id] || 0)
+        if (!sum) continue
+        v.coins += sum
+        if (v === u) mine = sum
+        else inform(v, 'daily', theme.icon + ' ' + theme.goals[step - 1] + '! Bạn đã góp tay nên nhận ' + sum + ' tem' + (step === commons.STEPS ? ' và ' + R.goods[theme.treat][0].toLowerCase() : '') + '.')
+      }
+      if (step > before) broadcast(theme.icon + ' ' + theme.goals[step - 1] + '! Quảng trường lễ hội đã đủ ' + f.count + ' món góp, ai góp cũng có quà.', npc('police'), 'airFestival')
+      return 'Đã góp ' + theme.gifts[kind].toLowerCase() + '. Nhận ' + (w.cfg.festivalWage + mine) + ' tem' + (mine ? ', gồm quà mốc chung.' : '.')
+    }
+    // The shared garden: a bed for each resident. Neighbours water each other's plants.
+    function gardening(u, b, t) {
+      check(u.area === 29, 'Hãy đến Vườn chung.')
+      const beds = (w.garden ||= {}), own = beds[u.id]
+      if (b.a === 'gardenSow') {
+        check(commons.known(b.k), 'Không có loại hạt này.')
+        check(!own, 'Luống của bạn đang có cây.')
+        const crop = commons.crops[b.k]
+        pay(u, crop.seed)
+        beds[u.id] = { k: b.k, at: t, drops: 0, day: null, by: [] }
+        return 'Đã gieo ' + crop.name.toLowerCase() + '. Nhờ hàng xóm tưới giúp để cây lớn nhanh nhé.'
+      }
+      if (b.a === 'gardenPick') {
+        check(own, 'Luống của bạn đang trống.')
+        check(commons.ready(own, w.cfg) <= t, 'Cây chưa chín.')
+        const crop = commons.crops[own.k]
+        delete beds[u.id]
+        if (crop.flower) return 'Đã hái ' + crop.name.toLowerCase() + '.' + pluck(u, crop.flower)
+        const n = commons.gain(own.k, w.cfg)
+        u.coins += n
+        return 'Đã thu hoạch ' + crop.name.toLowerCase() + '. Nhận ' + n + ' tem.'
+      }
+      const host = person(b.id), bed = host && !host.gone && beds[host.id]
+      check(bed, 'Luống này đang trống.')
+      check(commons.ready(bed, w.cfg) > t, 'Cây đã chín rồi.')
+      check(bed.drops < commons.MOST, 'Luống này đã đủ nước.')
+      if (bed.day !== w.date) { bed.day = w.date; bed.by = [] }
+      check(!bed.by.includes(u.id), 'Hôm nay bạn đã tưới luống này rồi.')
+      // Your own bed takes no turn and pays nothing.
+      if (host !== u) {
+        check(turnsLeft(u, 'garden'), 'Hôm nay bạn đã tưới giúp đủ lượt.')
+        useTurn(u, 'garden')
+        u.coins += w.cfg.gardenWage
+      }
+      bed.by.push(u.id)
+      bed.drops++
+      return host === u ? 'Đã tưới luống của bạn.' : 'Đã tưới giúp ' + host.name + '. Nhận ' + w.cfg.gardenWage + ' tem.'
+    }
+    // Cuts the ribbon once money, shifts and days are all there. A site that is not on the plot waits.
+    function openLandmark(t) {
+      const state = w.landmarks, now = landmark.site(state)
+      if (!now || !landmark.ready(now, t)) return false
+      const key = state.spot, names = landmark.honours(now).map((id) => person(id)?.name).filter(Boolean).slice(0, 5), chief = person(w.chief)?.name || ''
+      const old = state.built[key], found = !old?.secret && landmarkSecrets.solved(key, now, Object.fromEntries(Object.keys(now.by).map((id) => [id, person(+id) && person(+id).hair === 0])))
+      state.built[key] = { level: now.level, at: t, chief, names, tries: (old?.tries || 0) + 1, ...(old?.secret && { secret: old.secret }) }
+      delete state.sites[key]
+      broadcast('🎉 Khánh thành ' + nameOf(key, now.level) + '!' + (old?.level === now.level ? '' : ' Mở buff cho cả phố: ' + landmark.say(key, now.level) + '.') + (names.length ? ' Ghi công: ' + names.join(', ') + '.' : ''), npc('police'), 'airProject')
+      if (found) foundSecret(key, t, 'Cả phố đã giải được nhiệm vụ ẩn của ' + landmark.kinds[key].name + ': ' + landmarkSecrets.answer(key))
+      else if (quizDone(key)) foundSecret(key, t, quizWords(key))
+      return true
     }
     function seasonalAction(u, b, t) {
       const site = square.yardObjects.find(o => o.id === 'well')
@@ -1691,7 +2269,7 @@ const runTown = (() => {
         check(t - round.start + 1500 >= (b.log.length ? b.log[b.log.length - 1][0] : 0), 'Lượt chơi chưa kết thúc.')
         const { points } = center.play(key, seed, b.log), stars = center.stars(key, seed, points)
         delete u.seasonRound
-        const amount = stars * w.cfg.centerStar * power(u, 'dragonPack')
+        const amount = stars * (w.cfg.centerStar + landmark.bonus(w.landmarks, 'star')) * power(u, 'dragonPack')
         u.coins += amount
         rollTops(gameTime(t))
         const year = w.centerTops.year.from
@@ -1705,7 +2283,7 @@ const runTown = (() => {
           top.best[key] = { id: u.id, points }
           lead = span
         }
-        return { feedback: points + ' điểm · ' + stars + '/3 sao · +' + amount + ' tem', center: { points, stars, amount, own: own && points > 0, lead } }
+        return { feedback: points + ' điểm · ' + stars + '/3 sao · +' + amount + ' tem' + wonChest(u, (w.cfg.boxGame * stars) / 3), center: { points, stars, amount, own: own && points > 0, lead } }
       }
       const key = seasons.center(game, w.show)
       check(key === 'well' ? b.a === 'well' : b.a === 'seasonStart' && key === b.key, 'Sân đã đổi trò. Hãy mở lại điểm vui chơi.')
@@ -1726,7 +2304,7 @@ const runTown = (() => {
       u.event = i < 0 ? { id: host.id, have: {} } : aside.splice(i, 1)[0]
       aside.length = Math.min(4, aside.length)
     }
-    // Holiday guests: a gift a day, trips of two or three games, and a collection to finish.
+    // Holiday guests: a gift a day, trips of three games, and a collection to finish.
     function eventAction(u, b, t) {
       const host = events.host(gameTime(t), w.show)
       check(host, 'Khách mời sự kiện đã rời phố.')
@@ -1760,16 +2338,16 @@ const runTown = (() => {
       if (b.a === 'eventStage') {
         const round = mine.round
         check(round && round.id === b.id && round.stage === b.stage, 'Chặng này đã kết thúc.')
-        check(events.valid(b.log))
+        check(events.trips.valid(b.log))
         const kind = host.stages[round.stage]
         // Nobody can send moves from the future. A small allowance covers a slow connection.
-        const spent = kind === 'catch' ? events.catchEnd : b.log.at(-1)?.[0] || 0
+        const seed = events.seedOf(round), spent = events.trips.spent(kind, seed, b.log, host.key)
         check(t - round.at + 1500 >= spent, 'Chặng chơi chưa kết thúc.')
-        const stars = events.score(kind, events.seedOf(round), total, b.log)
+        const stars = events.trips.score(kind, seed, b.log, host.key)
         round.stars.push(stars)
         round.stage++
         round.at = t
-        const text = events.games[kind].name + ' · ' + stars + '/3 sao'
+        const text = events.game(host, kind).name + ' · ' + stars + '/3 sao'
         if (round.stage < host.stages.length) return { feedback: text + '. Sang chặng tiếp theo nào!', event: { stars } }
         const sum = round.stars.reduce((n, v) => n + v, 0)
         const coins = sum * w.cfg.eventStar
@@ -1825,7 +2403,7 @@ const runTown = (() => {
     }
     // Daily limits that keep endless clicking from replacing the rest of the town.
     const turnsLeft = (u, key) =>
-      Math.max(0, w.cfg[key + 'Turns'] + power(u, 'retroWatch', 0) + (key === 'well' ? wonder.perk(w.works, 'playground') : 0) - (u.turns?.day === w.date ? u.turns[key] || 0 : 0))
+      Math.max(0, w.cfg[key + 'Turns'] + power(u, 'retroWatch', 0) + landmark.bonus(w.landmarks, key) - (u.turns?.day === w.date ? u.turns[key] || 0 : 0))
     function useTurn(u, key) {
       if (u.turns?.day !== w.date) u.turns = { day: w.date }
       u.turns[key] = (u.turns[key] || 0) + 1
@@ -2050,7 +2628,7 @@ const runTown = (() => {
     function list(u, b, now, o, l) {
       integer(b.minutes,0,1440)
       const step=b.minutes?integer(b.step??w.cfg.bidStep,w.cfg.bidStep):0
-      const cost=R.listingFee(b.minutes,w.cfg)
+      const cost=landmark.listingFee(R.listingFee(b.minutes,w.cfg),w.landmarks)
       check(b.fee===undefined||b.fee===cost,'Phí đăng đã đổi. Hãy mở lại tin.')
       if(!o) check(l && l.owner === u.id && !l.listing && l.kind !== 'hotel')
       const price=integer(b.price)
@@ -2638,6 +3216,10 @@ const runTown = (() => {
           }
         }
       }
+      if (openLandmark(t)) dirty = true
+      // The goal of the quiz can also be reached by a landmark coming back, or by a town that got smaller.
+      const shown = w.landmarks?.spot, stands = shown && w.landmarks.built[shown]
+      if (stands && !stands.secret && w.landmarks.quiz?.[shown] && quizDone(shown)) { foundSecret(shown, t, quizWords(shown)); dirty = true }
       while (true) {
         const next = (w.date + 1) * DAY - 7 * HOUR
         const e = w.election,
@@ -2725,6 +3307,7 @@ const runTown = (() => {
           dirty = true
         }
       }
+      const opened = []
       for (const hotel of standing('hotel'))
         if (!hotel.owner && !hotel.listing && !(hotel.retry > today)) {
           hotel.listing = uid()
@@ -2736,8 +3319,17 @@ const runTown = (() => {
             price: w.cfg.hotelBid, step:w.cfg.bidStep,
             end: t + w.cfg.minutes * 60000,
           })
+          opened.push(hotel)
           dirty = true
         }
+      // Without a buyer an auction comes back every hour, so the loudspeaker calls only for the first of the day
+      // and for a hotel that has just come free. The others are told in the chat.
+      if (opened.length) {
+        const loud = w.hotelCall !== w.date || opened.some((l) => !l.retry)
+        w.hotelCall = w.date
+        for (const l of opened) delete l.retry
+        eventNotice(loud ? 'airHotelOpen' : '', 'Loa phường', '🏨 Mở đấu giá ' + opened.map(name).join(' và ') + ': giá mở ' + w.cfg.hotelBid + ' tem, ' + w.cfg.minutes + ' phút nữa chốt. Vào Nhà đang rao để trả giá nhé!')
+      }
       while (w.rain && w.rain.next <= t) {
         const rain = w.rain
         for (let j = 0; j < rain.batch; j++)
@@ -2804,11 +3396,14 @@ const runTown = (() => {
       const entry = w.depot[index]
       const price = R.depotPrice(entry, companion(u), w.cfg)
       check(b.price === price, 'Hãy kiểm tra lại giá bán.')
-      space(u, entry.o)
-      pay(u, price)
-      w.depot.splice(index, 1)
-      u.items.push(entry.o)
-      return 'Đã mua ' + label(entry.o) + ' · −' + price + ' tem.'
+      const count = integer(b.count ?? 1, 1, 500), pile = R.stockKey(entry.o)
+      const bought = [entry, ...w.depot.filter((x) => x !== entry && R.depotPrice(x, companion(u), w.cfg) === price && R.stockKey(x.o) === pile).slice(0, count - 1)]
+      check(bought.length === count, 'Trên kệ không còn đủ số lượng này.')
+      check(fits(u, bought.map((x) => x.o)), 'Túi không đủ chỗ cho số lượng đã chọn.')
+      pay(u, price * count)
+      w.depot = w.depot.filter((x) => !bought.includes(x))
+      u.items.push(...bought.map((x) => x.o))
+      return 'Đã mua ' + times(count) + label(entry.o) + ' · −' + price * count + ' tem.'
     }
     function inventory(u, b, t) {
       const o = u.items.find((x) => x.id === b.id)
@@ -2941,14 +3536,21 @@ const runTown = (() => {
       if (b.a === 'drop') {
         check(u.area === 9 && ['ground', 'bin', 'sand'].includes(b.place), 'Hãy đến sân khu phố.')
         if (o.grade + 1 >= w.cfg.rainConfirm) check(b.confirm === true, 'Hãy xác nhận trước khi ném.')
-        if (b.place === 'ground') drop(o, u.x, Math.min(square.plaza.bottom - 21, u.y + 8), u.id)
+        integer(b.count ?? 1, 1, R.throwMax)
+        const thrown = alike(u, o, b.count)
+        // A handful lands in a loose ring around the first one.
+        if (b.place === 'ground')
+          thrown.forEach((x, i) => {
+            const far = i ? 14 + 10 * Math.floor((i - 1) / 8) : 0, turn = i * 0.785 + Math.floor((i - 1) / 8) * 0.4
+            drop(x, Math.max(square.plaza.left, Math.min(square.plaza.right, u.x + Math.round(Math.cos(turn) * far))), Math.min(square.plaza.bottom - 21, u.y + 8 + Math.round(Math.sin(turn) * far * 0.6)), u.id)
+          })
         else {
           const spot = square.yardObjects.find((v) => v.id === b.place)
           check(Math.hypot(u.x - spot.atX, u.y - spot.atY) < 49, 'Hãy đến gần hơn.')
-          w[b.place].push({ o, by: u.id })
+          for (const x of thrown) w[b.place].push({ o: x, by: u.id })
         }
-        remove()
-        return 'Đã ném ' + label(o) + '.'
+        take(u, thrown)
+        return 'Đã ném ' + times(thrown.length) + label(o) + '.'
       }
       if (b.a === 'sell') {
         const count = integer(b.count ?? 1, 1, 500)
@@ -3172,166 +3774,41 @@ const runTown = (() => {
         return 'Đã đổi chỗ.'
       }
       if (a === 'gmExit') {
-        admins.delete(u.id)
-        return 'Đã thoát quyền GM.'
+        check(u.role, 'Bạn không có quyền GM.')
+        u.gmOff = true
+        return 'Đã tắt chế độ GM. Mở lại lúc nào cũng được.'
       }
       if (a === 'gmLogin') {
-        check(gmKey && b.key === gmKey, 'Sai mã GM.')
-        admins.add(u.id)
+        if (!u.role) {
+          // One count for the whole town: a new character must not bring new tries.
+          check(wrongKeys.until <= t, 'Nhập sai quá nhiều lần. Hãy thử lại sau 15 phút.')
+          if (!gmKey || b.key !== gmKey) {
+            if (++wrongKeys.count >= 5) wrongKeys = { count: 0, until: t + 15 * 60000 }
+            throw Error('Sai mã GM.')
+          }
+          wrongKeys = { count: 0, until: 0 }
+          u.role = 'owner'
+          noteGM(u, 'Nhận quyền chủ phố bằng mã.', t)
+        }
+        delete u.gmOff
         return 'Đã mở quyền GM.'
       }
-      if (['config', 'npcNames', 'townName', 'appoint', 'rain', 'restore', 'gmCreate', 'gmEdit', 'gmPresence', 'gmJudge', 'gmSky', 'gmFigure', 'gmShow', 'gmClearTests', 'gmSceneNames', 'gmDig'].includes(a)) {
-        check(!server || admins.has(u.id), 'Cần quyền GM.')
-        if (a === 'gmCreate') return createTests(b.count)
-        if (a === 'appoint') {
-          check(b.id === 0 || v, 'Không tìm thấy cư dân.')
-          return appoint(b.id === 0 ? null : v, u)
-        }
-        if (a === 'townName') {
-          check(typeof b.name === 'string')
-          const slogan = b.slogan === undefined ? w.town.slogan : sloganText(b.slogan)
-          // Typing the whole "Khu phố ..." works too.
-          const name = b.name.normalize('NFC').replace(/\s+/g, ' ').trim().replace(/^khu phố( |$)/i, '')
-          check(name && name.length <= R.townNameMax, 'Tên khu phố cần từ 1 đến ' + R.townNameMax + ' ký tự.')
-          if (name !== w.town.name) {
-            w.town.name = name
-            say('Khu phố', 'Từ hôm nay phố mình mang tên ' + R.townTitle(w.town) + '!')
-          }
-          if (slogan !== w.town.slogan) hang(slogan, 'Ban quản lý')
-          return 'Đã lưu biển hiệu ' + R.townTitle(w.town) + '.'
-        }
-        if (a === 'npcNames') {
-          check(b.names && typeof b.names === 'object' && !Array.isArray(b.names))
-          const names = {}
-          for (const role of Object.keys(R.npcs)) {
-            const value = b.names[role] ?? ''
-            check(typeof value === 'string' && value.trim().length <= R.npcNameMax, 'Tên NPC tối đa ' + R.npcNameMax + ' ký tự.')
-            // The dot separates the name from the job on a sign.
-            check(!value.includes('·'), 'Tên NPC không dùng dấu ·.')
-            const name = clean(value.replace(/\s+/g, ' '), R.npcNameMax)
-            if (name && name !== R.npcs[role][0]) names[role] = name
-          }
-          const all = Object.keys(R.npcs).map((role) => R.npcName(names, role).toLowerCase())
-          check(new Set(all).size === all.length, 'Hai NPC không thể trùng tên.')
-          check(!users.some((x) => Object.values(names).some((n) => plainName(n) === plainName(x.name))), 'Tên này đang là tên của một cư dân.')
-          w.npc = names
-          return 'Đã lưu tên NPC.'
-        }
-        if (a === 'gmEdit') return editResident(v?.gone ? null : v, b)
-        if (a === 'gmShow') {
-          const old = w.show && seasons.shows[w.show.key]
-          if (b.key) {
-            check(typeof b.key === 'string' && Object.hasOwn(seasons.shows, b.key), 'Không có sự kiện này.')
-            check(w.show?.key !== b.key, 'Sự kiện này đang diễn ra.')
-          } else check(old, 'Không có sự kiện nào đang mở.')
-          // Opening the same event twice in a day is one event, so nobody collects its gifts twice.
-          w.show = b.key ? { key: b.key, start: w.date } : null
-          const host = events.host(gameTime(t), w.show)
-          w.guest = host?.id
-          for (const x of users) meetGuest(x, host)
-          const now = w.show && seasons.shows[b.key]
-          eventNotice('airFestival', 'Loa phường', now ? now.icon + ' ' + now.name + ' đã bắt đầu ở sân khu phố! Ghé giữa sân nhận quà' + (now.guest ? ' và gặp ' + host.name : '') + ' nhé.' : old.icon + ' ' + old.name + ' đã khép lại. Cảm ơn bà con đã tham gia!')
-          return now ? 'Đã mở ' + now.name + '.' : 'Đã kết thúc ' + old.name + '.'
-        }
-        if (a === 'gmSky') {
-          // Takes effect at once and leaves every other setting alone.
-          const weather = integer(b.weather, 0, sky.modes.length - 1)
-          integer(b.light, 0, sky.lights.length - 1)
-          const season = integer(b.season, 0, sky.seasonKeys.length - 1)
-          w.cfg.weatherMode = weather
-          w.cfg.seasonMode = season
-          w.cfg.lightMode = integer(b.light, 0, sky.lights.length - 1)
-          return weather || season || b.light ? 'Đã đổi bầu trời của khu phố.' : 'Bầu trời đã trở lại bình thường.'
-        }
-        if (a === 'gmDig') {
-          w.cfg.digLevel = integer(b.level, 0, square.yardGames.digBoards.length - 1)
-          const [name, n] = square.yardGames.digBoards[w.cfg.digLevel]
-          return 'Đào cát đã chuyển sang mức ' + name + ' · ' + n + '×' + n + ' ô.'
-        }
-        if (a === 'gmSceneNames') {
-          check(typeof b.on === 'boolean')
-          w.cfg.sceneNames = +b.on
-          return b.on ? 'Đã hiện tên cảnh vật trên sân.' : 'Đã ẩn tên cảnh vật trên sân.'
-        }
-        if (a === 'gmFigure') {
-          const names = { figure: 'Nhân vật trên sân', npcFigure: 'NPC trên sân', petFigure: 'Thú cưng', itemFigure: 'Vật phẩm trên sân' }
-          const key = b.of ?? 'figure'
-          check(typeof key === 'string' && Object.hasOwnProperty.call(names, key))
-          const [, , low, high] = R.config[key]
-          w.cfg[key] = integer(b.size, low, high)
-          return names[key] + ' giờ cỡ x' + String(w.cfg[key] / 100).replace('.', ',') + '.'
-        }
-        if (a === 'gmJudge') return warden.judge(u, v, b, t)
-        if (a === 'gmClearTests') return warden.removeTests(u, t)
-        if (a === 'gmPresence') {
-          check(typeof b.online === 'boolean')
-          const all = b.all === true && b.id === undefined
-          check(all || (b.all === undefined && v?.test), 'Chỉ áp dụng cho nhân vật test.')
-          const targets = all ? users.filter((x) => x.test) : [v]
-          check(all || !warden.banned(v, t), v?.name + ' đang bị khoá.')
-          for (const target of targets) {
-            target.testOnline = b.online
-            if (b.online && !connected(target)) placeTest(target)
-          }
-          return (
-            (all ? targets.length + ' nhân vật test' : v.name) + (b.online ? ' đã online.' : ' đã offline.')
-          )
-        }
-        if (a === 'restore')
-          check(
-            w.audit.some((x) => x.id === b.id),
-            'Bản lưu không còn tồn tại.',
-          )
-        if (a === 'rain') {
-          check(
-            !w.rain &&
-              Array.isArray(b.keys) &&
-              b.keys.length &&
-              b.keys.every(
-                (k) => typeof k === 'string' && R.goods[k]?.[0] && !['tem', 'ring', 'medal'].includes(k),
-              ),
-          )
-          if (b.petGrade != null) {
-            check(b.keys.every((k) => R.pets.includes(k)))
-            integer(b.petGrade, 0, 5)
-          }
-          w.rain = {
-            petGrade: b.petGrade,
-            keys: b.keys,
-            batch: c.batch,
-            left: b.waves === undefined ? c.waves : integer(b.waves, 1, 50),
-            next: t + integer(b.delay, 0, 86400) * 1000,
-            gap: c.gap,
-          }
-          return 'Đã lên lịch Mưa vật phẩm.'
-        }
-        const cfg = settings(
-          a === 'config' ? b.cfg : R.fitTables({ ...R.defaults, ...w.audit.find((x) => x.id === b.id).cfg }),
-        )
-        if (a === 'restore') {
-          // Older versions never shrink the town below what residents use now.
-          for (const [kind, [count, rooms]] of Object.entries(R.homeStock)) {
-            cfg[count] = Math.max(cfg[count], standing(kind).filter(busy).length)
-            if (rooms) cfg[rooms] = Math.max(cfg[rooms], c[rooms])
-          }
-        }
-        for (const x of users)
-          R.capacityKeys.forEach((k, i) => check(R.bagLimit(x, i, cfg) >= used(x, i), 'Sức chứa thấp hơn số ô đang dùng.'))
-        checkStock(cfg)
-        w.audit.unshift({ id: uid(), at: t, by: u.name, cfg: w.cfg })
-        w.audit.length = Math.min(20, w.audit.length)
-        w.cfg = cfg
-        setClock()
-        if (!w.budgetStarted) w.dailyPool = cfg.firstPool
-        expand()
-        return 'Đã cập nhật cấu hình.'
+      if (gmActions.includes(a)) {
+        check(!server || isGM(u), 'Cần quyền GM.')
+        const light = ['gmJudge', 'gmClearTests', 'gmPresence'].includes(a) && !['remove', 'recover'].includes(b.act)
+        check(!server || light || isOwner(u), 'Việc này chỉ chủ phố làm được.')
+        const said = gmAction(u, b, t, a, v, c)
+        // The town file is written after this, by the same call.
+        noteGM(u, typeof said === 'string' ? said : a, t)
+        return said
       }
       if (['join', 'poll', 'move', undefined].includes(a)) {
         if (a === 'move') {
           const { x, y, area } = u
           // Frozen or dancing: nobody walks away from it.
           if (play.held(u, t)?.slow === 0) return ''
-          if (Number.isInteger(b.area) && b.area >= -1 && b.area <= 26) u.area = b.area
+          // Past the fixed places, 100 + the number of a lot is the inside of a house or villa that has an owner.
+          if (Number.isInteger(b.area) && ((b.area >= -1 && b.area <= 30) || lots.some((l) => l.id === b.area - 100 && ['house', 'villa'].includes(l.kind) && l.owner && !l.closed))) u.area = b.area
           const bounds = u.area === 9 ? square.plaza : square.room
           for (const [key, lo, hi] of [
             ['x', 'left', 'right'],
@@ -3339,9 +3816,10 @@ const runTown = (() => {
           ])
             if (Number.isFinite(b[key]))
               u[key] = Math.round(Math.max(bounds[lo], Math.min(bounds[hi], b[key])))
+          if (u.area === 9 && (Number.isFinite(b.x) || Number.isFinite(b.y))) Object.assign(u, square.keepInSquare(u.x, u.y))
           if (area !== u.area || x !== u.x || y !== u.y) {
             u.idleSince = t
-            play.rest(u.id)
+            play.rest(u.id, t)
           }
           if (u.area === 9) {
             u.sx = u.x
@@ -3388,12 +3866,13 @@ const runTown = (() => {
       if (a === 'daily') {
         check(u.day !== w.date, 'Hôm nay đã nhận quà.')
         u.day = w.date
-        u.coins += c.daily
+        const gift = c.daily + landmark.bonus(w.landmarks, 'daily')
+        u.coins += gift
         earn(u, 'Chuyên cần, có mặt!')
         const festive = events.petDays(gameTime(t), w.show)
         const pot = u.items.some((o) => o.placed && ['housePlant', 'windowBox'].includes(o.k))
-        return 'Đã nhận ' + c.daily + ' tem.' + pluck(u, R.roseDays.includes(date(w.date).slice(5)) ? 'rose' : 'daisy') +
-          (pot ? '. Chậu cây ở nhà vừa nở' + pluck(u, pick(plantBed)) : '') + wonKey(u, w.cfg.keyDaily) + (festive.length ? wonBox(u, pick(festive)) : '')
+        return 'Đã nhận ' + gift + ' tem.' + pluck(u, R.roseDays.includes(date(w.date).slice(5)) ? 'rose' : 'daisy') +
+          (pot ? '. Chậu cây ở nhà vừa nở' + pluck(u, pick(plantBed)) : '') + wonKey(u, w.cfg.keyDaily) + festDay(u, festive, seasons.dayOf(gameTime(t)))
       }
       if (a === 'workCall') {
         const v = person(b.id)
@@ -3402,7 +3881,7 @@ const runTown = (() => {
         if (u.workCalls?.date !== w.date) u.workCalls = { date: w.date, ids: [] }
         check(!u.workCalls.ids.includes(v.id), 'Hôm nay bạn đã rủ ' + v.name + ' rồi.')
         u.workCalls.ids.push(v.id)
-        inform(v, 'friend', '💪 ' + u.name + ' rủ bạn cùng làm công ích. Hai người làm cùng lúc được thêm tem và tim.', 'home')
+        inform(v, 'friend', '💪 ' + u.name + ' rủ bạn cùng làm công ích. Hai người làm cùng lúc được thêm tem và tim.', 'jobs')
         return 'Đã rủ ' + v.name + '.'
       }
       if (a === 'work') {
@@ -3415,7 +3894,7 @@ const runTown = (() => {
           // Planting pays half and gives a flower.
           u.planting = b.plant === true && !b.heavy
           u.workFrom = t
-          u.wage = Math.max(1, Math.floor(c.work * (b.heavy ? 2 : u.planting ? 0.5 : 1))) * power(u, 'windSkates')
+          u.wage = Math.max(1, Math.floor(c.work * (b.heavy ? 2 : u.planting ? 0.5 : 1))) * power(u, 'windSkates') + landmark.bonus(w.landmarks, 'wage')
           useTurn(u, 'work')
           return b.heavy ? 'Đang chuyển bàn ghế…' : u.planting ? 'Đang trồng hoa…' : 'Đang tưới cây…'
         }
@@ -3439,7 +3918,7 @@ const runTown = (() => {
         }
         const grown = u.planting ? pluck(u, pick(plantBed)) : ''
         u.planting = false
-        return 'Đã nhận ' + u.wage + ' tem' + grown + '.' + (mates.length ? ' Làm cùng ' + mates.map((v) => v.name).join(', ') + ' nên được thêm ' + mates.length * c.duoWork + ' tem!' : '')
+        return 'Đã nhận ' + u.wage + ' tem' + grown + '.' + (mates.length ? ' Làm cùng ' + mates.map((v) => v.name).join(', ') + ' nên được thêm ' + mates.length * (c.duoWork + landmark.bonus(w.landmarks, 'duo')) + ' tem!' : '')
       }
       if (['rent', 'flat', 'buyHome', 'swapHome', 'sellHome', 'social', 'leave', 'listHome', 'hotelName', 'homeName', 'rate'].includes(a))
         return housing(u, b, t)
@@ -3511,6 +3990,8 @@ const runTown = (() => {
         u.coins += n
         return 'Đúng rồi! +' + n + ' tem.' + prize(u,'solve')
       }
+      if (a==='festivalGive') return festivalGive(u,b,t)
+      if (['gardenSow','gardenWater','gardenPick'].includes(a)) return gardening(u,b,t)
       if (a==='townGift'||a==='sponsor') return program(u,b)
       if (a==='arrange') return arrange(u,b)
       if (a==='podiums') return ''
@@ -3571,7 +4052,7 @@ const runTown = (() => {
       }
       if (a === 'post') {
         check(
-          !server || u.id === w.chief || admins.has(u.id),
+          !server || u.id === w.chief || isGM(u),
           'Chỉ khu phố trưởng và GM được dán thông báo.',
         )
         check(clean(b.body))
@@ -3582,10 +4063,20 @@ const runTown = (() => {
       switch (a) {
         case 'supplyBuy':
         case 'finishBuy': return furnish(u,b)
+        case 'wellSplit': return splitAction(u, b)
         case 'wellFuse':
         case 'wellOffer': return wellAction(u, b)
         case 'eggSmash': return smashEgg(u, b, t)
-        case 'workGive': return giveWork(u, b)
+        case 'landmarkPick':
+        case 'landmarkUpgrade':
+        case 'landmarkFund':
+        case 'landmarkGive':
+        case 'landmarkGoods':
+        case 'landmarkPlay':
+        case 'landmarkPlayed': return raiseLandmark(u, b, t)
+        case 'landmarkAsk':
+        case 'landmarkAnswer': return quizLandmark(u, b, t)
+        case 'landmarkWork': return raiseLandmark(u, b, t)
         case 'townSlogan':
         case 'townSell':
         case 'townFlairBuy':
@@ -3683,7 +4174,7 @@ const runTown = (() => {
         case 'zooDonate':
           return visitZoo(u, b, t)
         case 'rings': {
-          check(u.area === 9 && Math.min(Math.hypot(u.x - R.fair.x, u.y - R.fair.atY), Math.hypot(u.x - R.fair.x, u.y - R.fair.y)) <= 45, 'Hãy đến gần quầy ném vòng.')
+          check(u.area === 9 && Math.min(Math.hypot(u.x - R.fair.atX, u.y - R.fair.atY), Math.hypot(u.x - R.fair.x, u.y - R.fair.y)) <= 45, 'Hãy đến gần quầy ném vòng.')
           check(t >= (u.nextRing || 0), 'Chờ vòng rơi xuống đã.')
           check(Number.isInteger(b.at) && Number.isInteger(b.to))
           const to = Math.min(t, Math.max(t - 1200, b.to))
@@ -3796,13 +4287,18 @@ const runTown = (() => {
         }
         case 'repair': {
           check(atStation(u, R.garage), 'Hãy đến tiệm xe.')
-          const o = u.items.find((o) => o.id === b.id)
-          check(o && R.vehicleKeys.includes(o.k) && R.durability(o) < 100, 'Không có gì cần sửa.')
-          const cost = R.repairFee(o, c)
+          // One ride, or several at once: ids. The fee is the sum of the single fees.
+          const ids = Array.isArray(b.ids) ? [...new Set(b.ids)] : [b.id]
+          const rides = u.items.filter((o) => ids.includes(o.id)), [o] = rides
+          check(o && rides.length === ids.length && rides.every((o) => R.vehicleKeys.includes(o.k) && R.durability(o) < 100), 'Không có gì cần sửa.')
+          const cost = rides.reduce((n, o) => n + landmark.off(R.repairFee(o, c), w.landmarks, 'repair'), 0)
           check(b.price === cost, 'Phí sửa đã thay đổi. Hãy kiểm tra lại.')
           fee(u, cost)
-          o.distance = 0
-          earn(u, 'Còn dùng tốt chán')
+          for (const o of rides) {
+            o.distance = 0
+            earn(u, 'Còn dùng tốt chán')
+          }
+          if (rides.length > 1) return 'Đã sửa và chăm sóc ' + rides.length + ' phương tiện. Tất cả khỏe như mới!'
           return R.mounts.includes(o.k) ? R.goods[o.k][0] + ' đã khỏe lại · Sức 100%.' : 'Đã sửa ' + R.goods[o.k][0] + ' · Độ bền 100%.'
         }
         case 'buy': {
@@ -3832,10 +4328,11 @@ const runTown = (() => {
           check(R.suitOf[key][0] === shopSeason(t), 'Bộ này chỉ bán đúng mùa.')
           const cost = R.discounted(R.suitPrice(key, c), companion(u), 'bargain', c)
           check(cost === b.price, 'Giá đã thay đổi. Hãy xem lại.')
-          spaceFor(u, { k: key }, 1)
-          pay(u, cost)
-          u.items.push(item(key, 0))
-          return 'Đã mua ' + R.goods[key][0] + ' · −' + cost + ' tem.'
+          const count = integer(b.count ?? 1, 1, 100)
+          spaceFor(u, { k: key }, count)
+          pay(u, cost * count)
+          for (let i = 0; i < count; i++) u.items.push(item(key, 0))
+          return 'Đã mua ' + times(count) + R.goods[key][0] + ' · −' + cost * count + ' tem.'
         }
         case 'makeup': {
           check(atStation(u, R.salon), 'Hãy đến gặp ' + npcIn('salon') + '.')
@@ -4011,7 +4508,7 @@ const runTown = (() => {
     diary = diaries.create({
       w, users, check, person, clean, date,
       housed: (u) => status(u) !== 'shelter',
-      admin: (u) => admins.has(u.id),
+      admin: (u) => isGM(u),
       inform: (...news) => inform(...news),
       announce: (text) => eventNotice('airPaper', 'Loa phường', text),
       bond: (ids) => friends.together(ids, 'keepsake'),
@@ -4053,11 +4550,10 @@ const runTown = (() => {
       newToken: () => crypto.randomUUID(),
       today: () => date(w.date),
       blank: blankResident,
-      isGM: (u) => admins.has(u.id),
+      isGM: (u) => !!u.role,
       homePrice: (kind) => R.homeQuote(kind, w.cfg)?.base || 0,
       announce: (text) => say(npc('police'), text),
       forget(u) {
-        admins.delete(u.id)
         challenges.delete(u.id)
         yard.jobs.delete(u.id)
       },
@@ -4124,14 +4620,30 @@ const runTown = (() => {
         for (let i = 0; i < count; i++) target.items.push(item(k, grade))
         message += ' · +' + count + ' ' + R.goods[k][0]
       }
+      if (coins !== target.coins) message += ' · ' + target.coins + ' → ' + coins + ' tem'
+      if (b.base !== undefined) message += ' · chỉ số gốc'
       target.coins = coins
       target.base = base
       return message
     }
-    function api(b) {
+    // account is given when the server asks people to sign in. Then the browser's own code opens nothing.
+    function api(b, account) {
       settle()
       const t = Date.now()
-      let u = b.a === 'recover' ? warden.recover(b.code, t) : users.find((v) => v.token === b.token)
+      const holder = () => users.find((v) => v.token === b.token)
+      // A character from before the sign-in may be brought along once, by the browser that still holds it.
+      const old = () => {
+        const v = b.token && holder()
+        return v && !v.gone && !v.test && !account.taken(v.id) ? v : undefined
+      }
+      let u = b.a === 'recover' ? warden.recover(b.code, t) : account ? person(account.resident) : holder()
+      if (account && b.a === 'claim' && (!u || u.gone)) {
+        u = old()
+        check(u, 'Nhân vật này không nối được nữa. Hãy xin chủ phố mã khôi phục.')
+        account.take(u.id)
+        persist()
+        b = { ...b, a: 'poll' }
+      }
       if (u?.gone) {
         if (b.a !== 'join')
           throw Object.assign(Error('join'), { town: R.townTitle(w.town), today: date(w.date), notice: 'Nhân vật cũ đã bị GM xoá. Bạn có thể tạo nhân vật mới.' })
@@ -4139,6 +4651,7 @@ const runTown = (() => {
       }
       if (u && warden.banned(u, t))
         throw Object.assign(Error('banned'), { town: R.townTitle(w.town), ban: { name: u.name, end: u.ban.end, reason: u.ban.reason } })
+      if (account && b.a === 'recover') account.take(u.id)
       if (b.a === 'join') {
         const name = clean(b.name, 18)
         check(name && !users.some((v) => v !== u && v.name === name), 'Chọn tên khác nhé!')
@@ -4155,16 +4668,23 @@ const runTown = (() => {
           if (b.skin === undefined) u.body = body
           else u.skin = skin
           u.color = colors.includes(b.color) ? b.color : '#ff744f'
+          account?.take(u.id)
         }
         say('Khu phố', u.name + ' vừa vào phố.')
       }
       if (!u) {
-        const moved = b.token && users.some((v) => v.lastToken === b.token)
+        const mine = account && old()
+        const moved = !account && b.token && users.some((v) => v.lastToken === b.token)
         throw Object.assign(Error('join'), {
           town: R.townTitle(w.town),
           today: date(w.date),
+          old: mine && { name: mine.name },
           notice: moved ? 'Nhân vật này đã được chuyển sang thiết bị khác bằng mã khôi phục.' : undefined,
         })
+      }
+      if (account?.owner && u.role !== 'owner') {
+        u.role = 'owner'
+        noteGM(u, 'Nhận quyền chủ phố theo tài khoản.', t)
       }
       const elapsed = t - u.seen
       const newDay = u.loginDay !== w.date
@@ -4191,7 +4711,7 @@ const runTown = (() => {
           elapsed * power(u, 'flipPhone') + Math.min(elapsed, Math.max(0, (u.snack || 0) - u.seen))
         if (u.progress >= w.cfg.onlineMinutes * 60000) {
           u.progress -= w.cfg.onlineMinutes * 60000
-          const reward = 1 + buff(u, 'extraTem')
+          const reward = 1 + buff(u, 'extraTem') + landmark.bonus(w.landmarks, 'online')
           u.coins += reward
           u.credited += reward
           earned = true
@@ -4210,7 +4730,7 @@ const runTown = (() => {
       if (newDay || earned || collected || !['move', 'poll', 'beginTask', 'cancelTask', 'chat', undefined].includes(b.a))
         persist()
       if (['move', 'beginTask', 'cancelTask'].includes(b.a)) moved.set(u.id, ++motion)
-      const isGM = !server || admins.has(u.id)
+      const gm = !server || isGM(u), owner = !server || isOwner(u)
       if (
         u.partner &&
         !u.rehab &&
@@ -4287,9 +4807,9 @@ const runTown = (() => {
         age: ageOf(x),
         bornOn: x.share ? x.birth : undefined,
         online: online(x),
-        management: isGM
+        management: gm
           ? { test: !!x.test, housed: status(x) !== 'shelter' && !x.rehab, coins: x.coins, base: x.base, items: x.items.length,
-              warned: x.warned || 0, mute: warden.muted(x, t) ? x.mute : undefined, ban: warden.banned(x, t) ? x.ban : undefined, recovery: warden.recovery(x, t) }
+              role: x.role, warned: x.warned || 0, mute: warden.muted(x, t) ? x.mute : undefined, ban: warden.banned(x, t) ? x.ban : undefined, recovery: warden.recovery(x, t) }
           : undefined,
         partner: x.partner,
         awards: x.awards,
@@ -4349,6 +4869,7 @@ const runTown = (() => {
           ...u,
           // The order of the answers would give the right one away.
           trivia: undefined,
+          landmarkAsk: undefined,
           usage: R.capacityKeys.map((k, i) => used(u, i)),
           bagLimits: R.capacityKeys.map((k, i) => R.bagLimit(u, i, w.cfg)),
           bagLevels: R.capacityKeys.map((k, i) => u.bagLevels?.[i] || 0),
@@ -4358,7 +4879,7 @@ const runTown = (() => {
           pay: status(u) === 'resident' && {
             got: u.credited,
             goal: w.cfg.onlineMax,
-            next: 1 + buff(u, 'extraTem'),
+            next: 1 + buff(u, 'extraTem') + landmark.bonus(w.landmarks, 'online'),
             left: Math.max(0, w.cfg.onlineMinutes * 60000 - u.progress),
             rate: power(u, 'flipPhone'),
             at: t,
@@ -4376,7 +4897,7 @@ const runTown = (() => {
           suit: mine.suit,
           hat: mine.hat,
           speed:
-            (1 + buff(u, 'swift') / 100) *
+            (1 + (buff(u, 'swift') + landmark.bonus(w.landmarks, 'walk')) / 100) *
             (R.pace(stats[3]) + rides.reduce((n, o) => n + R.vehicleSpeed(o) / 100, 0)),
         },
         townStats: townStats(actors.length),
@@ -4384,19 +4905,33 @@ const runTown = (() => {
         roster,
         now: t,
         clock: w.clock,
-        turns: Object.fromEntries(['search', 'dig', 'well', 'work', 'kick', 'rings', 'fair', 'trivia', 'event'].map((k) => [k, turnsLeft(u, k)])),
+        turns: Object.fromEntries(['search', 'dig', 'well', 'work', 'kick', 'rings', 'fair', 'trivia', 'event', 'landmark', 'festival', 'garden'].map((k) => [k, turnsLeft(u, k)])),
         feedback: [result?.feedback ?? result, greeting].filter(Boolean).join(' · '),
         appraisal: result?.appraisal,
         unseal: result?.unseal,
         eventResult: result?.event,
         center: result?.center,
+        build: result?.build,
+        quiz: result?.quiz,
         wonder: result?.wonder,
-        works: w.works,
+        // left: how often the chief may still pick in this term.
+        landmarks: w.landmarks && {
+          ...w.landmarks,
+          left: picksLeft(w.landmarks),
+          quizGoal: quizGoal(),
+          // The tally tells what the hidden tasks look at, so it stays here.
+          sites: Object.fromEntries(Object.entries(w.landmarks.sites || {}).map(([k, v]) => [k, { ...v, tally: undefined }])),
+        },
+        landmarkTips: landmarkSecrets.known(w.landmarks, u.id === w.chief),
+        festival: w.festival || null,
+        garden: w.garden || {},
         diary: result?.diary,
         level: status(u),
-        gm: isGM,
-        audit: isGM ? w.audit : undefined,
-        discipline: isGM ? w.discipline : undefined,
+        gm,
+        gmOwner: owner,
+        gmLog: gm ? w.gmLog || [] : undefined,
+        audit: owner ? w.audit : undefined,
+        discipline: gm ? w.discipline : undefined,
         cfg: w.cfg,
         challenge: b.a === 'challenge' ? challenges.get(u.id) : undefined,
         birthday: birthday(u),
@@ -4412,7 +4947,7 @@ const runTown = (() => {
         fx: play.recent(t),
         snowman: w.snowman || null,
         show: w.show || null,
-        fines: (w.fines || []).filter((f) => isGM || f.user === u.id),
+        fines: (w.fines || []).filter((f) => gm || f.user === u.id),
         election: w.election,
         forced: mustVote(u),
         policy: w.policy,
@@ -4486,7 +5021,7 @@ const runTown = (() => {
       }
     }
     // Migrate owned pets as well as those waiting for pickup or a new owner.
-    let upgraded = rollTops(gameTime())
+    let upgraded = rollTops(gameTime()) || turned
     // Older depots did not record the sale time. Give those listings one full day on upgrade.
     for (const entry of w.depot) {
       if (entry.expiresAt !== undefined) continue
@@ -4514,6 +5049,9 @@ const runTown = (() => {
     }
     if (upgraded) persist()
     api.settle = settle
+    api.book = w.accounts ||= {}
+    api.persist = persist
+    api.title = () => R.townTitle(w.town)
     return api
   }
 })()

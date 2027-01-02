@@ -275,8 +275,8 @@ Mỗi NPC giữ trọn nhóm việc của mình. Người chơi làm xong việc
 | Cô Mây · Hoá trang | Màu da, kiểu tóc, màu tóc, màu mắt, màu đồ bơi, dáng người, râu, hình vẽ trên mặt, sẹo; thử trước, trả một lần |
 | Chị Lụa · Tiệm may | Bộ trang phục theo mùa, kèm đồ cầm tay và phương tiện |
 | Cửa hàng vật tư | Nội thất, giấy dán tường, sàn nhà |
-| Nhà thầu | Biển hiệu, ngoại thất |
-| Sao đỏ · Điểm danh | Quà mỗi ngày |
+| Kiến Trúc Sư | Biển hiệu, ngoại thất |
+| Trực Ban | Điểm danh, việc chung |
 | Hộ tịch | Giấy tờ cá nhân, cưới hỏi |
 | Bảng tin | Tin mới, chỉ số khu phố, album |
 | Trưởng khu phố hoặc Ủy ban tạm quản | Chính sách, bầu cử, ngân sách, quỹ |
@@ -443,7 +443,7 @@ Ngoài chợ và đấu giá, chủ nhà có thể bán ngay cho bà Mơ với g
 - Mỗi thứ Hai trao giải Nhất, Nhì, Ba cho 9 hạng mục. Bằng khen và cúp bày được trong nhà.
 - Phú Hộ chỉ hiện thứ hạng, không lộ số tem của ai.
 
-### Nội thất, ngoại thất, Cửa hàng vật tư và Nhà thầu
+### Nội thất, ngoại thất, Cửa hàng vật tư và Kiến Trúc Sư
 
 **Đã có trong bản chơi thử.** NPC Cửa hàng vật tư chia hàng thành hai mảng.
 
@@ -452,7 +452,7 @@ Ngoài chợ và đấu giá, chủ nhà có thể bán ngay cho bà Mơ với g
 | Nội thất như bàn trà, tivi, quạt, tủ, giường, cây cảnh | Mọi cư dân có chỗ ở thông thường | Tem cá nhân, kể cả khi là khu phố trưởng | Nhà mình sở hữu |
 | Ngoại thất như ghế công viên, đèn đường, hàng rào, chậu cây, bồn hoa | Khu phố trưởng đương nhiệm | Ngân sách khu phố | Sân khu phố |
 
-Cửa hàng vật tư bán nội thất. **Nhà thầu** lo mọi thứ trang trí cho khu phố: bảng hiệu tên phố (GM đặt tên), biểu ngữ, hiệu ứng chữ và ngoại thất. Khu phố trưởng bán lại được các món này theo giá thu mua của vựa, tem vào ngân sách.
+Cửa hàng vật tư bán nội thất. **Kiến Trúc Sư** lo mọi thứ trang trí cho khu phố: bảng hiệu tên phố (GM đặt tên), biểu ngữ, hiệu ứng chữ và ngoại thất. Khu phố trưởng bán lại được các món này theo giá thu mua của vựa, tem vào ngân sách.
 
 Ngoại thất thuộc khu phố. Khi đổi khu phố trưởng, người mới nhận quyền sắp xếp. Túi đồ có thêm ngăn **Vật tư**.
 
@@ -1134,7 +1134,7 @@ Các đoạn nhắc đến “bản thử cũ” mô tả bản demo lưu để 
 - **Hộp, chìa khoá, phong ấn** — Hộp bạch kim, kim cương và hộp sự kiện; chìa không bán; chú Sáu mở hộ và giám định dòng ẩn.
 - **Hạng Kim cương** — Hạng thứ năm cho mọi danh hiệu.
 - **Hướng dẫn** — Nút dấu hỏi mở cẩm nang ngắn có hình, chia 8 mục.
-- **Giếng Thần** — Ông Bụt nâng món chính lên một bậc bằng 2 món cùng phẩm, hoặc đổi 3 món bất kỳ lấy 1 món ngẫu nhiên. Mỗi phẩm có 3 sao. Dung hợp có thể thất bại, May mắn và cỏ may mắn làm tăng tỉ lệ.
+- **Giếng Thần** — Ông Bụt nâng món chính lên một bậc bằng vài món cùng loại, phẩm nào cũng được, hoặc đổi 3 món bất kỳ lấy 1 món ngẫu nhiên. Mỗi phẩm có 3 sao. Dung hợp có thể thất bại, May mắn và cỏ may mắn làm tăng tỉ lệ.
 - **Đập trứng** — Ba loại trứng, gõ búa ba lần để nở ra thú cưng.
 - **Công trình phố** — Cả phố góp tem xây bốn công trình, ai cũng được hưởng.
 - **Bảng dẫn đầu theo tuần, tháng, năm** — Không còn kỷ lục vĩnh viễn ở trò giữa sân.

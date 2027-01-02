@@ -50,22 +50,20 @@ function charred(g,look,x,y,height,strength){
  soot||=document.createElement('canvas')
  soot.width=soot.height=size
  const s=soot.getContext('2d')
- if(!figure(s,{...look,facing:0,stride:0},size/2,size*.8,height))return false
+ if(!figure(s,{...look,facing:5,stride:0,act:{arms:['upOut','upOut']}},size/2,size*.8,height))return false
  s.globalCompositeOperation='source-atop'
  s.globalAlpha=.88*strength
  s.fillStyle='#1d1519';s.fillRect(0,0,size,size)
  g.drawImage(soot,Math.round(x-size/2),Math.round(y-size*.8))
  if(strength>.6&&performance.now()%2600>160){
-  const k=height/40
-  for(const side of [-1,1]){
-   g.fillStyle='#fffaf0';g.fillRect(Math.round(x+side*5*k-2*k),Math.round(y-19*k),Math.round(4*k),Math.round(5*k))
-   g.fillStyle='#1d1519';g.fillRect(Math.round(x+side*5*k-k),Math.round(y-18*k),Math.round(2*k),Math.round(3*k))
-  }
+  const k=height/32,dot=(i,j,w,h,color)=>{g.fillStyle=color;g.fillRect(Math.round(x+i*k),Math.round(y+j*k),Math.round(w*k),Math.round(h*k))}
+  dot(-5,-23,4,4,'#fffaf0');dot(-4,-22,2,2,'#1d1519');dot(2,-23,4,4,'#fffaf0');dot(3,-22,2,2,'#1d1519')
+  dot(-1,-18,3,1,'#fffaf0')
  }
  return true
 }
 const rideResting=id=>!(performance.now()-(rideSteps.get(id)?.at??-1000)<220)
-function player({x,y,pose,skin,hair,color,name,hat,snack,sprite,compact=false,stride=0,facing=0,gear,size=1,vehicleGrade=0,rideLeft=false,look,id=0,burnt=0,shine=null,tilt=0,roll=false}){
+function player({x,y,pose,skin,hair,color,name,hat,snack,sprite,compact=false,stride=0,facing=0,gear,size=1,vehicleGrade=0,look,id=0,burnt=0,shine=null,tilt=0,roll=false,above=0}){
  oval(x,y,Math.round(11*size),Math.round(3*size),'#81432255')
  const height=sprite===undefined||area===9?Math.round(40*size):48
  if(pose)beginPose(c,pose,x,y,height)
@@ -74,9 +72,9 @@ function player({x,y,pose,skin,hair,color,name,hat,snack,sprite,compact=false,st
  const training=pose?.state==='exercise'
  if(training){facing=0;stride=pose.stride}
  const ride=!training&&!burnt&&typeof rideOf==='function'&&rideOf(gear)
- const lift=ride?rideLift({gear,size}):0
+ const lift=typeof rideLift==='function'?rideLift({gear,size}):0
  if(ride){
-  const left=facing===1||(facing!==2&&rideLeft),k=height/32
+  const k=height/32
   const flying=townRules.flyers.includes(ride),now=performance.now()
   // A step lasts as long as the resident keeps moving, whoever they are.
   const last=rideSteps.get(id),moved=!last||last.x!==x||last.y!==y
@@ -87,12 +85,12 @@ function player({x,y,pose,skin,hair,color,name,hat,snack,sprite,compact=false,st
   const ground=y-(flying?Math.round((5+(still?0:Math.sin(now/420+id)*1.5))*k):0)
   if(vehicleGrade>0){c.save();c.globalAlpha=.8;c.strokeStyle=townRules.colors[vehicleGrade];c.lineWidth=2;c.beginPath();c.ellipse(x,y+1,19*k,4.5*k,0,0,Math.PI*2);c.stroke();c.restore()}
   oval(x,y,Math.round(15*k),Math.round(3*k),'#81432255')
-  const lit=shine&&((g,X,Y)=>drawRider(g,{gear},ride,X,Y,height,left,frame,true))
+  const lit=shine&&((g,X,Y)=>drawRider(g,{gear},ride,X,Y,height,facing,frame,true))
   if(shine)suitArt.shine(c,{gear},x,ground,height,shine,lit)
-  drawRider(c,{skin,hair,color,hat,snack,gear},ride,x,ground,height,left,frame)
+  drawRider(c,{skin,hair,color,hat,snack,gear},ride,x,ground,height,facing,frame)
  }
- if(shine){facing=0;stride=0;if(!ride)suitArt.shine(c,{gear},x,y,height,shine)}
- const illustrated=ride||burnt&&charred(c,{sprite,skin,hair,color,hat,snack,gear},x,y,height,burnt)||typeof figure==='function'&&figure(c,{sprite,skin,hair,color,hat,snack,stride,facing,gear},x,y-Math.abs(stride),height)
+ if(shine){stride=0;if(!ride)suitArt.shine(c,{gear},x,y,height,shine)}
+ const illustrated=ride||burnt&&charred(c,{sprite,skin,hair,color,hat,snack,gear},x,y,height,burnt)||typeof figure==='function'&&figure(c,{sprite,skin,hair,color,hat,snack,stride,facing,gear,act:pose?.act,sitting:pose?.sitting},x,y-Math.abs(stride),height)
  if(!illustrated){
  r(x-7-stride,y-8,6,8+stride,ink);r(x+2+stride,y-8,6,8-stride,ink)
  y-=Math.abs(stride)
@@ -108,8 +106,8 @@ function player({x,y,pose,skin,hair,color,name,hat,snack,sprite,compact=false,st
  if(tilt)c.restore()
  if(pose)endPose(c,pose,x,y,height)
  if(!name)return
- if(sprite!==undefined)y-=14
- else y-=height-40+lift
+ if(sprite!==undefined)y-=14+lift+above
+ else y-=height-40+lift+above
  floatText(c,name,x,y-47,{size:area===9?12:9,look:look?.name,max:compact?54:114,seed:id,edgeTo:world().width})
 }
 // Names and titles float over the head without a plate. The dark outline keeps them readable.

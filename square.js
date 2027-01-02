@@ -1,17 +1,56 @@
 // Shared world units. The overview and indoor scenes keep their original scale.
-const plaza={width:1600,height:900,left:42,right:1558,top:147,bottom:861}
+const plaza={width:1600,height:900,left:30,right:1570,top:150,bottom:861}
+// The round plinth in the middle: its centre and half its size. Residents walk around it.
+const plinth={x:800,y:450,rx:98,ry:50}
+// The stage and the fair stand across the two upper corners, at the angle of the paving. Nobody walks into them.
+function keepInSquare(x,y){
+ x=Math.max(plaza.left,Math.min(plaza.right,x))
+ y=Math.max(plaza.top,310-x/2,x/2-494,Math.min(plaza.bottom,y))
+ const u=(x-plinth.x)/plinth.rx,v=(y-plinth.y)/plinth.ry,far=Math.hypot(u,v)
+ if(far>=1)return {x,y}
+ // Straight down from the very middle.
+ const k=far>.01?1/far:0
+ return k?{x:plinth.x+u*k*plinth.rx,y:plinth.y+v*k*plinth.ry}:{x:plinth.x,y:plinth.y+plinth.ry}
+}
+// Whoever walks to a place behind the plinth goes along its edge, the shorter way round.
+function aroundPlinth(p,to,step){
+ const {x,y,rx,ry}=plinth,u=(p.x-x)/rx,v=(p.y-y)/ry,a=(to.x-p.x)/rx,b=(to.y-p.y)/ry
+ if(Math.hypot(u,v)>1.03||u*a+v*b>=0)return p
+ const side=u*b-v*a>=0?1:-1,turn=Math.atan2(v,u)+side*step/Math.hypot(rx*v,ry*u)
+ return {x:x+Math.cos(turn)*rx*1.01,y:y+Math.sin(turn)*ry*1.01}
+}
+// Which way somebody turns who moves by dx, dy: 0 down, 1 left, 2 right, 3 up. The square also has the four slanted
+// ways of its paving: 4 down-left, 5 down-right, 6 up-left, 7 up-right.
+function facingOf(dx,dy,slanted){
+ const w=Math.abs(dx),h=Math.abs(dy)
+ if(slanted&&h>w*.25&&w>h*.4)return (dy<0?6:4)+(dx<0?0:1)
+ return w>h?(dx<0?1:2):dy<0?3:0
+}
+// Others are heard of a few times a second. Between two reports they walk on evenly instead of jumping.
+function glide(g,v,now,gap){
+ const at=()=>{const k=g.span?Math.min(1,(now-g.at)/g.span):1;return {x:g.from.x+(g.to.x-g.from.x)*k,y:g.from.y+(g.to.y-g.from.y)*k}}
+ // Seen for the first time, in another place, or carried off: there at once.
+ if(!g||g.area!==v.area||Math.hypot(v.x-g.to.x,v.y-g.to.y)>1000)g={area:v.area,from:{x:v.x,y:v.y},to:{x:v.x,y:v.y},at:now,span:0}
+ else if(v.x!==g.to.x||v.y!==g.to.y)g={area:v.area,from:at(),to:{x:v.x,y:v.y},at:now,span:gap}
+ const dx=g.to.x-g.from.x,dy=g.to.y-g.from.y,spot=v.area===9?keepInSquare(at().x,at().y):at()
+ g.moving=now-g.at<g.span
+ g.x=g.moving?Math.round(spot.x):v.x;g.y=g.moving?Math.round(spot.y):v.y
+ if(dx)g.left=dx<0
+ g.facing=g.moving?facingOf(dx,dy,v.area===9):0
+ return g
+}
 const townView={width:1280,height:720}
 // Rooms are 800 x 450, drawn at twice their size like the picture of the square, so pixels stay whole.
 const room={width:800,height:450,left:34,right:766,top:133,bottom:419}
 function spawnInSquare(id,others){
  const occupied=others.filter(v=>v.area===9&&v.id!==id)
  let best,score=-1
- for(let k=0;k<240;k++){
-  const n=((id-1)*83+k)%240
-  const x=64+(n%24)*64,y=186+Math.floor(n/24)*70
-  if(Math.abs(x-800)<48&&Math.abs(y-450)<52)continue
+ for(let k=0;k<338;k++){
+  const n=((id-1)*83+k)%338
+  const x=134+(n%26)*52,y=206+Math.floor(n/26)*52
+  if(Math.hypot((x-plinth.x)/(plinth.rx+14),(y-plinth.y)/(plinth.ry+20))<1)continue
   // Leave the stage and the neighbours along both edges clear.
-  if(x<420&&y<230||x<130&&y<800||x>1440&&y>230&&y<500)continue
+  if(x<440&&y<300-(x-200)/4||x>1250&&y<260||x<130||x>1440||x>960&&y>720)continue
   let gap=Infinity
   for(const v of occupied)gap=Math.min(gap,Math.max(Math.abs(v.x-x)/46,Math.abs(v.y-y)/52))
   if(gap>=1)return {x,y}
@@ -19,15 +58,15 @@ function spawnInSquare(id,others){
  }
  return best
 }
-if(typeof module!=='undefined')module.exports={plaza,room,spawnInSquare}
+if(typeof module!=='undefined')module.exports={plaza,plinth,room,spawnInSquare,keepInSquare,aroundPlinth,glide,facingOf}
 
 // Interaction anchors are shared by the renderer and the game server.
-const wellSite={id:'well',label:'Giếng nước',x:800,y:440,w:40,h:52,atX:800,atY:504}
+const wellSite={id:'well',label:'Đài phun nước',x:800,y:440,w:40,h:52,atX:800,atY:504}
 const yardObjects=[
  wellSite,
- {id:'tree',x:1500,y:643,w:64,h:90,atX:1424,atY:742,label:'Cây phượng'},
- {id:'bin',x:1500,y:806,w:58,h:40,atX:1434,atY:836,label:'Thùng rác'},
- {id:'sand',x:1356,y:780,w:70,h:70,atX:1272,atY:800,label:'Hố cát'}
+ {id:'tree',x:1504,y:746,w:70,h:90,atX:1440,atY:850,label:'Cây phượng'},
+ {id:'bin',x:1152,y:798,w:52,h:44,atX:1088,atY:802,label:'Thùng rác'},
+ {id:'sand',x:1312,y:802,w:70,h:44,atX:1248,atY:786,label:'Hố cát'}
 ]
 const tasks={
  write:['tree','Viết lên cây',3000],catch:['tree','Hứng hoa phượng',12600],hide:['tree','Trốn sau cây',2000],
@@ -61,8 +100,8 @@ const yardGames={
  },
  // One to three stars for finding it in few holes.
  digStars:holes=>holes<3?3:holes<4?2:1,
- // Wishing well: chances in percent for stamps, then stamps or an item, by how well the stamp landed.
- aims:['Chạm mép giếng','Rơi vào gáo','Trúng giữa gáo'],
+ // Fountain: chances in percent for stamps, then stamps or an item, by how well the stamp landed.
+ aims:['Rơi xuống nước','Lọt vào lá sen','Trúng giữa hoa sen'],
  odds:[[20,30],[35,55],[45,70]],
  dealPetals(rand){
   const kinds=[...Array(14).fill('flower'),'gold','gold',...Array(4).fill('worm')]
@@ -87,15 +126,15 @@ const yardGames={
   })
   return {score:Math.max(0,score),caught}
  },
- // The ladle drifts from -1 to 1 with two rhythms.
+ // The lotus drifts from -1 to 1 with two rhythms.
  ladle(t){return .68*Math.sin(t/640)+.32*Math.sin(t/271)},
  aim(t){const off=Math.abs(this.ladle(t));return off<.16?2:off<.5?1:0}
 }
 const wishingWell={
  start(u,now,at){
-  if(u.area!==9||Math.hypot(u.x-wellSite.atX,u.y-wellSite.atY)>48)throw Error('Hãy đến gần giếng nước.')
-  if(u.well)throw Error('Giếng đang nhận tem của bạn.')
-  if(u.coins<1)throw Error('Cần 1 tem để thả xuống giếng.')
+  if(u.area!==9||Math.hypot(u.x-wellSite.atX,u.y-wellSite.atY)>48)throw Error('Hãy đến gần đài phun nước.')
+  if(u.well)throw Error('Đài phun nước đang nhận tem của bạn.')
+  if(u.coins<1)throw Error('Cần 1 tem để thả xuống đài phun nước.')
   u.coins--
   // The throw is judged at the moment the player pressed, allowing for a slow connection.
   const timed=Number.isFinite(at)&&Math.abs(now-at)<=2500
@@ -109,7 +148,7 @@ const wishingWell={
   if(roll<tem){
    const amount=(1+crypto.randomInt(3))*bonus
    u.coins+=amount
-   u.wellResult={kind:'tem',text:'Giếng tặng bạn '+amount+' tem!',amount}
+   u.wellResult={kind:'tem',text:'Đài phun nước tặng bạn '+amount+' tem!',amount}
   }else if(roll<item){
    u.wellResult={kind:'item',...award(u)}
   }else{

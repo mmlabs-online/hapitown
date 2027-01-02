@@ -1,6 +1,6 @@
 // The tailor's outfits, chat faces and action pictures: node tools/suit-art.js
 // suits.png 864 x 768, suit-rides.png 144 x 128 and suit-icons.png 336 x 192 follow R.suits, emoji.png 160 x 80 follows R.emoji.
-// emote-icons.png 288 x 24, emote-fx.png 192 x 160 and zen.png 288 x 48 follow squarePlay.emotes.
+// emote-icons.png 312 x 24, emote-fx.png 192 x 160 and zen.png 288 x 48 follow squarePlay.emotes.
 const path = require('path'), png = require('./png.js')
 const at = (f) => path.join(__dirname, '../assets/retro', f)
 const wardrobe = png.read(at('wardrobe.png')), people = png.read(at('people.png'))
@@ -426,8 +426,10 @@ const acts = [
   (im) => { line(im, 5, 19, 12, 12, '#6a5a80', 3); disc(im, 14, 9, 4, 4, '#c9d3e6'); line(im, 11, 9, 16, 6, '#8a94ac'); line(im, 12, 12, 17, 9, '#8a94ac'); outline(im); note(im, 17, 21, '#ffd23f') },
   copy(1), copy(13), copy(11), (im) => lotus(im, 12, 14, 1), copy(28), copy(26), copy(30), copy(14),
   (im) => { stamp(im, ['y....y....y', 'yy..yyy..yy', 'yyyyylyyyyy', 'yylyylyylyy', 'yyyyyyyyyyy', 'rryrrbrryrr', 'ddddddddddd'], { y: F.y, l: '#fff6b0', r: F.r, b: F.b, d: '#c98a1c' }, 6, 11); outline(im); for (const [x, y, n] of [[5, 5, 2], [18, 6, 2], [12, 3, 3]]) { rect(im, x - n, y, n * 2 + 1, 1, '#fff6c8'); rect(im, x, y - n, 1, n * 2 + 1, '#fff6c8') } },
+  // A pink phone with a flash.
+  (im) => { rect(im, 6, 5, 11, 16, '#ff7bac'); rect(im, 6, 5, 11, 2, '#ffc2dc'); rect(im, 15, 7, 2, 14, '#d84a86'); disc(im, 10, 11, 2, 2, INK); rect(im, 9, 10, 1, 1, '#bfe6f2'); outline(im); stamp(im, heartArt, { r: '#ffffff', p: '#ffffff' }, 8, 14); stamp(im, ['..y..', '..y..', 'yywyy', '..y..', '..y..'], { y: F.y, w: '#ffffff' }, 17, 1) },
 ]
-const buttons = png.make(288, 24)
+const buttons = png.make(312, 24)
 acts.forEach((fn, i) => { const im = png.make(24, 24); fn(im); png.draw(buttons, im, 0, 0, 24, 24, i * 24, 0) })
 png.write(at('emote-icons.png'), buttons)
 const fx = png.make(192, 160)

@@ -2,7 +2,6 @@
 const retroPack = {
   'people.png': true,
   'items.png': true,
-  'sanpho.png': true,
   'khupho.png': true,
 }
 // Các ô theo từng dãy phố, từ trái sang phải. Sân chính chiếm hai ô.

@@ -17,7 +17,7 @@ try {
   play('rent', { id: 6, room: 0, days: 2, version: play().lots.find(l => l.id === 6).version })
   play('move', { area: 9, x: 800, y: 400 })
   assert.throws(() => play('rings'), /đến gần/)
-  play('move', { area: 9, x: 1476, y: 174 })
+  play('move', { area: 9, x: 1370, y: 250 })
   const start = play().me.coins
   const R = require('./rules')
   // Finds a moment to stop the ring from side to side and one to throw, so that it falls on a given prize.

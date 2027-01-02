@@ -11,7 +11,22 @@ const townDecor = (() => {
     bed: [2, 2, 'bedroom'], fan: [1, 1, 'bedroom'], housePlant: [1, 1, 'living'], floorLamp: [1, 1, 'bedroom'], aquarium: [2, 1, 'living'],
     altar: [2, 1, 'living'], piano: [2, 1, 'living'], arcade: [1, 1, 'living'],
   }
+  // On the square four cells make one paving tile, so small things take no more ground than they need.
+  const seasons = { year: 'Quanh năm', noel: 'Giáng sinh', tet: 'Tết', cream: 'Mùa hè', moon: 'Trung thu', ween: 'Halloween' }
+  const collections = {
+    noel: { snowmanHat: [2, 2], snowmanScarf: [2, 2], giftPile: [3, 2], giftBig: [2, 2], candyCane: [1, 1], reindeerLight: [3, 2] },
+    tet: { maiPot: [2, 2], daoPot: [2, 2], kumquatPot: [2, 2], neuPole: [1, 1] },
+    cream: { beachSet: [4, 3], surfboard: [1, 1], iceCreamSign: [1, 1] },
+    moon: { starLamp: [1, 1], moonRabbit: [2, 2] },
+    ween: { pumpkinPile: [3, 2], ghostLamp: [1, 1], hayBale: [2, 2] },
+  }
   const outdoor = {
+    bench: [4, 1], streetLight: [1, 1], fence: [4, 1], planter: [1, 1], flowers: [4, 1], stoneTable: [4, 4], flowerArch: [5, 1],
+    statue: [3, 3], lanternPole: [1, 1], swing: [4, 2], bikeRack: [4, 1], hedge: [4, 1], pond: [5, 4],
+    ...Object.assign({}, ...Object.values(collections)),
+  }
+  // Their sizes while a whole tile, and before that an upright square, was one cell. Only for moving old towns.
+  const formerly = {
     bench: [2, 1], streetLight: [1, 1], fence: [2, 1], planter: [1, 1], flowers: [2, 1], stoneTable: [2, 2], flowerArch: [3, 1],
     statue: [2, 2], lanternPole: [1, 1], swing: [3, 1], bikeRack: [2, 1], hedge: [2, 1], pond: [3, 2],
   }
@@ -28,6 +43,7 @@ const townDecor = (() => {
   }
   add(floor, 'floor')
   add(outdoor, 'floor', 'outdoor')
+  for (const [season, items] of Object.entries(collections)) for (const k of Object.keys(items)) kinds[k].season = season
   add(rugs, 'rug', 'rug')
   add(walls, 'wall', 'wall')
   add(cups, 'floor', 'honour')
@@ -44,14 +60,32 @@ const townDecor = (() => {
   // A bigger home holds more pieces. The room itself has the same grid, so moving keeps everything in place.
   const room = { cols: 24, rows: 10, x: 16, y: 104, width: 800, height: 450, limit: { flat: 30, house: 45, villa: 60 }, blocked: () => false }
   const wall = { cols: 24, rows: 2, x: 16, y: 14 }
-  // Spots of the square kept free, in its own pixels: neighbours, stalls, the stage and the middle.
+  // Spots of the square kept free, in its own pixels: neighbours, stalls, the stage and the place to stand before the plinth.
   const busy = [
-    [0, 0, 1600, 206], [0, 0, 448, 236], [0, 236, 176, 780], [0, 768, 1240, 900], [736, 740, 864, 900], [1376, 0, 1600, 268], [1408, 268, 1600, 900],
-    [1240, 690, 1600, 900], [672, 300, 928, 532],
+    [0, 0, 1600, 196], [0, 196, 400, 300],
+    // Stools for a meeting or a party.
+    [130, 240, 450, 400],
+    [1240, 196, 1600, 270], [0, 270, 130, 900], [1450, 270, 1600, 900], [0, 790, 1600, 900],
+    // The gate, the row along the hedge from the wishing well to the phoenix tree, and the front of the plinth.
+    [740, 740, 860, 900], [980, 750, 1600, 900], [1400, 650, 1600, 900], [752, 496, 848, 532],
   ]
+  // The square is paved with diamonds of 64 x 32. A cell is a quarter of one, 32 x 16: columns run down to the right, rows down to the left.
+  // Cell [54, 54] has its upper corner in the middle of the square. The paving is drawn from the same numbers in tools/yard-iso-art.js.
+  const MID = 54
+  const tile = (col, row) => ({ x: 800 + (col - row) * 16, y: 450 + (col + row - 2 * MID) * 8 })
+  const tileAt = (x, y) => [(x - 800) / 32 + (y - 450) / 16 + MID, (y - 450) / 16 - (x - 800) / 32 + MID]
   const yard = {
-    cols: 50, rows: 28, x: 0, y: 0, width: 1600, height: 900, limit: { yard: 80 },
-    blocked: (x, y) => busy.some(([l, t, r, b]) => (x + 1) * CELL > l && x * CELL < r && (y + 1) * CELL > t && y * CELL < b),
+    cols: 2 * MID, rows: 2 * MID, iso: true, width: 1600, height: 900, limit: { yard: 80 },
+    blocked(col, row) {
+      const { x, y } = tile(col + 0.5, row + 0.5)
+      // The numbers also reach tiles beyond the picture.
+      return x < 16 || x > 1584 || y < 8 || y > 892 || Math.hypot((x - 800) / 108, (y - 450) / 54) < 1 || busy.some(([l, t, r, b]) => x + 8 > l && x - 8 < r && y + 4 > t && y - 4 < b)
+    },
+  }
+  // The middle of a piece of the square, on the ground.
+  const middle = (k, [x, y, turn]) => {
+    const [w, h] = size(k, turn)
+    return tile(x + w / 2, y + h / 2)
   }
   const space = (outside) => (outside ? yard : room)
   const plane = (k, outside) => (kinds[k].layer === 'wall' ? wall : space(outside))
@@ -79,13 +113,29 @@ const townDecor = (() => {
     let best = null, score = Infinity
     for (let y = 0; y < area.rows; y++)
       for (let x = 0; x < area.cols; x++) {
-        const far = Math.hypot(x - wish[0], 2 * (y - wish[1]))
+        const dx = x - wish[0], dy = y - wish[1], far = area.iso ? Math.hypot(dx - dy, dx + dy) : Math.hypot(dx, 2 * dy)
         if (far < score && fits({ k, placed: [x, y, turn] }, others, outside)) {
           best = [x, y, turn]
           score = far
         }
       }
     return best
+  }
+  // The cells of the square whose middle comes closest to a point.
+  function cellsFor(k, turn, x, y) {
+    const [col, row] = tileAt(x, y), [w, h] = size(k, turn)
+    return [Math.round(col - w / 2), Math.round(row - h / 2)]
+  }
+  // The square used to have upright cells of 32 pixels, then whole tiles. Every piece keeps its place, on the nearest cells.
+  function pave(list, upright) {
+    for (const o of list) {
+      if (!kinds[o.k] || !Array.isArray(o.placed)) continue
+      const [x, y, turn] = o.placed, was = formerly[o.k]
+      if (!was) continue
+      const [w, h] = turn % 2 ? [was[1], was[0]] : was
+      const at = upright ? { x: (x + w / 2) * CELL, y: (y + h) * CELL - 12 } : tile(2 * x + w, 2 * y + h)
+      o.placed = [...cellsFor(o.k, turn, at.x, at.y), turn]
+    }
   }
   // Older towns kept the number of a fixed spot. The nearest cells take over; what finds no room goes back to the bag.
   function upgrade(list, spots, outside) {
@@ -94,9 +144,22 @@ const townDecor = (() => {
       if (o.placed == null || Array.isArray(o.placed)) continue
       const spot = spots[o.placed], area = space(outside)
       delete o.placed
-      const place = spot && kinds[o.k] && nearest(o.k, 0, done, outside, [(spot[0] - area.x) / CELL - 1, (spot[1] - area.y) / CELL - 1])
+      const place = spot && kinds[o.k] && nearest(o.k, 0, done, outside, area.iso ? cellsFor(o.k, 0, spot[0], spot[1]) : [(spot[0] - area.x) / CELL - 1, (spot[1] - area.y) / CELL - 1])
       if (!place) continue
       o.placed = place
+      done.push(o)
+    }
+  }
+  // The square was laid out anew. What stands where a neighbour or a stall is now moves to the nearest free cells.
+  function resettle(list) {
+    const done = []
+    for (const o of list) {
+      if (!kinds[o.k] || !Array.isArray(o.placed)) continue
+      if (!fits(o, done, true)) {
+        const place = nearest(o.k, o.placed[2], done, true, o.placed)
+        if (place) o.placed = place
+        else { delete o.placed; continue }
+      }
       done.push(o)
     }
   }
@@ -121,6 +184,6 @@ const townDecor = (() => {
     ]
     return { total: parts.reduce((sum, x) => sum + x[1], 0), parts }
   }
-  return { CELL, kinds, groups, finishes, paper, tiles, room, wall, yard, space, plane, size, belongs, inside, clash, fits, nearest, upgrade, widen, beauty }
+  return { CELL, kinds, groups, seasons, finishes, paper, tiles, room, wall, yard, space, plane, size, belongs, inside, clash, fits, nearest, tile, tileAt, middle, cellsFor, pave, upgrade, resettle, widen, beauty }
 })()
 if (typeof module !== 'undefined') module.exports = townDecor

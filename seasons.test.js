@@ -110,24 +110,27 @@ try {
       assert.throws(() => a('festival', { start: event.start }), /đã nhận/)
     }
   }
-  // A holiday has its game all day long, an ordinary autumn day only after dark.
-  assert.equal(S.center(time('2026-09-25')), 'fire')
-  assert.equal(S.center(time('2026-10-31')), 'pool')
-  const { a } = start('2026-09-24')
-  assert.equal(S.center(now), 'well')
+  // Ordinary days have the fountain, whatever the season and the hour. The days of a guest have its scene.
+  for (const [date, key, art] of [
+    ['2026-03-20', 'well', 'fountain'], ['2026-07-10', 'well', 'fountain'], ['2026-09-10', 'well', 'fountain'], ['2026-11-20', 'well', 'fountain'],
+    ['2026-02-12', 'mai', 'tet'], ['2026-06-10', 'pool', 'pool'], ['2026-06-01', 'pool', 'kids'], ['2026-09-20', 'fire', 'moon'], ['2026-10-27', 'pool', 'ween'],
+    ['2026-12-15', 'pine', 'pine'], ['2027-01-01', 'pine', 'newyear'], ['2027-01-05', 'pine', 'pine'], ['2027-01-06', 'well', 'fountain'], ['2026-09-02', 'well', 'flag'],
+  ])
+    for (const clock of ['09:00:00', '21:00:00']) assert.deepEqual([S.center(time(date, clock)), S.scene(time(date, clock)).art], [key, art], date)
+  const { a } = start('2026-10-24', '23:59:00')
   a('well', { at: now })
   now += 3001
   assert(a().me.wellResult)
   const left = a().turns.well
-  now = time('2026-09-24', '19:00:00')
-  assert.equal(S.center(now), 'fire')
+  now = time('2026-10-25', '00:01:00')
   assert.throws(() => a('well'))
-  assert.equal(a('seasonStart', { key: 'fire' }).turns.well, left - 1)
-  // A round that began before midnight still counts when the season has changed.
-  const autumn = start('2026-10-31', '23:59:58').a
+  const halloween = a('seasonStart', { key: 'pool' })
+  assert(halloween.turns.well >= left)
+  // A round that began before midnight still counts when the scene has changed.
+  const autumn = start('2026-11-01', '23:59:58').a
   const r = autumn('seasonStart', { key: 'pool' }).me.seasonRound
   now += 30000
-  assert.equal(S.center(now), 'pine')
+  assert.equal(S.center(now), 'well')
   autumn('seasonPlay', { id: r.id, log: moves('pool', r.seed) })
   assert(!autumn().me.seasonRound)
   console.log('Five seasonal games, festival dates, rewards, cooldowns, restart and season transition OK')

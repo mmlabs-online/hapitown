@@ -64,7 +64,10 @@ Chọn hai hình cùng nhóm làm mốc về góc nhìn, tỷ lệ, vị trí ch
 | Vật phẩm | shelf.png, items.png | 16 × 16 px, trong suốt, viền 1 px |
 | Giao diện gỗ | hapitown-ui | 18 × 18 px, viền #2e1b29, chừa ít nhất 1 px |
 | Lễ hội và công viên | festivals.png | Ô 32 × 32, có thể vẽ 16 × 16 rồi nhân đôi |
-| Nội thất, ngoại thất | decor-a, b, c, out.png | Ô 96 × 128, ba hướng một hàng, 32 px mỗi ô lưới, tâm x = 48, đáy y = 124 |
+| Nền sân isometric | yard-iso.png | Bốn mùa và lớp cửa sổ sáng đèn, mỗi lớp 800 × 450 |
+| Vật thể sân | yard-props.png | Toạ độ và điểm neo trong `yard-iso-data.js` |
+| Đồ ngoài sân | decor-out.png | Bốn hướng 96 × 128 mỗi món, không lật ảnh. Chạy `node tools/yard-iso-art.js` để tạo lại cả ba bảng hình sân và dữ liệu điểm neo |
+| Nội thất | decor-a.png, decor-b.png, decor-c.png | Ô 96 × 128, ba hướng một hàng, 32 px mỗi ô lưới, tâm x = 48, đáy y = 124 |
 | Cư dân, thú, lớp áo | people.png, pets.png, wardrobe.png | 96 × 128 mỗi bộ, khung 32 × 32, xuống, trái, phải, lên. Giữ chân và lớp áo khớp ở cả 12 khung |
 | Sảnh | room-<mã>.png | 480 × 270, giữ vùng đi lại và phối cảnh của sảnh cùng loại |
 

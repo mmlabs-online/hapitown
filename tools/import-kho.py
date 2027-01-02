@@ -10,6 +10,11 @@ root = Path(__file__).resolve().parents[1]
 src = Path(sys.argv[1]) if len(sys.argv) > 1 else root / 'assets/retro'
 store = root / 'assets/kho'
 packs = {
+    'Pixel_Mart': 'vat-pham/pixel-mart',
+    'crafting_materials': 'vat-pham/crafting-materials',
+    'Tiny Wonder RPG Icons Pack FREE': 'vat-pham/tiny-wonder-icons',
+    'Zombies Free ver': 'quai-vat/zombies-free',
+    'Free': 'nhan-vat/free-64x128',
     'GandalfHardcore City Tiles': 'canh-vat/gandalf-city',
     'Tiny, Tiny Heroes - Animals': 'thu/tiny-heroes-animals',
     'TopDown Vehicles v1.17': 'phuong-tien/topdown-vehicles',
@@ -62,8 +67,8 @@ def write(path, data):
     path.parent.mkdir(parents=True, exist_ok=True)
     path.write_bytes(data)
 
-def unpack_7z(archive, dest):
-    # Local 7z archives. Copy only art, sources and notes.
+def unpack_bsdtar(archive, dest):
+    # Local RAR and 7z archives. Copy only art, sources and notes.
     with tempfile.TemporaryDirectory() as folder:
         subprocess.run(['bsdtar', '-xf', archive, '-C', folder], check=True)
         for f in Path(folder).rglob('*'):
@@ -72,8 +77,8 @@ def unpack_7z(archive, dest):
             write(dest / f.relative_to(folder), f.read_bytes())
 
 def load(archive, dest):
-    if archive.suffix == '.7z':
-        unpack_7z(archive, dest)
+    if archive.suffix in {'.7z', '.rar'}:
+        unpack_bsdtar(archive, dest)
         saved = dest.name + '-ase.7z' if archive.name == 'ase.7z' else archive.name
         write(store / '_goc' / saved, archive.read_bytes())
         return
@@ -94,9 +99,15 @@ def load(archive, dest):
     write(store / '_goc' / archive.name, archive.read_bytes())
 
 seen = set()
-for file in sorted([*src.glob('*.zip'), *src.glob('*.7z')], key=lambda p: (p.stem.endswith(' (1)'), p.name)):
+for file in sorted([*src.glob('*.zip'), *src.glob('*.7z'), *src.glob('*.rar')], key=lambda p: (p.stem.endswith(' (1)'), p.name)):
     stem = file.stem.removesuffix(' (1)')
-    if stem not in packs:
+    # Free.zip is a generic name. Only accept this exact animation set.
+    if stem == 'Free' and file.suffix == '.zip':
+        with ZipFile(file) as z:
+            if set(z.namelist()) != {f'Free/64X128_{pose}_Free.png' for pose in ('Idle', 'Runing', 'Walking')}:
+                print('Chưa phân loại:', file.name)
+                continue
+    if stem not in packs or (stem == 'Free' and file.suffix != '.zip'):
         print('Chưa phân loại:', file.name)
         continue
     with file.open('rb') as stream:

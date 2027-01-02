@@ -1,6 +1,5 @@
-// Drawing for holiday guests: the guest on the square, winter decorations and the three games.
+// Drawing for holiday guests: the guest on the square and the vehicles of the trips.
 const eventArt = (() => {
-  const E = townEvents
   const sheet = scenery('assets/retro/xmas.png')
   const ready = () => !!sheet?.naturalWidth
   const still = () => !!motionPreference?.matches
@@ -80,23 +79,14 @@ const eventArt = (() => {
       g.clearRect(0, 0, 104, 128)
       if (host.art) crop(g, 192 + (happy ? 104 : 0), 0, 104, 128, 0, 0, 104, 128)
       else {
-        figure(g, { skin: host.skin }, 52, 124, 96)
+        // Costumes drawn over a resident fit the shorter legs.
+        figure(g, { skin: host.skin, sitting: !!host.drawn }, 52, 124, 96)
         if (host.drawn) dress(g, 52, 124, 96 / 54)
       }
     }
     paint()
     if (host.art && !ready()) sheet?.addEventListener('load', paint, { once: true })
     return canvas
-  }
-  const snowman = (g, x, feet) => crop(g, 176, 38, 16, 26, x - 16, feet - 52, 32, 52)
-  const jasmine = (g, x, feet) => crop(g, 175, 0, 17, 16, x - 17, feet - 32, 34, 32)
-  const globe = (g, x, feet) => crop(g, 176, 16, 16, 17, x - 16, feet - 34, 32, 34)
-  // Winter things around the pine. They stay the whole season.
-  function winter(g) {
-    jasmine(g, 652, 486)
-    snowman(g, 684, 500)
-    snowman(g, 916, 500)
-    globe(g, 948, 494)
   }
   // A palm-leaf hat and a towel over the shoulder, on a figure k times the size used on the square.
   function dress(g, x, feet, k) {
@@ -136,6 +126,10 @@ const eventArt = (() => {
   }
   // Each seasonal stall shares the same baseline and keeps the goods on the counter.
   function stall(g, host, x, feet) {
+    if (!host.drawn && propArt.iso(g, 'stall-' + host.key, x, feet - 30)) {
+      for (let i = 0; i < 3; i++) piece(g, host, i, x - 6 + i * 17, feet - 50 - i * 8, 16)
+      return
+    }
     if (host.art) return crop(g, 128, 12, 47, 52, x - 47, feet - 104, 94, 104)
     if (host.drawn) {
       stamp(g, bicycle(), x - 47, feet - 104, 94, 104)
@@ -184,293 +178,29 @@ const eventArt = (() => {
     // As tall as a resident.
     crop(g, frame * 40, 128, 40, 48, x - 21, feet - 48, 40, 48)
   }
-
-  // A round of one game. Resolves with the list of moves the town will score.
-  function play(canvas, host, round, hud) {
-    const kind = host.stages[round.stage]
-    const seed = E.seedOf(round)
-    const g = canvas.getContext('2d')
-    const { w, h } = E.view
-    canvas.width = w
-    canvas.height = h
-    canvas.tabIndex = 0
-    const start = performance.now()
-    const now = () => Math.round(performance.now() - start)
-    const log = []
-    const block = (x, y, bw, bh, color) => {
-      g.fillStyle = color
-      g.fillRect(Math.round(x), Math.round(y), bw, bh)
+  // Santa's sleigh with two reindeer, or the ice cream bicycle. What it drops falls from x. Trips: trip-ui.js.
+  function vehicle(g, host, x, top, ms) {
+    const p = propArt.pen(g), bob = still() ? 0 : Math.round(Math.sin(ms / 160) * 2)
+    if (host.drawn) {
+      stamp(g, bicycle(), x - 15, top, 47, 52)
+      figure(g, { skin: host.skin, facing: 2 }, x + 17, top + 42 + bob / 2, 32)
+      return dress(g, x + 17, top + 42 + bob / 2, 32 / 54)
     }
-    const write = (text, x, y, size = 10, color = '#fff6d8') => {
-      g.font = 'bold ' + size + 'px system-ui'
-      g.textAlign = 'center'
-      g.lineWidth = 3
-      g.strokeStyle = '#241a3a'
-      g.strokeText(text, x, y)
-      g.fillStyle = color
-      g.fillText(text, x, y)
+    const block = (a, b, w, h, color) => p(x + a, top + b, w, h, color)
+    for (const dx of [26, 44]) {
+      block(dx - 1, 29 - bob, 15, 9, '#3b2430'); block(dx + 9, 23 - bob, 9, 10, '#3b2430')
+      block(dx, 30 - bob, 13, 7, '#b87444'); block(dx, 30 - bob, 13, 2, '#dba06c')
+      block(dx + 10, 24 - bob, 7, 8, '#b87444'); block(dx + 13, 26 - bob, 1, 2, '#3b2430')
+      for (const a of [10, 15]) { block(dx + a, 18 - bob, 2, 6, '#f0d6a8'); block(dx + a - 1, 18 - bob, 4, 1, '#f0d6a8') }
+      block(dx + 17, 27 - bob, 2, 2, dx > 30 ? '#ff4b3e' : '#3b2430')
+      block(dx + 1, 37 - bob, 2, 6 + bob, '#7c4a2c'); block(dx + 10, 37 - bob, 2, 6 - bob, '#7c4a2c')
+      block(dx + 4, 30 - bob, 3, 8, '#e0342f'); block(dx + 5, 34 - bob, 1, 2, '#ffd447')
     }
-    const flakes = Array.from({ length: 34 }, (_, i) => [(i * 97) % w, (i * 53) % h, 9 + (i % 5) * 4])
-    const say = E.game(host, kind)
-    const day = host.drawn
-    function sky(ms) {
-      if (day) {
-        for (let y = 0; y < h; y += 6) block(0, y, w, 6, ['#58bdea', '#74cbef', '#94d9f3', '#b9e8f5'][Math.min(3, Math.floor(y / 45))])
-        block(270, 12, 20, 26, '#ffe27a'); block(267, 15, 26, 20, '#ffe27a'); block(272, 16, 14, 16, '#fff6c4')
-        for (const [x, y, size] of [[20, 22, 34], [130, 12, 26], [220, 50, 30]]) {
-          const at = ((x + ms / 180) % (w + 60)) - 50
-          block(at, y, size, 8, '#f4fcff'); block(at + 6, y - 5, size - 14, 6, '#ffffff')
-        }
-        return
-      }
-      for (let y = 0; y < h; y += 6) block(0, y, w, 6, ['#1b2350', '#232d62', '#2c3873', '#37457f'][Math.min(3, Math.floor(y / 45))])
-      block(262, 16, 18, 18, '#fff3c4')
-      block(259, 19, 24, 12, '#fff3c4')
-      for (const [x, y, speed] of flakes) block((x + Math.sin(ms / 900 + x) * 5 + w) % w, (y + (ms * speed) / 1000) % h, 2, 2, '#dbe9ff')
-    }
-    const scenes = {
-      catch() {
-        const drops = E.deal(seed)
-        const held = new Set()
-        let x = 160,
-          last = 0
-        const go = (to, ms = now()) => {
-          to = Math.round(Math.max(18, Math.min(w - 18, to)))
-          if (to === x) return
-          x = to
-          const end = log.at(-1)
-          if (end && ms - end[0] < 30) end[1] = x
-          else log.push([ms, x])
-        }
-        return {
-          end: E.catchEnd + 250,
-          move: (to) => go(to),
-          key(code, down) {
-            const dir = { ArrowLeft: -1, KeyA: -1, ArrowRight: 1, KeyD: 1 }[code]
-            if (!dir) return false
-            down ? held.add(dir) : held.delete(dir)
-            return true
-          },
-          blur: () => held.clear(),
-          paint(ms) {
-            const step = Math.min(50, ms - last)
-            last = ms
-            const dir = [...held].reduce((a, b) => a + b, 0)
-            if (dir) go(x + dir * step * 0.26, ms)
-            sky(ms)
-            block(0, 158, w, 22, day ? '#e8b878' : '#e9f3ff')
-            block(0, 158, w, 3, day ? '#6fbf5a' : '#ffffff')
-            const { points, taken } = E.caught(seed, log, ms)
-            drops.forEach((d, i) => {
-              const k = (ms - d.at) / E.fall
-              if (k < 0 || k > 1.12 || (k > 1 && taken.includes(i))) return
-              const y = -14 + 160 * k
-              if (!d.coal) {
-                // A soft light behind it, so dark trees stand out from the night.
-                block(d.x - 12, y - 14, 24, 28, '#ffffff2b')
-                block(d.x - 14, y - 12, 28, 24, '#ffffff2b')
-              }
-              if (!d.coal) return piece(g, host, d.piece % host.pieces.length, d.x, y, 26)
-              if (day) {
-                // A hot chilli.
-                block(d.x - 4, y - 10, 10, 18, '#5a1420'); block(d.x - 9, y + 2, 11, 9, '#5a1420')
-                block(d.x - 2, y - 8, 6, 14, '#ee2d2d'); block(d.x - 7, y + 4, 8, 5, '#ee2d2d')
-                block(d.x - 1, y - 6, 2, 9, '#ff8a70'); block(d.x - 1, y - 14, 4, 6, '#3c9a45')
-                return
-              }
-              block(d.x - 9, y - 6, 18, 13, '#17131f')
-              block(d.x - 6, y - 9, 12, 19, '#17131f')
-              block(d.x - 5, y - 6, 6, 4, '#4d4660')
-            })
-            // The sack, or the foam box in summer.
-            block(x - 17, 144, 34, 24, day ? '#2b5268' : '#4b1c22')
-            block(x - 15, 146, 30, 21, day ? '#f4fbff' : '#c42a30')
-            block(x - 15, 146, 8, 21, day ? '#ffffff' : '#e2494a')
-            if (day) block(x - 15, 153, 30, 5, '#58c4dc')
-            block(x - 19, 140, 38, 7, day ? '#2b5268' : '#4b1c22')
-            block(x - 17, 141, 34, 5, day ? '#d6f1fa' : '#fff6e8')
-            const hit = taken.findLast((i) => ms - drops[i].at - E.fall < 500)
-            if (hit !== undefined) write(drops[hit].coal ? '−2' : '+1', x, 130 - (ms - drops[hit].at - E.fall) / 30, 11, drops[hit].coal ? '#ff9a86' : '#b9ff9c')
-            hud(points + ' điểm', 'Cần ' + E.games.catch.goals.join(' / ') + ' điểm', Math.max(0, Math.ceil((E.catchEnd - ms) / 1000)) + ' giây')
-          },
-        }
-      },
-      pairs() {
-        const count = host.pieces.length
-        const table = E.cards(seed, count)
-        const place = (i) => ({ x: 34 + (i % 6) * 43, y: 18 + Math.floor(i / 6) * 78 })
-        let wrong = null,
-          cursor = -1
-        const flip = (i) => {
-          const ms = now()
-          if (wrong && ms < wrong.until) return
-          wrong = null
-          const before = E.flipped(seed, count, log)
-          if (before.open.has(i) || before.first === i) return
-          log.push([ms, i])
-          if (before.first >= 0 && table[before.first] !== table[i]) wrong = { cards: [before.first, i], until: ms + 750 }
-        }
-        const at = (x, y) => table.findIndex((_, i) => {
-          const c = place(i)
-          return x >= c.x && x < c.x + 38 && y >= c.y && y < c.y + 66
-        })
-        return {
-          end: E.pairsTime,
-          over: () => E.flipped(seed, count, log).done,
-          move: (x, y) => (cursor = at(x, y)),
-          press(x, y) {
-            const i = at(x, y)
-            if (i >= 0) flip(i)
-          },
-          key(code, down) {
-            const step = { ArrowLeft: -1, ArrowRight: 1, ArrowUp: -6, ArrowDown: 6 }[code]
-            if (step) {
-              if (down) cursor = (Math.max(0, cursor) + step + 12) % 12
-              return true
-            }
-            if (code !== 'Space' && code !== 'Enter') return false
-            if (down && cursor >= 0) flip(cursor)
-            return true
-          },
-          paint(ms) {
-            sky(ms)
-            if (wrong && ms >= wrong.until) wrong = null
-            const state = E.flipped(seed, count, log)
-            table.forEach((k, i) => {
-              const { x, y } = place(i)
-              const shown = state.open.has(i) || state.first === i || wrong?.cards.includes(i)
-              block(x - 2, y - 2, 42, 70, cursor === i ? '#ffe08a' : '#241a3a')
-              block(x, y, 38, 66, shown ? '#fff6dc' : day ? '#1f8fae' : '#b52a36')
-              if (shown) piece(g, host, k, x + 19, y + 33, 32)
-              else {
-                block(x + 3, y + 3, 32, 60, day ? '#39b3c9' : '#d1414a')
-                block(x + 17, y + 3, 4, 60, '#ffd257')
-                block(x + 3, y + 31, 32, 4, '#ffd257')
-              }
-              if (state.open.has(i)) block(x, y + 62, 38, 4, '#63b957')
-            })
-            hud(state.open.size / 2 + '/6 cặp', 'Lật sai ' + state.misses + ' · 3 sao khi sai tối đa 4', Math.max(0, Math.ceil((E.pairsTime - ms) / 1000)) + ' giây')
-          },
-        }
-      },
-      drop() {
-        const throwIt = () => {
-          const ms = now()
-          const before = E.delivered(log).throws
-          if (before.length >= E.presents || ms < (before.at(-1)?.at ?? -Infinity) + 350) return
-          log.push([ms, 0])
-        }
-        const finished = (ms) => {
-          const { filled, throws } = E.delivered(log)
-          return (filled.size === 5 || throws.length >= E.presents) && ms > throws.at(-1).at + E.thrown + 700
-        }
-        return {
-          end: E.dropTime + E.thrown,
-          over: finished,
-          press: throwIt,
-          key(code, down, repeat) {
-            if (code !== 'Space' && code !== 'Enter') return false
-            if (down && !repeat) throwIt()
-            return true
-          },
-          paint(ms) {
-            sky(ms)
-            const { throws } = E.delivered(log)
-            const done = new Set(throws.filter((t) => t.house >= 0 && ms > t.at + E.thrown).map((t) => t.house))
-            if (day) {
-              // The road on the dyke, and children waiting below.
-              block(0, 50, w, 5, '#c99a62'); block(0, 55, w, 125, '#7cc462')
-              for (let i = 0; i < 40; i++) block((i * 67) % w, 61 + ((i * 41) % 116), 3, 2, i % 3 ? '#63ab4e' : '#a4dd7c')
-              E.chimneys.forEach((x, i) => {
-                const fed = done.has(i), hop = fed && !still() ? Math.abs(Math.round(Math.sin(ms / 130 + i) * 4)) : 0
-                const y = 170 - hop
-                block(x - 13, 167, 26, 4, '#4f9440')
-                figure(g, { skin: [9, 11, 12, 15, 10][i] }, x, y, 40)
-                if (fed) { piece(g, host, 0, x, y - 46, 18); write('✓', x + 18, y - 32, 12, '#f2ff9c') }
-              })
-            } else E.chimneys.forEach((x, i) => {
-              const wall = ['#8d5a4a', '#6d6a8a', '#7a5a78', '#5d7580', '#8a6a48'][i]
-              block(x - 26, 140, 52, 40, wall)
-              for (let j = 0; j < 16; j++) block(x - 14 - j, 124 + j, 28 + j * 2, 1, j < 5 ? '#f4faff' : '#5b2f38')
-              block(x - 9, 108, 18, 22, '#8c3a34')
-              block(x - 11, 104, 22, 6, '#f4faff')
-              block(x - 7, 109, 14, 3, '#2b1520')
-              block(x - 18, 152, 12, 12, done.has(i) ? '#ffd860' : '#33304e')
-              block(x + 6, 152, 12, 12, done.has(i) ? '#ffd860' : '#33304e')
-              if (done.has(i)) write('✓', x, 98, 12, '#b9ff9c')
-            })
-            for (const t of throws) {
-              const k = (ms - t.at) / E.thrown
-              if (k < 0 || k > (t.house >= 0 ? 1 : 1.5)) continue
-              piece(g, host, host.throws ?? 5, t.x, (day ? 40 : 44) + 62 * k * k, 18)
-            }
-            const { x, left } = E.sleigh(ms)
-            g.save()
-            g.translate(x, 0)
-            if (left) g.scale(-1, 1)
-            const bob = Math.round(Math.sin(ms / 160) * 2)
-            if (day) {
-              // The box is over x, where the ice cream falls from.
-              stamp(g, bicycle(), -15, 0, 47, 52)
-              figure(g, { skin: host.skin, facing: 2 }, 17, 42 + bob / 2, 32)
-              dress(g, 17, 42 + bob / 2, 32 / 54)
-            } else {
-            for (const dx of [26, 44]) {
-              // Reindeer.
-              block(dx, 30 - bob, 13, 7, '#a5673c')
-              block(dx + 10, 24 - bob, 7, 8, '#a5673c')
-              block(dx + 10, 19 - bob, 2, 5, '#e6c79a')
-              block(dx + 15, 19 - bob, 2, 5, '#e6c79a')
-              block(dx + 17, 27 - bob, 2, 2, dx > 30 ? '#ff4b3e' : '#3a2434')
-              block(dx + 1, 37 - bob, 2, 6 + bob, '#6f4026')
-              block(dx + 10, 37 - bob, 2, 6 - bob, '#6f4026')
-            }
-            block(12, 32 + bob, 32, 1, '#ffd257')
-            crop(g, 192, 0, 104, 70, -14, 2 + bob, 40, 27)
-            block(-16, 28 + bob, 32, 13, '#4b1c22')
-            block(-14, 29 + bob, 28, 10, '#d1343c')
-            block(-14, 29 + bob, 28, 3, '#ffd257')
-            block(-19, 43 + bob, 40, 2, '#ffd257')
-            }
-            g.restore()
-            hud(done.size + '/5 ' + say.unit, 'Còn ' + (E.presents - throws.length) + ' ' + say.left, Math.max(0, Math.ceil((E.dropTime - ms) / 1000)) + ' giây')
-          },
-        }
-      },
-    }
-    const scene = scenes[kind]()
-    const point = (e) => {
-      const r = canvas.getBoundingClientRect()
-      return [((e.clientX - r.left) * w) / r.width, ((e.clientY - r.top) * h) / r.height]
-    }
-    canvas.onpointermove = (e) => scene.move?.(...point(e))
-    canvas.onpointerdown = (e) => {
-      canvas.focus({ preventScroll: true })
-      const p = point(e)
-      scene.move?.(...p)
-      scene.press?.(...p)
-    }
-    const key = (e, down) => {
-      if (e.code === 'Escape' || !scene.key?.(e.code, down, e.repeat)) return
-      e.preventDefault()
-      e.stopPropagation()
-    }
-    canvas.onkeydown = (e) => key(e, true)
-    canvas.onkeyup = (e) => key(e, false)
-    canvas.onblur = () => scene.blur?.()
-    canvas.focus({ preventScroll: true })
-    return new Promise((done) => {
-      function frame() {
-        // The window was closed or shows another page: this try is dropped and can be played again.
-        if (!canvas.isConnected) return done(null)
-        const ms = now()
-        scene.paint(ms)
-        if (ms < scene.end && !scene.over?.(ms)) return requestAnimationFrame(frame)
-        canvas.onpointermove = canvas.onpointerdown = canvas.onkeydown = canvas.onkeyup = null
-        done(log)
-      }
-      frame()
-    })
+    block(12, 32 + bob, 32, 1, '#ffd257')
+    crop(g, 192, 0, 104, 70, x - 14, top + 2 + bob, 40, 27)
+    block(-18, 26 + bob, 6, 15, '#3b2430'); block(-17, 27 + bob, 4, 13, '#e0483f')
+    block(-16, 28 + bob, 32, 13, '#3b2430'); block(-14, 29 + bob, 28, 10, '#d1343c'); block(-14, 29 + bob, 28, 3, '#ffd257'); block(-12, 35 + bob, 24, 2, '#a8222c')
+    block(-20, 43 + bob, 42, 3, '#3b2430'); block(-19, 43 + bob, 40, 2, '#ffd257')
   }
-  return { icon, portrait, winter, dress, stall, guest, play, piece }
+  return { icon, portrait, dress, stall, guest, piece, vehicle }
 })()

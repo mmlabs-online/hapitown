@@ -19,12 +19,12 @@ function stageState(){
 const sceneNames=()=>s.cfg?.sceneNames!==0
 function drawYardSigns(){
  centerSigns()
- plainTag(1308,38,'Vé số')
- plainTag(1190,60,'Nhạc')
+ plainTag(1256,32,'Vé số')
+ plainTag(1120,38,'Nhạc')
  if(!sceneNames())return
- plainTag(1500,538,'Cây phượng')
- plainTag(1500,744,'Thùng rác')
- plainTag(1356,702,'Hố cát')
+ plainTag(1500,552,'Cây phượng')
+ plainTag(1150,710,'Thùng rác')
+ plainTag(1330,734,'Hố cát')
 }
 let yardSession=0,busyTask=false,yardTimer,yardScene=null,yardJob=null
 function stopYard(){
@@ -590,41 +590,25 @@ const centerScene=()=>s.live?townSeasons.scene(gameNow(),s.show):null
 function centerLabel(key){
  const scene=centerScene()
  if(scene&&(!key||key===centerKey()))return scene.label
- return townSeasons.sites[key||centerKey()].slice(0,2).join(' · ')
+ return townSeasons.sites[key||centerKey()].join(' · ')
 }
 function centerTarget(){
- const site=yardObjects.find(o=>o.id==='well')
- const [w,h]=centerSize()
+ const site=yardObjects.find(o=>o.id==='well'),[w,h]=centerSize()
  // Keep the original anchor identity for click-to-walk and keyboard interaction.
- Object.assign(site,{label:centerLabel(),w,h,y:490-h})
- return site
+ return Object.assign(site,{label:centerLabel(),w,h:h/2+plinth.ry/2,y:plinth.y+plinth.ry-h/2})
 }
-// Half the width and the height of what stands there, in world units for w and half units for h.
-function centerSize(){
- const scene=centerScene()
- if(scene?.w)return [Math.round(scene.w*1.5),Math.round(scene.h*.75)]
- return townSeasons.sites[centerKey()].slice(2)
-}
+// Half the width and the height above the middle of the plinth, in world units.
+const centerSize=()=>centerIso.size(centerScene()?.art||'fountain')
 function centerSigns(){
- if(centerScene()?.art==='newyear'&&!motionPreference?.matches)propArt.fireworks(c,800,484,Date.now()+offset)
- const [,h]=centerSize()
- const top=centerScene()?.w||centerKey()!=='well'?484-2*h-22:336
- if(sceneNames())plainTag(800,top,centerLabel())
+ if(centerScene()?.art==='newyear'&&!motionPreference?.matches)propArt.fireworks(c,plinth.x,plinth.y+34,Date.now()+offset)
+ // Below the plinth the names cover neither the scene nor the neighbours behind it.
+ const top=plinth.y+plinth.ry+26
+ if(sceneNames())plainTag(plinth.x,top,centerLabel())
  if(!s.live)return
- for(const [i,e] of townSeasons.today(gameNow(),s.show).entries()){
-  const y=top-30-i*30
-  plainTag(800,y,e.icon+' '+e.name+' · '+(s.me.festivals?.[e.name]===e.start?'Đã nhận quà':'Có quà'))
-  for(const side of [-1,1]){
-   for(let j=0;j<5;j++){
-    const x=800+side*(145+j*23),base=y+8+Math.round(Math.sin(j*.78)*10)
-    r(x-12,base,24,2,'#6a3727')
-    r(x-5,base+2,10,12,j%2?'#ffc84e':e.color)
-    r(x-3,base+4,2,8,'#fff3b4')
-    r(x-3,base+14,6,2,'#983e24')
-    r(x-1,base+16,2,5,'#ffc84e')
-   }
-  }
- }
+ // A present hops over the scene while one is waiting. Words would run into names and decorations around the plinth.
+ if(!townSeasons.today(gameNow(),s.show).some(e=>s.me.festivals?.[e.name]!==e.start))return
+ const hop=motionPreference?.matches?0:Math.round(Math.abs(Math.sin(performance.now()/420))*5)
+ centerIso.present(c,plinth.x,plinth.y-centerSize()[1]-8-hop)
 }
 function openCenter(desk){
  const key=s.me.well?'well':s.me.seasonRound?.end>serverNow()?s.me.seasonRound.key:centerKey()
@@ -667,7 +651,7 @@ function openSeason(desk,key){
   btn.hidden=!!round
   btn.textContent=(result?'Chơi lượt nữa · ':'Bắt đầu · ')+centerArt.theme(key,art).title
   btn.disabled=sending||!s.turns.well
-  desk.hud('Còn '+s.turns.well+' lượt hôm nay','Mỗi sao +'+s.cfg.centerStar+' tem')
+  desk.hud('Còn '+s.turns.well+' lượt hôm nay','Mỗi sao +'+(s.cfg.centerStar+townLandmark.bonus(s.landmarks,'star'))+' tem')
  }
  async function begin(){
   if(sending||current())return
@@ -745,19 +729,17 @@ function openSeason(desk,key){
 }
 
 function openWell(desk){
- const deep=()=>propArt.cached('deep',240,135,p=>{
+ // The lowest basin seen from above: paving, a rim of pale stone, clear water with coins on the ground.
+ const basin=()=>propArt.cached('basin',240,135,p=>{
   const {disc,dice}=propArt,rnd=dice(88)
-  p(0,0,240,135,'#7ab552')
-  for(let i=0;i<150;i++)p(rnd(238),rnd(134),2,1,i%2?'#5f9a45':'#a3d267')
-  disc(p,120,78,116,56,'#5f8f45')
-  disc(p,120,76,112,54,'#3b2430');disc(p,120,75,111,53,'#b9ae9c')
-  for(let i=0;i<30;i++){
-   const a=i*Math.PI/15,x=120+Math.cos(a)*100,y=75+Math.sin(a)*46
-   p(x-8,y-4,16,8,['#d8cfbf','#c6bbaa','#e6dfd0'][i%3]);p(x-8,y+3,16,1,'#8d8478');p(x+7,y-4,1,8,'#8d8478')
-  }
-  for(let i=0;i<14;i++){const a=rnd(628)/100;p(120+Math.cos(a)*104,75+Math.sin(a)*49,5,2,'#6da24a')}
-  disc(p,120,78,89,40,'#3b2430');disc(p,120,80,87,38,'#5d5348');disc(p,120,83,84,35,'#123f56');disc(p,120,85,78,30,'#1b5a72')
-  disc(p,96,78,26,7,'#25728a');disc(p,152,94,20,4,'#25728a')
+  p(0,0,240,135,'#efd3a0')
+  for(let j=-2;j<11;j++)for(let i=-1;i<9;i++)for(let k=0;k<15;k++){const x=i*30+(j%2)*15,w=k<8?k*2:28-k*2;p(x-w,j*15+k,w*2,1,(i+j)%3?'#ebcb95':'#f3daab')}
+  disc(p,120,80,116,55,'#c9a77c');disc(p,120,77,114,54,'#3b2430');disc(p,120,76,113,53,'#d9b98f');disc(p,120,74,113,51,'#fff6e2')
+  for(let i=0;i<24;i++){const a=i*Math.PI/12;for(let k=0;k<11;k++)p(120+Math.cos(a)*(100+k),74+Math.sin(a)*(45+k*.5),1,1,'#d8bd97')}
+  disc(p,120,75,99,44,'#e0a63a');disc(p,120,76,97,43,'#3b2430');disc(p,120,78,96,41,'#2a9cc4');disc(p,120,82,93,37,'#45c4e6');disc(p,120,87,82,29,'#69dcf2')
+  for(let i=0;i<15;i++){const a=rnd(628)/100,d=30+rnd(50),x=120+Math.cos(a)*d,y=84+Math.sin(a)*d*.38;disc(p,x,y,3,2,'#c98a1e');disc(p,x,y-1,3,1,'#ffd45c')}
+  // Flowers on both sides of the rim.
+  for(const s of [-1,1])for(let i=0;i<5;i++){const x=120+s*(94+i*4),y=110-i*7;disc(p,x,y,6,4,'#4f9a45');disc(p,x,y-2,3,3,['#f08ab8','#ffd45c'][i%2]);p(x,y-2,1,1,'#fff6dc')}
  })
  const coin=(p,x,y,r)=>{propArt.disc(p,x,y,r,r,'#8a4a1a');propArt.disc(p,x,y,r-1,r-1,'#ffb92e');p(x-r/2,y-r/2,r,1,'#fff3b1');p(x-1,y-1,2,3,'#c97a1a')}
  const scene=yardScene={
@@ -766,16 +748,23 @@ function openWell(desk){
    const t=serverNow(),well=s.me.well,wait=well?clamp(1-(well.end-t)/3000,0,1):0
    if(this.awaiting&&!well&&s.me.wellResult)result()
    const thrown=well?well.at??this.at:null
-   g.drawImage(deep(),0,0)
-   for(let i=0;i<5;i++)p(50+i*30+Math.sin(now/700+i)*8,72+i*13%34,14,1,'#58b7c4')
-   // Where the stamp lands.
-   for(let i=0;i<16;i++)if((i+Math.floor(now/160))%4)p(120+Math.cos(i*Math.PI/8)*13,88+Math.sin(i*Math.PI/8)*7,2,1,'#ffe9a8')
-   const x=Math.round(120+yardGames.ladle(thrown??t)*62),y=Math.round(88+Math.sin(now/420)*1.4)
-   // Coconut ladle.
-   propArt.disc(p,x,y+4,17,6,'#0f3448')
-   p(x+12,y-3,26,4,'#3b2430');p(x+13,y-2,24,2,'#c98a4a')
-   propArt.disc(p,x,y,16,9,'#3b2430');propArt.disc(p,x,y,15,8,'#7c4a30');propArt.disc(p,x,y-1,12,6,'#4a2a20');propArt.disc(p,x,y,10,4,'#2f7f95')
-   p(x-6,y-2,6,1,'#9be4e8')
+   g.drawImage(basin(),0,0)
+   const calm=motionPreference?.matches?0:now
+   for(let i=0;i<7;i++)p(44+i*24+Math.sin(calm/700+i)*8,64+i*17%44,12,1,'#d8fbff')
+   // Jets fall in from both sides.
+   for(const s of [-1,1])for(let i=0;i<16;i++){
+    const k=(i/16+calm/900)%1,x=120+s*(92-40*k),y=66-Math.sin(k*Math.PI)*34+k*22
+    p(x,y,2,3,i%3?'#c9f7ff':'#ffffff')
+   }
+   for(const s of [-1,1])for(let k=0;k<2;k++){const w=(calm/90+k*9)%18;for(let i=0;i<16;i++)p(120+s*52+Math.cos(i*Math.PI/8)*w,88+Math.sin(i*Math.PI/8)*w*.42,2,1,'#e6fdff')}
+   // Where the coin lands.
+   for(let i=0;i<16;i++)if((i+Math.floor(calm/160))%4)p(120+Math.cos(i*Math.PI/8)*15,88+Math.sin(i*Math.PI/8)*8,2,1,'#fff2a8')
+   const x=Math.round(120+yardGames.ladle(thrown??t)*62),y=Math.round(88+Math.sin(calm/420)*1.4)
+   // A lotus on its leaf.
+   propArt.disc(p,x+1,y+5,20,7,'#2a86b0');propArt.disc(p,x,y+1,20,8,'#2c6b3c');propArt.disc(p,x,y,19,7,'#5cb352');propArt.disc(p,x-2,y-1,14,5,'#7fd065')
+   for(const [a,b] of [[-12,0],[12,0],[-7,4],[7,4],[0,5]])p(x+Math.min(a,0),y+Math.min(b,0),Math.abs(a)||1,1,'#4a9a48')
+   for(const [a,b,c2] of [[-9,-3,'#f59ac0'],[9,-3,'#f59ac0'],[-6,-7,'#ffc2da'],[6,-7,'#ffc2da'],[-4,0,'#ffd9e8'],[4,0,'#ffd9e8'],[0,-9,'#ffd9e8']]){propArt.disc(p,x+a,y+b,4,4,'#b8487a');propArt.disc(p,x+a,y+b,3,3,c2)}
+   propArt.disc(p,x,y-3,4,3,'#ffd45c');p(x-1,y-4,2,1,'#fff6c0')
    if(well){
     const drop=Math.min(1,wait/.16)
     if(drop<1)coin(p,120,18+70*drop*drop,6)
@@ -783,7 +772,7 @@ function openWell(desk){
      const age=(wait-.16)/.84
      for(let k=0;k<3;k++){
       const w=(age*70+k*18)%58
-      for(let i=0;i<24;i++)p(120+Math.cos(i*Math.PI/12)*w,88+Math.sin(i*Math.PI/12)*w*.42,2,1,k?'#58b7c4':'#c5f4f2')
+      for(let i=0;i<24;i++)p(120+Math.cos(i*Math.PI/12)*w,88+Math.sin(i*Math.PI/12)*w*.42,2,1,k?'#d8fbff':'#ffffff')
      }
      for(let i=0;i<7;i++){const a=(now/700+i*.9)%1;p(100+i*7,84-a*50,2,2,i%2?'#ffe27a':'#c5f4f2')}
      yardText(g,yardGames.aims[well.aim??1],120,44,10,['#ffb0a0','#fff6dc','#ffe27a'][well.aim??1])
@@ -819,7 +808,7 @@ function openWell(desk){
  }
  function result(first){
   scene.awaiting=!!s.me.well
-  note.textContent='Thả khi gáo dừa trôi ngang vòng sáng. Mỗi lượt 1 tem, chờ 3 giây.'
+  note.textContent='Thả khi hoa sen trôi ngang vòng sáng. Mỗi lượt 1 tem, chờ 3 giây.'
   btn.disabled=!!s.me.well||(s.live&&!s.turns.well)
   const gift=s.me.wellResult
   if(first||!gift)return

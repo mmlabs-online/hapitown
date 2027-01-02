@@ -1,6 +1,11 @@
 // Being hit earns its own title, and titles that were renamed survive in old saves.
 const assert = require('node:assert/strict')
 const R = require('./rules'), { milestones, mysteries, mysteryHints, medalTitles, medalRect } = require('./achievements')
+const { titleGroups, titleGroup, rareGroup, hiddenGroup } = require('./achievements')
+// Every title stands on exactly one shelf of the title page.
+assert.deepEqual(Object.values(titleGroups).flat().sort(), milestones.map(([t]) => t).sort())
+assert.equal(titleGroup(mysteries[0]), hiddenGroup)
+for (const t of medalTitles(R, require('./events')).slice(milestones.length + mysteries.length)) assert.equal(titleGroup(t), rareGroup)
 const real = Date.now
 let now = Date.parse('2026-12-07T09:00:00+07:00')
 Date.now = () => now

@@ -24,8 +24,8 @@ const squarePlay = (() => {
     brawl: { name: 'Ẩu đả', icon: '💥', wait: 0, life: 7000, stuck: 2000, stun: 5000, pair: true, slow: 0 },
   }
   Object.assign(kinds, {
-    // Only in a whole outfit from the tailor: it shines for three seconds.
-    slay: { name: 'Slay', icon: '👑', wait: 10000, life: 3000 },
+    // Only in a whole outfit from the tailor. Each set has a show of its own in slay.js, as long as this.
+    slay: { name: 'Slay', icon: '👑', wait: 10000, life: 4500 },
     // Something the resident does alone until it is over or they walk away.
     emote: { name: 'Hành động', wait: 700, life: 300000, solo: true },
   })
@@ -33,6 +33,7 @@ const squarePlay = (() => {
   const emotes = {
     dance: ['Nhảy', 24000, 1, 0],
     sing: ['Hát', 20000, 2, 0],
+    selfie: ['Selfie', 4500, 12],
     laugh: ['Cười', 5000, 3, 1],
     cry: ['Khóc', 9000, 4, 2],
     sleep: ['Ngủ', 300000, 5, 3],
@@ -43,6 +44,15 @@ const squarePlay = (() => {
     angry: ['Giận', 5000, 10],
   }
   const lifeOf = (e) => (e.kind === 'emote' ? emotes[e.what][1] : kinds[e.kind].life)
+  // Three shots of a selfie, then the pictures hang over the head for a while, also while walking on.
+  const SHOT = 1500, SNAPS = [820, 1120], ALBUM = 7500
+  const keepOf = (e) => lifeOf(e) + (e.what === 'selfie' ? ALBUM : 0)
+  const album = (e, now) => e.kind === 'emote' && e.what === 'selfie' && now - e.at >= lifeOf(e) && now - e.at < keepOf(e)
+  // Which picture to show: { id, shot }, or null.
+  const photo = (effects, id, now, still) => {
+    const e = effects.find((x) => x.from === id && album(x, now))
+    return e ? { id: e.id, shot: still ? 0 : Math.floor(((now - e.at - lifeOf(e)) * 3) / ALBUM) } : null
+  }
   const emote = (effects, id, now) => effects.find((e) => e.kind === 'emote' && e.from === id && now >= e.at && now - e.at < lifeOf(e))
   // After a prank wears off the neighbour is left alone for this long, and hit only so often a day.
   const REST = 60000,
@@ -69,8 +79,8 @@ const squarePlay = (() => {
     }
     return slowed
   }
-  // Between the gate and the antique keeper, off the open paving.
-  const spot = { id: 'snowman', x: 860, y: 826, w: 22, h: 28, atX: 860, atY: 788, label: 'Đắp người tuyết' }
+  // Along the bottom edge right of the gate, off the open paving.
+  const spot = { id: 'snowman', x: 928, y: 836, w: 22, h: 28, atX: 928, atY: 798, label: 'Đắp người tuyết' }
   const SCOOPS = 6,
     EACH = 3
   const count = (man) => (man ? Object.values(man.by).reduce((n, v) => n + v, 0) : 0)
@@ -88,7 +98,7 @@ const squarePlay = (() => {
     const { w, check, person, online, gear, weather, friends, announce, spend, offend, earn, struck, mirrored, busy, users, luck, strength, dodges, thundered } = t
     let effects = []
     let last = 0
-    const recent = (now) => (effects = effects.filter((e) => now - e.at < (e.kind === 'emote' ? lifeOf(e) : Math.max(KEEP, kinds[e.kind].item ? kinds[e.kind].life : 0))))
+    const recent = (now) => (effects = effects.filter((e) => now - e.at < (e.kind === 'emote' ? keepOf(e) : Math.max(KEEP, kinds[e.kind].item ? kinds[e.kind].life : 0))))
 
     function act(u, b, now) {
       if (b.a === 'playAllow') {
@@ -108,7 +118,7 @@ const squarePlay = (() => {
       check(!before.some((e) => e.from === u.id && e.kind === kind && now - e.at < kinds[kind].wait), 'Chờ một chút nhé.')
       if (kind === 'slay') {
         check(held(u, now)?.slow !== 0, 'Bạn đang không cử động được.')
-        rest(u.id)
+        rest(u.id, now)
       }
       const effect = { id: ++last, kind, from: u.id, at: now }
       let text = ''
@@ -134,7 +144,8 @@ const squarePlay = (() => {
       check(held(u, now)?.slow !== 0, 'Bạn đang không cử động được.')
       const old = emote(recent(now), u.id, now)
       check(!old || now - old.at >= kinds.emote.wait, 'Chờ một chút nhé.')
-      rest(u.id)
+      rest(u.id, now)
+      if (b.what === 'selfie') effects = effects.filter((e) => e.from !== u.id || !album(e, now))
       // A dancer may go straight on to another dance. Without a wish the town picks one.
       const dancing = b.what === 'dance'
       check(b.style === undefined || (dancing && typeof b.style === 'string' && Object.hasOwn(dances, b.style)))
@@ -143,7 +154,8 @@ const squarePlay = (() => {
       if (!again) effects.push({ id: ++last, kind: 'emote', what: b.what, from: u.id, at: now, ...(dancing ? { style: b.style || names[Math.floor(Math.random() * names.length)] } : {}) })
       return ''
     }
-    const rest = (id) => (effects = effects.filter((e) => e.kind !== 'emote' || e.from !== id))
+    // Pictures already taken stay.
+    const rest = (id, now) => (effects = effects.filter((e) => e.kind !== 'emote' || e.from !== id || album(e, now)))
 
     function prank(u, b, now) {
       const kind = b.kind,
@@ -283,7 +295,8 @@ const squarePlay = (() => {
     if (miss) {
       // One lunges, the other hops out of the way, then both are back on their spots.
       const swing = Math.sin((Math.PI * (now - miss.at)) / 600), way = miss.tx >= miss.x ? 1 : -1, target = miss.to === v.id
-      return { x: Math.round(v.x + way * (target ? 24 : 16) * swing), y: v.y, up: target ? Math.round(swing * 12) : 0, facing: (way > 0) === target ? 1 : 2, stride: swing > 0.3 ? 2 : 0 }
+      const far = way * (target ? 24 : 16) * swing
+      return { x: Math.round(v.x + far), y: Math.round(v.y + far / 2), up: target ? Math.round(swing * 12) : 0, facing: (way > 0) === target ? 4 : 5, stride: swing > 0.3 ? 2 : 0, act: target ? { arms: ['up', 'up'], mouth: 'open' } : { arms: ['hip', 'upOut'], eyes: 'angry', mouth: 'flat' } }
     }
     const e = effects.find((x) => x.kind === 'brawl' && (x.from === v.id || x.to === v.id) && now >= x.at && now - x.at < kinds.brawl.stuck + 200)
     if (!e) return null
@@ -293,177 +306,124 @@ const squarePlay = (() => {
       x: Math.round(v.x + (e.x + side * 13 - v.x) * pull),
       y: Math.round(v.y + (e.y + side - v.y) * pull),
       up: still || pull < 1 ? 0 : Math.round(Math.abs(Math.sin(age / 95 + side)) * 5),
-      facing: [side < 0 ? 2 : 1, 0, side < 0 ? 1 : 2, 3][beat % 4],
+      facing: [side < 0 ? 5 : 4, 6, side < 0 ? 4 : 5, 7][beat % 4],
       stride: beat % 2 ? 2 : -2,
+      act: { arms: beat % 2 ? ['upOut', 'in'] : ['in', 'upOut'], eyes: 'angry', mouth: 'open' },
     }
   }
-  let brawlSheet, dizzySheet
   function drawBrawl(g, e, at, age, still) {
-    const to = at(e.loser), k = to?.size || at(e.to)?.size || at(e.from)?.size || 1
-    const smooth = g.imageSmoothingEnabled
-    g.imageSmoothingEnabled = false
-    if (age < kinds.brawl.stuck + 160) {
-      brawlSheet ||= scenery('assets/retro/brawl.png')
-      const left = kinds.brawl.stuck + 160 - age
-      // It puffs up, rolls, and blows away.
-      const grow = still ? k : k * Math.min(1, 0.45 + age / 220) * (left < 160 ? 1.12 : 1)
-      const shake = still ? 0 : Math.round(Math.sin(age / 31) * 1.5)
-      g.globalAlpha = Math.min(1, left / 160)
-      if (brawlSheet?.naturalWidth)
-        g.drawImage(brawlSheet, (still ? 0 : Math.floor(age / 110) % 6) * 96, 0, 96, 72, Math.round(e.x - 48 * grow) + shake, Math.round(e.y + 8 - 70 * grow), Math.round(96 * grow), Math.round(72 * grow))
-    } else if (to) {
-      dizzySheet ||= scenery('assets/retro/brawl-dizzy.png')
+    const to = at(e.loser), size = to?.size || at(e.to)?.size || at(e.from)?.size || 1, rolled = kinds.brawl.stuck + 260
+    if (age < rolled) townBlows.fight(g, { x: e.x, ground: e.y, size }, age, rolled - age, still)
+    else if (to) {
       g.globalAlpha = Math.min(1, (kinds.brawl.life - age) / 400)
-      if (dizzySheet?.naturalWidth)
-        g.drawImage(dizzySheet, (still ? 0 : Math.floor(age / 130) % 4) * 32, 0, 32, 16, Math.round(to.x - 16 * k), Math.round(to.ground - 46 * k), Math.round(32 * k), Math.round(16 * k))
+      townBlows.orbit(g, to, age, still, true)
     }
-    g.imageSmoothingEnabled = smooth
+  }
+  // What lies on the ground under somebody hit, or passes behind them. Drawn before they are.
+  function drawUnder(g, effects, v, now, still) {
+    for (const e of effects) {
+      const k = kinds[e.kind], age = now - e.at, hit = e.kind === 'brawl' ? e.loser : e.to
+      if (hit !== v.id || !(k.item || ['snow', 'splash', 'bolt', 'brawl'].includes(e.kind)) || age < 0 || age >= k.life) continue
+      const since = age - (k.item || !k.pair ? FLIGHT : e.kind === 'bolt' ? k.lead : k.stuck + 260)
+      if (since < 0 && e.kind !== 'bolt') continue
+      g.save()
+      g.imageSmoothingEnabled = false
+      g.globalAlpha = Math.min(1, (k.life - age) / 1200, still ? 1 : e.kind === 'bolt' ? 1 : since / 200)
+      townBlows.under(g, e, v, since, e.kind === 'brawl' ? age : now, still)
+      g.restore()
+    }
+  }
+  // How somebody hit holds themselves: { act, facing }, or null.
+  function struck(effects, v, now) {
+    for (const e of effects) {
+      const k = kinds[e.kind], age = now - e.at
+      if (e.kind === 'brawl' && e.loser === v.id && age >= k.stuck + 200 && age < k.life) return { facing: 5, tilt: Math.sin(age / 300) * 0.08, act: { arms: ['down', 'down'], eyes: 'dizzy', mouth: 'open' } }
+      if (e.to !== v.id || age < FLIGHT || age >= k.life) continue
+      if (e.kind === 'iceBall') return { facing: [5, 4, 5, 5, 4, 5, 4, 5][v.facing || 0], act: { arms: ['up', 'upOut'], mouth: 'open' } }
+      if ((e.kind === 'snow' || e.kind === 'splash') && age < FLIGHT + 1400) return { act: { arms: ['face', 'face'], eyes: 'closed', mouth: 'open' } }
+      if (e.kind === 'glue' && age < FLIGHT + 2500) return { act: { arms: Math.floor(age / 260) % 2 ? ['up', 'hip'] : ['hip', 'up'], mouth: 'open' } }
+    }
+    return null
   }
   // How charred somebody looks, from 0 to 1.
   function burnt(effects, id, now) {
     const e = effects.find((x) => x.kind === 'bolt' && x.to === id && now >= x.at + kinds.bolt.lead && now - x.at < kinds.bolt.life)
     return e ? Math.min(1, (kinds.bolt.life - (now - e.at)) / 1500) : 0
   }
-  let godSheet, boltSheet, smokeSheet, hexSheet
-  const cut = (g, image, x, w, h, dx, dy, k = 1) => {
-    if (image?.naturalWidth) g.drawImage(image, x * w, 0, w, h, Math.round(dx), Math.round(dy), Math.round(w * k), Math.round(h * k))
-  }
   function drawBolt(g, v, age, still, flash) {
-    godSheet ||= scenery('assets/retro/thunder-god.png')
-    boltSheet ||= scenery('assets/retro/thunder-bolt.png')
-    smokeSheet ||= scenery('assets/retro/thunder-smoke.png')
-    const { lead, life } = kinds.bolt, k = v.size, smooth = g.imageSmoothingEnabled
-    g.imageSmoothingEnabled = false
-    // The cloud stays inside the picture for somebody at the top of the yard.
-    const base = Math.max(74, v.ground - 118)
-    const hit = age - lead
-    if (hit >= 0 && hit < 380) {
-      const frame = still ? 0 : [0, 1, 0, 2, 3][Math.min(4, Math.floor(hit / 76))]
-      if (flash && !still && hit < 90) {
-        g.globalAlpha = 0.22
-        box(g, v.x - 900, 0, 1800, 1000, '#fff6cf')
-        g.globalAlpha = 1
-      }
-      if (boltSheet?.naturalWidth) g.drawImage(boltSheet, frame * 64, 0, 64, 192, Math.round(v.x - 32), Math.round(base - 24), 64, Math.round(((v.ground - base + 24) * 192) / 184))
-    }
-    if (hit < 900) {
-      g.globalAlpha = Math.min(1, (900 - hit) / 400)
-      cut(g, godSheet, hit > -250 ? 5 : Math.min(4, Math.max(0, Math.floor(age / 250))), 64, 56, v.x - 40, base - 70, 1.25)
-    }
-    if (hit > 250) {
-      g.globalAlpha = Math.min(1, (hit - 250) / 300, (life - age) / 1500)
-      cut(g, smokeSheet, still ? 0 : Math.floor(age / 170) % 4, 32, 40, v.x - 16 * k, v.ground - 76 * k, k)
-    }
-    g.imageSmoothingEnabled = smooth
+    townBlows.thunder(g, v, age - kinds.bolt.lead, kinds.bolt.life - age, age, still, flash)
   }
-  let sheet
-  function drawPrank(g, e, at, age, now, still) {
-    if (age < 0 || age > kinds[e.kind].life) return
-    const to = at(e.to)
-    if (!to) return
+  // Something thrown, and what it does to the one it hits.
+  function drawHit(g, e, at, age, now, still) {
+    const life = kinds[e.kind].life, to = at(e.to)
+    if (age < 0 || age >= life || !to) return
     if (age < FLIGHT) {
       // A mirror turns it round halfway.
       const from = at(e.from), far = e.via ? at(e.via) : to
       if (still || !from || !far) return
-      const p = age / FLIGHT, q = e.via ? 1 - Math.abs(1 - p * 2) : p
-      paintItem(g, e.kind, from.x + (far.x - from.x) * q - 9, from.y - 32 + (far.y - from.y) * q - Math.sin(Math.PI * q) * 30, 18)
-      return
+      const p = age / FLIGHT
+      return townBlows.flight(g, e.kind, from, far, e.via ? 1 - Math.abs(1 - p * 2) : p)
     }
-    const k = to.size || 1, frame = still ? 0 : Math.floor(now / 420) % 2
-    const cell = (n) => {
-      sheet ||= scenery('assets/retro/prank-fx.png')
-      if (!sheet?.naturalWidth) return
-      const smooth = g.imageSmoothingEnabled
-      g.imageSmoothingEnabled = false
-      g.drawImage(sheet, n * 40, 0, 40, 48, Math.round(to.x - (n < 2 ? 21 : 23) * k), Math.round(to.ground - (n < 2 ? 47 : 52) * k), Math.round((n < 2 ? 42 : 46) * k), Math.round((n < 2 ? 50 : 55) * k))
-      g.imageSmoothingEnabled = smooth
-    }
-    const left = kinds[e.kind].life - age
-    if (e.kind === 'glue') {
-      g.globalAlpha = Math.min(1, left / 1500)
-      cell(2 + frame)
-    } else if (e.kind === 'iceBall') {
-      // It shakes just before it breaks.
-      if (!still && left < 1200) g.translate(Math.round(Math.sin(now / 28) * 1.5), 0)
-      cell(frame)
-      if (!still && left < 1200) g.translate(-Math.round(Math.sin(now / 28) * 1.5), 0)
-    } else if (e.kind === 'hexCharm') {
-      hexSheet ||= scenery('assets/retro/hex.png')
-      const smooth = g.imageSmoothingEnabled
-      g.imageSmoothingEnabled = false
-      g.globalAlpha = Math.min(1, left / 1500)
-      // Gloom drifts round the head.
-      for (let i = 0; i < 3; i++) {
-        const a = (still ? 0 : now / 900) + i * 2.1
-        box(g, to.x + Math.cos(a) * 19 * k, to.ground - 34 * k + Math.sin(a) * 6 * k, 5, 3, '#4b3a63')
-        box(g, to.x + Math.cos(a) * 19 * k + 1, to.ground - 35 * k + Math.sin(a) * 6 * k, 3, 2, '#8f79b0')
-      }
-      cut(g, hexSheet, 1 + frame, 16, 16, to.x - 8 * k, to.ground - 39 * k, k)
-      g.imageSmoothingEnabled = smooth
-    } else if (e.kind === 'danceCandy')
-      for (let i = 0; i < 4; i++) {
-        const rise = still ? i * 9 : (age / 34 + i * 11) % 44
-        const x = to.x + [-22, 16, -14, 24][i] * k + (still ? 0 : Math.sin(age / 260 + i) * 3), y = to.ground - 18 * k - rise
-        g.globalAlpha = Math.min(1, (44 - rise) / 14)
-        const color = ['#ff7bac', '#ffd257', '#6fd0ff', '#9be36b'][i]
-        for (const [d, c] of [[1, '#2e1b29'], [0, color]]) {
-          box(g, x - d, y - d, 5 + d * 2, 4 + d * 2, c)
-          box(g, x + 3 - d, y - 9 - d, 2 + d * 2, 10 + d * 2, c)
-          box(g, x + 3 - d, y - 9 - d, 6 + d * 2, 2 + d * 2, c)
-        }
-        box(g, x, y, 5, 4, color)
-        box(g, x + 3, y - 9, 2, 10, color)
-      }
+    if (e.kind !== 'iceBall') g.globalAlpha = Math.min(1, (life - age) / 1200)
+    townBlows.over[e.kind](g, e, to, age - FLIGHT, life - age, now, still)
   }
   // The dance of somebody who ate the candy: which way they look and how high they hop.
-  const dance = (now, still) => (still ? { facing: 0, stride: 0, up: 0 } : { facing: [0, 1, 3, 2][Math.floor(now / 210) % 4], stride: Math.floor(now / 105) % 2 ? 2 : -2, up: Math.abs(Math.sin(now / 210)) * 7 })
+  const dance = (now, still) => (still ? { facing: 5, stride: 0, up: 0 } : dances.free[1](now))
   // Every dance: name and the pose at a moment, in milliseconds since it began.
-  // facing 0 front, 1 left, 2 right, 3 back. tilt turns the body around its feet, or around its middle with `roll`.
-  const turn = [0, 1, 3, 2]
+  // facing 4 and 5 look at us along the paving, 6 and 7 away from us. slide(n) moves along one line of it, n to the lower
+  // right. tilt turns the body around its feet, or around its middle with `roll`. act: arms and face, see turned.js.
+  const turn = [5, 4, 6, 7]
   const step = (t, ms) => (Math.floor(t / ms) % 2 ? 2 : -2)
   const ease = (p) => (p <= 0 ? 0 : p >= 1 ? 1 : p * p * (3 - 2 * p))
+  const slide = (n) => ({ dx: Math.round(n), dy: Math.round(n / 2) })
+  const arms = (left, right, more) => ({ arms: [left, right], ...more })
+  const glad = { eyes: 'happy', mouth: 'open' }
   const dances = {
-    free: ['Quẩy', (t) => dance(t, false)],
+    free: ['Quẩy', (t) => {
+      const i = Math.floor(t / 210), up = Math.abs(Math.sin((Math.PI * t) / 210)) * 7
+      return { facing: turn[Math.floor(i / 4) % 4], stride: step(t, 105), up, act: arms(i % 2 ? 'up' : 'hip', i % 2 ? 'hip' : 'up', glad) }
+    }],
     // Gliding backwards, a spin, the same the other way, then the deep lean and up on the toes.
     moonwalk: ['Moonwalk', (t) => {
       const at = t % 8000, spin = (from) => ({ facing: turn[Math.floor((at - from) / 70) % 4], stride: 0, up: 3 })
-      if (at < 2400) return { facing: 2, stride: step(at, 170), up: 0, dx: Math.round(22 - (44 * at) / 2400), tilt: 0.07, glove: true }
-      if (at < 3200) return { ...spin(2400), dx: -22 }
-      if (at < 5600) return { facing: 1, stride: step(at, 170), up: 0, dx: Math.round(-22 + (44 * (at - 3200)) / 2400), tilt: -0.07, glove: true }
-      if (at < 6160) return { ...spin(5600), dx: 22 }
-      if (at < 7300) return { facing: 1, stride: 0, up: 0, dx: 22, tilt: -0.7 * Math.min(ease((at - 6160) / 350), ease((7300 - at) / 300)) }
-      return { facing: 0, stride: 0, up: 5, dx: 22, glove: true }
+      if (at < 2400) return { facing: 5, stride: step(at, 170), up: 0, ...slide(20 - (40 * at) / 2400), tilt: 0.07, glove: true, act: { eyes: 'closed' } }
+      if (at < 3200) return { ...spin(2400), ...slide(-20) }
+      if (at < 5600) return { facing: 6, stride: step(at, 170), up: 0, ...slide(-20 + (40 * (at - 3200)) / 2400), tilt: -0.07, glove: true }
+      if (at < 6160) return { ...spin(5600), ...slide(20) }
+      if (at < 7300) return { facing: 4, stride: 0, up: 0, ...slide(20), tilt: -0.7 * Math.min(ease((at - 6160) / 350), ease((7300 - at) / 300)) }
+      return { facing: 5, stride: 0, up: 5, ...slide(20), act: arms('hip', 'upOut') }
     }],
     // Stiff and jerky, every move held for a moment.
     robot: ['Robot', (t) => {
       const i = Math.floor(t / 380) % 8
-      return { facing: [0, 0, 2, 2, 0, 0, 1, 1][i], stride: [0, 2, 0, -2, 0, -2, 0, 2][i], up: 0, dx: [0, 6, 12, 12, 0, -6, -12, -12][i], tilt: [0, 0.14, 0, -0.14, 0, -0.14, 0, 0.14][i] }
+      const how = [['down', 'down'], ['up', 'down'], ['up', 'apart'], ['apart', 'up'], ['down', 'up'], ['hip', 'up'], ['hip', 'hip'], ['apart', 'apart']][i]
+      return { facing: [5, 5, 4, 4, 5, 5, 4, 4][i], stride: [0, 2, 0, -2, 0, -2, 0, 2][i], up: 0, ...slide([0, 6, 12, 12, 0, -6, -12, -12][i]), act: arms(...how, { mouth: 'flat' }) }
     }],
     // Steps, a spin on the floor, then a headstand.
     breakdance: ['Breakdance', (t) => {
       const at = t % 5000
-      if (at < 1300) return { facing: 0, stride: step(at, 120), up: Math.abs(Math.sin(at / 120)) * 4, dx: Math.round(Math.sin(at / 207) * 10) }
-      if (at < 3700) return { facing: 0, stride: 0, up: -7, roll: true, tilt: (Math.floor((at - 1300) / 60) * Math.PI) / 4 }
-      if (at < 4750) return { facing: 0, stride: step(at, 200), up: 0, roll: true, tilt: Math.PI + Math.sin(at / 160) * 0.12 }
-      return { facing: 0, stride: 0, up: 8 * Math.sin((Math.PI * (at - 4750)) / 250) }
+      if (at < 1300) return { facing: 5, stride: step(at, 120), up: Math.abs(Math.sin(at / 120)) * 4, ...slide(Math.sin(at / 207) * 10), act: arms(...(Math.floor(at / 240) % 2 ? ['in', 'up'] : ['up', 'in'])) }
+      if (at < 3700) return { facing: 5, stride: 0, up: -7, roll: true, tilt: (Math.floor((at - 1300) / 60) * Math.PI) / 4, act: arms('upOut', 'upOut') }
+      if (at < 4750) return { facing: 5, stride: step(at, 200), up: 0, roll: true, tilt: Math.PI + Math.sin(at / 160) * 0.12, act: arms('up', 'up') }
+      return { facing: 5, stride: 0, up: 8 * Math.sin((Math.PI * (at - 4750)) / 250), act: arms('upOut', 'upOut', glad) }
     }],
     chacha: ['Cha cha cha', (t) => {
-      const i = Math.floor(t / 230) % 10, back = Math.floor(t / 2300) % 4 === 3
-      return { facing: back ? 3 : 0, stride: i % 2 ? 2 : -2, up: i % 5 === 4 ? 3 : 0, dx: [0, 8, 14, 9, 12, 6, -4, -12, -7, -10][i], tilt: i < 5 ? 0.1 : -0.1 }
+      const i = Math.floor(t / 230) % 10, left = Math.floor(t / 2300) % 2
+      return { facing: left ? 4 : 5, stride: i % 2 ? 2 : -2, up: i % 5 === 4 ? 3 : 0, ...slide([0, 8, 14, 9, 12, 6, -4, -12, -7, -10][i]), act: arms(i < 5 ? 'up' : 'hip', i < 5 ? 'hip' : 'up', { eyes: 'happy' }) }
     }],
     horse: ['Phi ngựa', (t) => {
-      const side = [0, 2, 0, 1][Math.floor(t / 1600) % 4]
-      return { facing: side, stride: step(t, 130), up: Math.abs(Math.sin(t / 130)) * 6, dx: Math.round(Math.sin(t / 509) * 12), tilt: Math.sin(t / 260) * 0.12 }
+      const left = Math.floor(t / 1600) % 2
+      return { facing: left ? 4 : 5, stride: step(t, 130), up: Math.abs(Math.sin(t / 130)) * 6, ...slide(Math.sin(t / 509) * 12), act: Math.floor(t / 800) % 2 ? arms('in', 'up', glad) : arms('in', 'in', { mouth: 'small' }) }
     }],
     ballet: ['Ba lê', (t) => {
-      const at = t % 4200, right = Math.floor(t / 4200) % 2 === 0, side = right ? 1 : -1
-      if (at < 2900) return { facing: turn[Math.floor(at / 110) % 4], stride: 0, up: 5 + Math.sin(at / 300) * 2, dx: -16 * side }
+      const at = t % 4200, right = Math.floor(t / 4200) % 2 === 0, side = right ? 1 : -1, act = arms('up', 'up', { eyes: 'closed' })
+      if (at < 2900) return { facing: turn[Math.floor(at / 110) % 4], stride: 0, up: 5 + Math.sin(at / 300) * 2, ...slide(-15 * side), act }
       const p = Math.min(1, (at - 2900) / 900)
-      return { facing: right ? 2 : 1, stride: p < 1 ? 2 : 0, up: Math.sin(Math.PI * p) * 20, dx: Math.round((-16 + 32 * p) * side), tilt: (p < 1 ? 0.16 : 0) * side }
+      return { facing: right ? 5 : 4, stride: p < 1 ? 2 : 0, up: Math.sin(Math.PI * p) * 20, ...slide((-15 + 30 * p) * side), act: arms('upOut', 'upOut', { eyes: 'closed' }) }
     }],
     bunny: ['Thỏ nhảy', (t) => {
       const p = (t % 3264) / 3264, right = p < 0.5
-      return { facing: right ? 2 : 1, stride: 0, up: Math.abs(Math.sin((Math.PI * t) / 408)) * 13, dx: Math.round(right ? -20 + 80 * p : 20 - 80 * (p - 0.5)) }
+      return { facing: right ? 5 : 4, stride: 0, up: Math.abs(Math.sin((Math.PI * t) / 408)) * 13, ...slide(right ? -18 + 72 * p : 18 - 72 * (p - 0.5)), act: arms('in', 'in', { eyes: 'happy', cheeks: 'pink' }) }
     }],
   }
   // Vehicles stay behind, and the moonwalk brings its own hat.
@@ -473,22 +433,94 @@ const squarePlay = (() => {
   }
   // The one white glove, on the hand where gear-art.js puts what is carried.
   function drawGlove(g, v, facing) {
-    const [x, y] = [[33, 40], [16, 41], [32, 41], [15, 40]][facing], k = 1.25 * v.size, at = (n, m) => [Math.round(v.x + (n - 24) * k), Math.round(v.y + (m - 48) * k)]
+    const [x, y] = [[33, 40], [16, 41], [32, 41], [15, 40], [15, 42], [32, 42], [15, 42], [32, 42]][facing], k = 1.25 * v.size, at = (n, m) => [Math.round(v.x + (n - 24) * k), Math.round(v.y + (m - 48) * k)]
     g.fillStyle = INK; g.fillRect(...at(x - 2, y - 2), Math.round(5 * k), Math.round(5 * k))
     g.fillStyle = '#ffffff'; g.fillRect(...at(x - 1, y - 1), Math.round(3 * k), Math.round(3 * k))
+  }
+  // The three poses: how the resident stands and where the phone is, right in the hand, in the 48 x 48 frame of gear-art.js.
+  const shots = [
+    { facing: 5, tilt: 0.06, phone: [37, 25], act: arms('down', 'upOut', { eyes: 'happy', mouth: 'small' }) },
+    { facing: 4, tilt: -0.06, phone: [11, 25], act: arms('up', 'upOut', { eyes: 'happy', mouth: 'open', cheeks: 'pink' }) },
+    { facing: 5, tilt: -0.08, phone: [37, 25], hop: 14, act: arms('upOut', 'upOut', glad) },
+  ]
+  const shotOf = (age) => Math.max(0, Math.min(2, Math.floor(age / SHOT)))
+  function drawPhone(g, e, v, now) {
+    const { phone: [px, py], tilt } = shots[shotOf(now - e.at)], k = 1.25 * v.size
+    const p = (x, y, w, h, c) => { g.fillStyle = c; g.fillRect(Math.round((x - 24) * k), Math.round((y - 48) * k), Math.ceil(w * k), Math.ceil(h * k)) }
+    g.save()
+    g.translate(Math.round(v.x), Math.round(v.y))
+    g.rotate(tilt)
+    p(px - 4, py - 5, 8, 11, INK); p(px - 3, py - 4, 6, 9, '#ff7bac'); p(px - 3, py - 4, 6, 1, '#ffc2dc')
+    p(px - 2, py - 3, 2, 2, INK); p(px - 2, py - 3, 1, 1, '#bfe6f2')
+    // The fingers close round the lower half, in the resident's own skin.
+    const skin = (Array.isArray(v.skin) && rules().body.tones[v.skin[0]]?.[1]) || '#f6c79c', side = px > 24 ? -5 : 1
+    p(px + side, py + 2, 5, 5, INK); p(px + side + 1, py + 3, 3, 3, skin); p(px + side + (side < 0 ? 4 : -1), py + 3, 2, 1, skin); p(px + side + (side < 0 ? 4 : -1), py + 5, 2, 1, skin)
+    g.restore()
+  }
+  // The flash of the phone, over the night. With less motion wished for there is none.
+  function drawFlash(g, e, v, now, still) {
+    const age = now - e.at, i = shotOf(age), t = age % SHOT - (age % SHOT < SNAPS[1] ? SNAPS[0] : SNAPS[1])
+    // Two flashes for every picture.
+    if (still || t < 0 || t > 200) return
+    const { phone: [px, py], tilt } = shots[i], k = 1.25 * v.size, dx = (px - 24) * k, dy = (py - 51) * k, power = 1 - t / 200
+    const x = Math.round(v.x + dx * Math.cos(tilt) - dy * Math.sin(tilt)), y = Math.round(v.y + dy * Math.cos(tilt) + dx * Math.sin(tilt) - emotePose(e, now, still).up)
+    const r = Math.round((8 + (1 - power) * 12) * v.size)
+    g.globalAlpha = power
+    g.fillStyle = '#ffffff'
+    for (const [w, h] of [[r * 2, 4], [4, r * 2], [r, 8], [8, r]]) g.fillRect(x - Math.round(w / 2), y - Math.round(h / 2), w, h)
+    g.globalAlpha = 1
+  }
+  // One picture for the bubble, 88 x 76: a close-up in front of today's sky.
+  const scenes = {
+    spring: ['#9fdcf2', '#d3f2f4', '#7cc75c', '#ffd21f'], summer: ['#5cc3f0', '#b9ebf7', '#5fb84a', '#ff5a36'],
+    autumn: ['#f6c98a', '#fdebc4', '#c98a3e', '#e0772a'], winter: ['#a9cdea', '#e2f0fa', '#f4faff', '#ffffff'],
+  }
+  function drawPhoto(canvas, v, shot, season, dark) {
+    canvas.width = 88; canvas.height = 76
+    const g = canvas.getContext('2d'), box = (x, y, w, h, c) => { g.fillStyle = c; g.fillRect(x, y, w, h) }
+    const [top, low, ground, bit] = scenes[season] || scenes.spring
+    box(0, 0, 88, 76, dark ? '#2b2d5c' : top); box(0, 26, 88, 50, dark ? '#46458a' : low)
+    for (let i = 0; i < 9; i++) box((i * 37 + shot * 13) % 84, (i * 17 + shot * 7) % 44, 2, 2, dark ? '#fff3b0' : '#ffffff')
+    box(0, 58, 88, 18, ground); box(0, 58, 88, 2, dark ? '#46458a' : '#ffffff66')
+    for (let i = 0; i < 7; i++) box((i * 29 + shot * 11) % 84, 62 + ((i * 5) % 12), 4, 4, bit)
+    const { facing, tilt, act } = shots[shot], gear = (v.gear || []).filter((k) => !rules().vehicleKeys.includes(k))
+    g.save()
+    g.translate(44 + [-2, -4, 3][shot], 98)
+    g.rotate(tilt)
+    const drawn = figure(g, { ...v, gear, facing, stride: 0, act: gear.some((k) => rules().goods[k]?.[4] === 'Kính') ? { ...act, eyes: undefined } : act }, 0, 0, 64)
+    g.restore()
+    // A sticker on each: hearts, stars, sparkles.
+    const heart = (x, y, c) => { box(x, y, 4, 4, c); box(x + 6, y, 4, 4, c); box(x, y + 2, 10, 4, c); box(x + 2, y + 6, 6, 2, c); box(x + 4, y + 8, 2, 2, c) }
+    const star = (x, y, c) => { box(x + 4, y, 2, 10, c); box(x, y + 4, 10, 2, c); box(x + 2, y + 2, 6, 6, c) }
+    if (shot === 0) { heart(72, 8, '#ff5a78'); heart(6, 20, '#ff9cc0') }
+    else if (shot === 1) { star(72, 10, '#ffd23f'); star(64, 28, '#fff6b0'); star(8, 8, '#ffd23f') }
+    else { heart(8, 8, '#ff5a78'); star(70, 14, '#ffd23f'); star(10, 34, '#fff6b0') }
+    return drawn
   }
   // How somebody holds themselves while it lasts.
   function emotePose(e, now, still) {
     const age = now - e.at, beat = (ms) => (still ? 0 : Math.floor(age / ms))
-    if (e.what === 'dance') return still ? { facing: 0, stride: 0, up: 0 } : (dances[e.style] || dances.free)[1](Math.max(0, age))
-    if (e.what === 'sing') return { facing: 0, stride: 0, up: 0, dx: still ? 0 : Math.round(Math.sin(age / 330) * 3) }
-    if (e.what === 'laugh') return { facing: 0, stride: 0, up: beat(90) % 2 ? 3 : 0 }
-    if (e.what === 'cry') return { facing: 0, stride: 0, up: 0, dx: beat(120) % 2 }
-    if (e.what === 'sleep') return { facing: 0, stride: 0, up: 0, lie: true }
-    if (e.what === 'zen') return { facing: 0, stride: 0, up: 10 + (still ? 0 : Math.round(Math.sin(age / 620) * 3)) }
-    if (e.what === 'love') return { facing: 0, stride: 0, up: beat(260) % 2 ? 2 : 0 }
-    if (e.what === 'angry') return { facing: 0, stride: beat(130) % 2 ? 2 : -2, up: 0 }
-    return { facing: 0, stride: 0, up: beat(170) % 2 ? 3 : 0 }
+    if (e.what === 'dance') return still ? { facing: 5, stride: 0, up: 0, act: arms('up', 'hip', { eyes: 'happy' }) } : (dances[e.style] || dances.free)[1](Math.max(0, age))
+    if (e.what === 'sing') {
+      const kind = instrument(e), wave = ['up', 'upOut'][beat(380) % 2]
+      return { facing: 5, stride: 0, up: 0, dx: still ? 0 : Math.round(Math.sin(age / 330) * 3),
+        act: arms(kind === 'guitar' ? 'gone' : kind === 'mic' ? wave : 'down', 'gone', { eyes: beat(1500) % 3 ? undefined : 'closed', mouth: beat(240) % 3 ? 'open' : 'small' }) }
+    }
+    if (e.what === 'selfie') {
+      const { facing, tilt, hop, act } = shots[shotOf(age)], t = age % SHOT
+      // In the last shot both flashes go off near the top of the jump.
+      return { facing, tilt, act, stride: 0, up: hop && !still && Math.abs(t - 1020) < 380 ? Math.round(hop * Math.cos(((t - 1020) / 380) * (Math.PI / 2))) : 0 }
+    }
+    const stand = { facing: 5, stride: 0, up: 0 }
+    if (e.what === 'laugh') return { ...stand, up: beat(110) % 2 ? 3 : 0, tilt: still ? 0 : Math.sin(age / 260) * 0.07, act: arms('in', beat(900) % 2 ? 'up' : 'in', { eyes: 'happy', mouth: beat(110) % 2 ? 'open' : 'small', cheeks: 'pink' }) }
+    if (e.what === 'cry') return { ...stand, dx: beat(120) % 2, act: arms(...(beat(700) % 2 ? ['face', 'face'] : ['face', 'down']), { eyes: 'closed', mouth: beat(360) % 2 ? 'open' : 'flat' }) }
+    if (e.what === 'sleep') return { ...stand, lie: true, breath: beat(1100) % 2, act: { eyes: 'closed', mouth: beat(1100) % 2 ? 'small' : undefined } }
+    if (e.what === 'zen') return { ...stand, sitting: true, up: 6 + (still ? 0 : Math.round(Math.sin(age / 620) * 3)), act: arms('in', 'in', { eyes: 'closed' }) }
+    if (e.what === 'wave') return { ...stand, act: arms('down', ['up', 'upOut'][beat(190) % 2], { eyes: beat(1400) % 2 ? 'happy' : undefined, mouth: 'open' }) }
+    if (e.what === 'clap') return { ...stand, up: beat(170) % 2 ? 1 : 0, act: arms(...(beat(170) % 2 ? ['in', 'in'] : ['apart', 'apart']), glad) }
+    if (e.what === 'love') return { ...stand, up: beat(260) % 2 ? 2 : 0, act: arms('in', 'in', { eyes: 'happy', mouth: 'small', cheeks: 'pink' }) }
+    if (e.what === 'angry') return { ...stand, stride: beat(130) % 2 ? 2 : -2, act: arms('hip', beat(520) % 2 ? 'up' : 'hip', { eyes: 'angry', mouth: 'flat', cheeks: 'red' }) }
+    return stand
   }
   let emoteSheet, emoteIcons, zenSheet
   // Dancing and singing get a stage light from above. Dancers get changing colours, singers a steady warm one.
@@ -503,27 +535,27 @@ const squarePlay = (() => {
   const instruments = ['guitar', 'stand', 'mic']
   const instrument = (e) => (e.what === 'sing' ? instruments[(Math.imul(e.id, 2654435761) >>> 11) % instruments.length] : null)
   const INK = '#3b2430'
-  // A wooden crate for the singer, a red carpet for the dancer. Feet stand at (x, y) of the ground.
+  // A wooden crate for the singer, a red carpet for the dancer, both square to the paving. Feet stand at (x, y) of the ground.
   function drawStage(g, e, v) {
     if (!spotlit(e)) return
     const k = v.size * 1.25, smooth = g.imageSmoothingEnabled
     g.imageSmoothingEnabled = false
     if (e.what === 'sing') {
-      const sheet = propArt.cached('singBox', 32, 19, (p) => {
-        p(1, 0, 30, 19, INK); p(0, 1, 32, 17, INK)
-        p(1, 1, 30, 6, '#d99a55'); p(1, 1, 30, 1, '#f0bd7c'); p(1, 4, 30, 1, '#b97a3d')
-        p(1, 8, 30, 10, '#a9653a'); p(1, 8, 30, 1, '#c98649'); p(1, 12, 30, 1, '#7c4527'); p(1, 17, 30, 1, '#7c4527')
-        for (const x of [1, 27]) { p(x, 8, 4, 10, '#c98649'); p(x + 3, 8, 1, 10, '#7c4527'); p(x + 1, 9, 1, 1, '#f3e0b5'); p(x + 1, 16, 1, 1, '#f3e0b5') }
+      const sheet = townMeeting.solid('singBox', 44, 38, (block) => {
+        const plank = (i, j) => (i < 2 || i > 15 ? '#c98649' : j === 3 || j === 7 ? '#7c4527' : 0)
+        block(21, 35, 18, 18, 11, ['#c98a4a', '#a9653a', '#7c4527'], plank)
+        block(21, 25, 20, 20, 2, ['#efb878', '#d99a55', '#a9653a'])
       })
-      g.drawImage(sheet, Math.round(v.x - 16 * k), Math.round(v.ground - BOX * v.size - 4 * k), Math.round(32 * k), Math.round(19 * k))
+      // (21, 14) is the middle of the top.
+      g.drawImage(sheet, Math.round(v.x - 21 * k), Math.round(v.ground - BOX * v.size - 14 * k), Math.round(44 * k), Math.round(38 * k))
     } else {
-      const sheet = propArt.cached('danceCarpet', 84, 22, (p) => {
-        for (let j = 2; j < 20; j += 2) { p(0, j, 2, 1, '#ffe08a'); p(82, j, 2, 1, '#ffe08a') }
-        p(2, 0, 80, 22, '#6d1420'); p(3, 1, 78, 19, '#c9202f'); p(3, 1, 78, 1, '#ee5560')
-        p(5, 3, 74, 1, '#ffd35a'); p(5, 17, 74, 1, '#ffd35a'); p(5, 3, 1, 15, '#ffd35a'); p(78, 3, 1, 15, '#ffd35a')
-        for (const x of [10, 73]) for (let i = 0; i < 3; i++) { p(x - i, 10 - 2 + i, 1 + i * 2, 1, '#e8a93a'); p(x - i, 12 - i, 1 + i * 2, 1, '#e8a93a') }
+      const sheet = propArt.cached('danceCarpet', 92, 50, (p) => {
+        const row = (y, half, color) => half > 0 && p(46 - half, y, half * 2, 1, color)
+        for (const [inset, color, down] of [[0, '#5b0f1a', 2], [0, '#6d1420', 0], [1, '#c9202f', 0], [5, '#ffd35a', 0], [6, '#b51a2a', 0], [15, '#ffd35a', 0], [16, '#d8323f', 0]])
+          for (let j = 0; j < 46; j++) row(j + 1 + down, 2 * Math.min(j, 45 - j) + 2 - inset * 2, color)
+        for (let i = 0; i < 4; i++) { p(46 - 2 * i - 1, 21 + i, 4 * i + 2, 1, '#ffe9a8'); p(46 - 2 * i - 1, 27 - i, 4 * i + 2, 1, '#ffe9a8') }
       })
-      g.drawImage(sheet, Math.round(v.x - 42 * k), Math.round(v.ground - 11 * k), Math.round(84 * k), Math.round(22 * k))
+      g.drawImage(sheet, Math.round(v.x - 46 * k), Math.round(v.ground - 24 * k), Math.round(92 * k), Math.round(50 * k))
     }
     g.imageSmoothingEnabled = smooth
   }
@@ -532,7 +564,8 @@ const squarePlay = (() => {
     const kind = instrument(e)
     if (!kind) return
     const frame = still ? 0 : Math.floor((now - e.at) / 190) % 2, smooth = g.imageSmoothingEnabled, size = 60 * v.size
-    const sheet = propArt.cached('sing:' + kind + frame, 48, 48, (p) => {
+    const skin = (Array.isArray(v.skin) && rules().body.tones[v.skin[0]]?.[1]) || '#f6c79c'
+    const sheet = propArt.cached('sing:' + kind + frame + skin, 48, 48, (p) => {
       const { disc } = propArt
       if (kind === 'guitar') {
         for (let i = 0; i < 11; i++) { p(25 + i, 40 - Math.floor(i * 0.6), 2, 4, INK); p(25 + i, 41 - Math.floor(i * 0.6), 2, 2, '#8a4a24') }
@@ -540,18 +573,18 @@ const squarePlay = (() => {
         disc(p, 19, 42, 5, 5, INK); disc(p, 25, 41, 4, 4, INK); disc(p, 19, 42, 4, 4, '#e08a3a'); disc(p, 25, 41, 3, 3, '#f0a552')
         disc(p, 22, 42, 2, 2, INK); p(17, 41, 1, 3, INK)
         // Strumming hand and the hand on the neck.
-        p(21, 39 + frame * 3, 3, 3, INK); p(21, 39 + frame * 3, 2, 2, '#f6c79c')
-        p(31 + frame, 36, 3, 3, INK); p(31 + frame, 36, 2, 2, '#f6c79c')
+        p(21, 39 + frame * 3, 3, 3, INK); p(21, 39 + frame * 3, 2, 2, skin)
+        p(31 + frame, 36, 3, 3, INK); p(31 + frame, 36, 2, 2, skin)
       } else if (kind === 'stand') {
         p(31, 35, 3, 12, INK); p(32, 35, 1, 12, '#b9c0cc'); p(28, 46, 9, 2, INK); p(29, 46, 7, 1, '#8a90a0')
         for (let i = 0; i < 4; i++) p(28 + i, 33 + Math.floor(i / 2), 2, 2, INK)
         disc(p, 27, 33, 2, 2, INK); p(26, 32, 3, 3, '#c9ced8'); p(26, 32, 1, 1, '#ffffff')
-        p(30, 38 + frame, 3, 3, INK); p(30, 38 + frame, 2, 2, '#f6c79c')
+        p(30, 38 + frame, 3, 3, INK); p(30, 38 + frame, 2, 2, skin)
       } else {
         const y = 33 + frame
         p(28, y + 2, 3, 6, INK); p(29, y + 2, 1, 5, '#5b6274')
         disc(p, 28, y, 2, 2, INK); p(27, y - 1, 3, 3, '#c9ced8'); p(27, y - 1, 1, 1, '#ffffff')
-        p(28, y + 4, 4, 3, INK); p(29, y + 4, 2, 2, '#f6c79c')
+        p(28, y + 4, 4, 3, INK); p(29, y + 4, 2, 2, skin)
       }
     })
     g.imageSmoothingEnabled = false
@@ -562,7 +595,7 @@ const squarePlay = (() => {
   function drawSpotFloor(g, e, v, now, still) {
     if (!spotlit(e)) return
     const [color, power] = spotOf(e, now, still)
-    for (const [size, alpha] of [[1, 0.28], [0.8, 0.3], [0.55, 0.34]]) {
+    for (const [size, alpha] of [[1, 0.16], [0.8, 0.14], [0.55, 0.12]]) {
       const w = 40 * v.size * size, h = 14 * v.size * size
       g.fillStyle = 'rgba(' + color + ',' + (alpha * power).toFixed(3) + ')'
       for (let dy = -Math.floor(h / 2) * 2; dy < h; dy += 2) {
@@ -572,14 +605,16 @@ const squarePlay = (() => {
     }
   }
   // The beam itself, over the night: narrow at the lamp above the head, as wide as the patch at the feet.
+  // It fades out above the head: the resident is lit by the night opening around them, never covered by light.
   function drawSpotBeam(g, e, v, now, still) {
     if (!spotlit(e)) return
     const [color, power] = spotOf(e, now, still), k = v.size, x = Math.round(v.x), foot = Math.round(v.ground), tall = Math.round((e.what === 'sing' ? 47 : 42) * k) * 2
     const sway = still || e.what === 'sing' ? 0 : Math.sin((now - e.at) / 700) * 16 * k
-    for (const [size, alpha] of [[1, 0.16], [0.55, 0.16]])
+    const head = tall - (e.what === 'sing' ? 46 : 36) * k
+    for (const [size, alpha] of [[1, 0.16], [0.55, 0.14]])
       for (let i = 0; i < tall; i += 2) {
-        const p = i / tall, half = Math.round(((7 + (40 * k - 7) * p) * size) / 2) * 2, mid = x + Math.round((sway * (1 - p)) / 2) * 2
-        g.fillStyle = 'rgba(' + color + ',' + (alpha * power * (v.night ? 1 : 1.5) * (1 - 0.7 * p)).toFixed(3) + ')'
+        const p = i / tall, clear = Math.max(0.12, Math.min(1, (head - i) / (head * 0.6))), half = Math.round(((7 + (40 * k - 7) * p) * size) / 2) * 2, mid = x + Math.round((sway * (1 - p)) / 2) * 2
+        g.fillStyle = 'rgba(' + color + ',' + (alpha * power * (v.night ? 1 : 1.5) * (1 - 0.4 * p) * clear).toFixed(3) + ')'
         g.fillRect(mid - half, foot - tall + i, half * 2, 2)
       }
     // The lamp.
@@ -591,7 +626,7 @@ const squarePlay = (() => {
     // Dust in the light.
     if (!still) for (let i = 0; i < 7; i++) {
       const p = ((now - e.at) / 2600 + i * 0.37) % 1, wide = 7 + (32 * k - 7) * p
-      g.globalAlpha = power * Math.sin(Math.PI * p) * 0.9
+      g.globalAlpha = power * Math.sin(Math.PI * p) * (tall * p > head ? 0.35 : 0.9)
       g.fillStyle = '#fffbe0'
       g.fillRect(Math.round(x + sway * (1 - p) + Math.sin(i * 2.4 + p * 3) * wide * 0.8), Math.round(foot - tall + tall * p), 2, 2)
     }
@@ -600,12 +635,19 @@ const squarePlay = (() => {
   function drawEmote(g, e, v, now, still) {
     const age = now - e.at, left = lifeOf(e) - age, k = v.size
     if (age < 0 || left <= 0) return
+    if (e.what === 'selfie') return drawFlash(g, e, v, now, still)
     const [, , icon, row] = emotes[e.what], frame = (ms) => (still ? 2 : Math.floor(age / ms) % 6), smooth = g.imageSmoothingEnabled
     g.imageSmoothingEnabled = false
     g.globalAlpha = Math.min(1, left / 400)
     if (e.what === 'zen') {
       zenSheet ||= scenery('assets/retro/zen.png')
       if (zenSheet?.naturalWidth) g.drawImage(zenSheet, frame(170) * 48, 0, 48, 48, Math.round(v.x - 27 * k), Math.round(v.y - 47 * k), Math.round(54 * k), Math.round(54 * k))
+    } else if (e.what === 'wave' || e.what === 'clap') {
+      // Short strokes around the hand that waves, or where the hands meet.
+      const on = still || Math.floor(age / (e.what === 'wave' ? 190 : 170)) % 2
+      const marks = e.what === 'wave' ? [[17, -33, 3, 1], [18, -29, 3, 1], [17, -25, 3, 1]] : [[-14, -18, 3, 1], [13, -18, 3, 1], [-13, -22, 2, 1], [13, -22, 2, 1]]
+      g.fillStyle = '#fff2a8'
+      if (on) for (const [dx, dy, w, h] of marks) g.fillRect(Math.round(v.x + dx * 1.25 * k), Math.round(v.y + dy * 1.25 * k), Math.ceil(w * 1.25 * k), Math.ceil(h * 1.25 * k))
     } else if (row === undefined) {
       emoteIcons ||= scenery('assets/retro/emote-icons.png')
       const hop = still ? 0 : Math.abs(Math.sin(age / 150)) * 5
@@ -613,48 +655,15 @@ const squarePlay = (() => {
     } else {
       emoteSheet ||= scenery('assets/retro/emote-fx.png')
       // Tears start at the eyes, everything else rises beside the head.
-      const [dx, dy] = e.what === 'cry' ? [-20, -38] : e.what === 'sleep' ? [-34, -46] : [2, -62]
+      const [dx, dy] = e.what === 'cry' ? [-20, -38] : e.what === 'sleep' ? [-8, -66] : [2, -62]
       if (emoteSheet?.naturalWidth) g.drawImage(emoteSheet, frame(140) * 32, row * 32, 32, 32, Math.round(v.x + dx * k), Math.round(v.y + dy * k), Math.round(40 * k), Math.round(40 * k))
     }
     g.imageSmoothingEnabled = smooth
   }
   const slay = (effects, id, now) => effects.find((e) => e.kind === 'slay' && e.from === id && now >= e.at && now - e.at < kinds.slay.life)
-  // Beams turn slowly behind the outfit, drawn before the resident.
-  function drawBeams(g, v, age, color, still) {
-    const k = v.size, y = v.ground - 22 * k, power = Math.min(1, age / 250, (kinds.slay.life - age) / 500)
-    g.save()
-    const glow = g.createRadialGradient(v.x, y, 4, v.x, y, 74 * k)
-    glow.addColorStop(0, color + 'e0')
-    glow.addColorStop(0.45, color + '70')
-    glow.addColorStop(1, color + '00')
-    g.globalAlpha = Math.max(0, power)
-    g.fillStyle = glow
-    g.fillRect(v.x - 74 * k, y - 74 * k, 148 * k, 148 * k)
-    for (let i = 0; i < 12; i++) {
-      const a = (i / 12) * Math.PI * 2 + (still ? 0 : age / 1400), reach = (i % 2 ? 46 : 66) * k * power
-      g.globalAlpha = (i % 2 ? 0.55 : 0.35) * power
-      g.fillStyle = i % 2 ? '#fffbe0' : color
-      g.beginPath()
-      g.moveTo(v.x, y)
-      g.lineTo(v.x + Math.cos(a - 0.12) * reach, y + Math.sin(a - 0.12) * reach)
-      g.lineTo(v.x + Math.cos(a + 0.12) * reach, y + Math.sin(a + 0.12) * reach)
-      g.fill()
-    }
-    g.restore()
-  }
-  function drawSlay(g, v, age, still) {
-    const k = v.size, end = Math.min(1, age / 200, (kinds.slay.life - age) / 400)
-    for (let i = 0; i < 14; i++) {
-      const p = still ? (i % 5) / 5 : (age / 900 + i * 0.37) % 1, a = i * 2.4
-      const x = v.x + Math.cos(a) * (22 + p * 26) * k, y = v.ground - 24 * k + Math.sin(a) * (26 + p * 18) * k, n = i % 3 ? 1 : 2
-      g.globalAlpha = Math.sin(Math.PI * p) * end
-      box(g, x - n * 2, y, n * 4 + 1, 1, '#fff6c8')
-      box(g, x, y - n * 2, 1, n * 4 + 1, '#fff6c8')
-      box(g, x - n / 2, y - n / 2, n + 1, n + 1, '#ffffff')
-    }
-  }
   function draw(g, effects, at, now, still) {
     g.save()
+    g.imageSmoothingEnabled = false
     for (const e of effects) {
       const age = now - e.at
       const from = at(e.from)
@@ -663,7 +672,7 @@ const squarePlay = (() => {
           drawSpotBeam(g, e, from, now, still)
           drawEmote(g, e, from, now, still)
         }
-        if (from && e.kind === 'slay' && age >= 0 && age < kinds.slay.life) drawSlay(g, from, age, still)
+        if (from && e.kind === 'slay' && age >= 0 && age < kinds.slay.life) townSlay.front(g, from, from.suit, age, still)
         g.globalAlpha = 1
         continue
       }
@@ -675,6 +684,7 @@ const squarePlay = (() => {
         } else if (e.kind === 'dodge') {
           const v = at(e.to)
           if (v && age >= 0 && age < kinds.dodge.life) {
+            townBlows.miss(g, v, e.tx >= e.x ? 1 : -1, age, still)
             g.globalAlpha = Math.min(1, (kinds.dodge.life - age) / 250)
             g.font = '900 15px system-ui, sans-serif'
             g.textAlign = 'center'
@@ -691,7 +701,7 @@ const squarePlay = (() => {
         continue
       }
       if (kinds[e.kind].item) {
-        drawPrank(g, e, at, age, now, still)
+        drawHit(g, e, at, age, now, still)
         g.globalAlpha = 1
         continue
       }
@@ -714,48 +724,7 @@ const squarePlay = (() => {
           box(g, from.x + Math.sin(i * 2.1) * 20, from.y - Math.sin(Math.PI * p) * 46 + i * 2 - 8, i % 3 ? 3 : 4, i % 3 ? 3 : 4, i % 2 ? '#fff6c8' : '#9fe8ff')
         }
       } else {
-        const to = at(e.to)
-        if (!to) continue
-        const wet = e.kind === 'splash'
-        if (age < FLIGHT) {
-          if (still) continue
-          const p = age / FLIGHT
-          for (let i = 0; i < (wet ? 7 : 1); i++) {
-            const q = Math.max(0, p - i * 0.05)
-            const x = from.x + (to.x - from.x) * q
-            const y = from.y - 22 + (to.y - from.y) * q - Math.sin(Math.PI * q) * (wet ? 16 : 34)
-            if (wet) {
-              box(g, x - 3, y - 3, 6, 6, '#3f93c4')
-              box(g, x - 2, y - 2, 4, 4, '#c9f2ff')
-            } else {
-              box(g, x - 5, y - 4, 10, 8, '#8fb4d2')
-              box(g, x - 4, y - 5, 8, 10, '#8fb4d2')
-              box(g, x - 4, y - 4, 8, 8, '#ffffff')
-            }
-          }
-          continue
-        }
-        const hit = age - FLIGHT
-        if (hit < 420 && !still)
-          for (let i = 0; i < 12; i++) {
-            const a = (i / 12) * Math.PI * 2
-            g.globalAlpha = 1 - hit / 420
-            box(g, to.x + Math.cos(a) * (6 + hit * 0.06), to.y - 24 + Math.sin(a) * (5 + hit * 0.04), 4, 4, wet ? (i % 2 ? '#bdeeff' : '#58aedb') : i % 2 ? '#ffffff' : '#b6d3ea')
-          }
-        g.globalAlpha = Math.min(1, (kinds[e.kind].life - age) / 1200)
-        if (wet)
-          for (let i = 0; i < 6; i++) {
-            const drop = still ? i * 5 : (i * 11 + hit * 0.045) % 34
-            box(g, to.x - 13 + i * 5, to.y - 36 + drop, 2, 5, '#4b9fcd')
-            box(g, to.x - 13 + i * 5, to.y - 36 + drop, 1, 3, '#dff8ff')
-          }
-        else {
-          box(g, to.x - 11, to.y - 41, 22, 3, '#ffffff')
-          box(g, to.x - 8, to.y - 43, 15, 3, '#ffffff')
-          box(g, to.x - 11, to.y - 38, 22, 1, '#a9cbe4')
-          box(g, to.x - 12, to.y - 16, 6, 3, '#ffffff')
-          box(g, to.x + 6, to.y - 16, 6, 3, '#ffffff')
-        }
+        drawHit(g, e, at, age, now, still)
       }
       g.globalAlpha = 1
     }
@@ -790,6 +759,6 @@ const squarePlay = (() => {
       box(g, x + 17 + i, y - 18 - i, 2, 2, '#6b4227')
     }
   }
-  return { kinds, wings, spot, REACH, SCOOPS, EACH, SAFE, HITS, REST, actions: ['play', 'playAllow', 'playClean', 'snowman', 'emote'], emotes, dances, danceGear, drawGlove, emote, emotePose, slay, drawBeams, drawSpotFloor, drawStage, drawInstrument, instrument, BOX, hold, dance, tumble, burnt, hexed, thunderOdds, thrown, ready, count, create, lift, draw, drawSnowman }
+  return { kinds, wings, spot, REACH, SCOOPS, EACH, SAFE, HITS, REST, actions: ['play', 'playAllow', 'playClean', 'snowman', 'emote'], emotes, dances, danceGear, drawGlove, drawPhone, drawPhoto, photo, emote, emotePose, slay, drawSpotFloor, drawStage, drawInstrument, instrument, BOX, hold, dance, tumble, drawUnder, struck, burnt, hexed, thunderOdds, thrown, ready, count, create, lift, draw, drawSnowman }
 })()
 if (typeof module !== 'undefined') module.exports = squarePlay

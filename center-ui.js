@@ -357,5 +357,6 @@ const centerArt = (() => {
     text(g, 'Chạm để chơi', 160, 129 + (still() ? 0 : Math.sin(now / 260) * 1.5), 13, '#ffe05a')
     return v
   }
-  return { draw, theme }
+  // Shared with the games of the holiday guests, trip-ui.js.
+  return { draw, theme, kit: { text, thing, backdrop, garland, cheer, drift, marks, star, hud, gift, ground } }
 })()

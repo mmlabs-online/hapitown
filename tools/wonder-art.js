@@ -112,6 +112,23 @@ function clover(leaves, hat) {
   p.outline()
   return p
 }
+// A glass jar with a cork and a fish skeleton inside.
+function jar() {
+  const p = board(32, 32)
+  p.rect(7, 10, 18, 19, '#8fc9d8'); p.rect(6, 12, 20, 15, '#8fc9d8')
+  p.rect(8, 11, 16, 17, '#d6f1f4'); p.rect(7, 13, 18, 13, '#d6f1f4')
+  p.rect(8, 24, 16, 4, '#a9dbe4'); p.rect(22, 13, 3, 13, '#a9dbe4')
+  p.rect(9, 7, 14, 3, '#8fc9d8'); p.rect(10, 8, 12, 1, '#ffffff')
+  p.rect(10, 2, 12, 5, '#c98e58'); p.rect(10, 2, 12, 2, '#e8b57c'); p.rect(12, 5, 2, 1, '#8a5230'); p.rect(18, 4, 2, 1, '#8a5230')
+  // Head, spine, ribs and tail.
+  p.rect(10, 18, 13, 2, '#7a5a66')
+  for (const x of [15, 18]) { p.rect(x, 15, 1, 8, '#7a5a66'); p.rect(x + 1, 16, 1, 6, '#fffaf0') }
+  p.rect(9, 16, 5, 6, '#7a5a66'); p.rect(10, 17, 4, 4, '#fffaf0'); p.dot(11, 18, '#33202e')
+  p.rect(14, 18, 8, 1, '#fffaf0'); p.rect(21, 15, 2, 3, '#7a5a66'); p.rect(21, 20, 2, 3, '#7a5a66'); p.rect(22, 16, 1, 2, '#fffaf0'); p.rect(22, 20, 1, 2, '#fffaf0')
+  p.rect(9, 12, 2, 3, '#ffffff'); p.dot(9, 23, '#ffffff')
+  p.outline()
+  return p
+}
 function hammer() {
   const p = board(32, 32)
   for (let i = 0; i < 18; i++) { p.dot(6 + i, 28 - i, '#8a5230'); p.dot(7 + i, 28 - i, '#c98e58'); p.dot(7 + i, 29 - i, '#7a4320') }
@@ -235,6 +252,7 @@ for (let i = 0; i < 4; i++) paste(sheet, well(i), i * 64, 32)
 for (let i = 0; i < 2; i++) paste(sheet, spirit(i), 256 + i * 64, 32)
 // Five clovers in the free corner, two to a row.
 ;[3, 4, 5, 6, 6].forEach((n, i) => paste(sheet, clover(n, i === 4), 384 + (i % 2) * 32, 32 + (i >> 1) * 32))
+paste(sheet, jar(), 416, 96)
 png.write(out('wonder.png'), sheet)
 const back = png.make(320, 160)
 paste(back, backdrop(), 0, 0)

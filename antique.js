@@ -12,13 +12,13 @@ const townAntique = (() => {
     const own = ui.button(parent, n ? 'Dùng chìa (có ' + n + ')' : 'Chưa có chìa', () => ui.send('open', { id: o.id, key: true }), n ? 'kpMain' : '')
     own.disabled = !n
     own.title = R.goods[need][0]
-    if (far) return ui.errand(parent, 'antique', null, 'Nhờ chú Sáu mở')
-    const help = ui.button(parent, 'Mở hộ · ' + ui.exactTem(cost), () => ui.send('open', { id: o.id, fee: cost }))
+    if (far) return ui.errand(parent, 'antique', null, 'Giám định')
+    const help = ui.button(parent, 'Giám định · ' + ui.exactTem(cost), () => ui.send('open', { id: o.id, fee: cost }))
     help.disabled = s.me.coins < cost
     if (help.disabled) help.title = 'Còn thiếu ' + ui.exactTem(cost - s.me.coins)
   }
   function boxPage(p, ui) {
-    ui.line(p, 'Có chìa cùng loại thì mở miễn phí ở bất cứ đâu. Không có chìa thì chú Sáu mở hộ, hộp càng quý phí càng cao.')
+    ui.line(p, 'Có chìa cùng loại thì mở miễn phí ở bất cứ đâu. Không có chìa thì giám định tại quầy, hộp càng quý phí càng cao.')
     const ring = ui.el(p, 'div', undefined, 'keyRing')
     for (const k of R.keyKinds) {
       const cell = ui.el(ring, 'span', undefined, keyCount(k) ? '' : 'none')

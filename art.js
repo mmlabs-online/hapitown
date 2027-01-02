@@ -27,6 +27,46 @@ const shelfKeys =
   'berry cherry pear noodles sponge melon grapes candy banana apple ice cream burger pizza bento shirt pack purse phone player chain watch ear bracelet thread scissors ring betel pastry tea candles pants shoes gem hat kibble pate petMilk'.split(
     ' ',
   )
+// The same things seen lying on the square, and the counters the neighbours stand behind: tools/slant-art.js.
+// drops-more.png holds everything else there is, in the order of dropKeys: tools/drop-art.js.
+const dropKeys = `
+  trash cake pearl medal wood bronze silver gold platinum diamond daisy phoenix sunflower rose lotus orchid
+  bouquet lasso eggGrass eggCloud eggDragon clover3 clover4 clover5 clover6 cloverUS fishBone glue iceBall
+  danceCandy hexCharm towel mirror fortune power focus sprint craft silk sailor jacket dress vest specs sunny
+  stars aqua sunhat rosehat beret crown ribbon chef blackhat minerHat angelWings devilWings fairyWings
+  butterflyWings heroCape nightCape guitar balloon snowGlobe pickleball badminton waterGun starLantern
+  flashlight teddy santaHat springHat springTop springLegs springShoes springBack springHand summerHat summerTop
+  summerLegs summerShoes summerBack summerHand autumnHat autumnTop autumnLegs autumnShoes autumnBack autumnHand
+  winterHat winterTop winterLegs winterShoes winterBack winterHand retroWatch flipPhone cassette windSkates
+  dragonPack keyBronze keySilver keyGold keyPlatinum keyDiamond boxNoel boxTet boxMoon boxWeen boxCream boxLand
+  palmHat paperFan pcDesk studyDesk swivelChair fileCabinet printer coffeeBar waterCooler washBasin teaSet tvSet
+  fan cabinet bed housePlant bookshelf sofa armchair fridge stove washer roundTable stool wardrobe floorLamp
+  aquarium altar piano arcade rugRound rugFlower mat rugPersian painting calendar wallClock windowBox ovalMirror
+  fairyLights poster lanternPair wallShelf`.trim().split(/\s+/)
+const dropSheet = scenery('assets/retro/drops-iso.png'), moreDrops = scenery('assets/retro/drops-more.png'), counterSheet = scenery('assets/retro/npc-counters.png')
+const counterKeys = 'contractor shop registrar police mail homes antique depot supplier tailor salon chief petShop vet garage daily'.split(' ')
+function sheetCell(ctx, sheet, col, row, w, h, x, y, k) {
+  if (!sheet?.naturalWidth) return false
+  const smooth = ctx.imageSmoothingEnabled
+  ctx.imageSmoothingEnabled = false
+  ctx.drawImage(sheet, col * w, row * h, w, h, Math.round(x), Math.round(y), Math.round(w * k), Math.round(h * k))
+  ctx.imageSmoothingEnabled = smooth
+  return true
+}
+// x and y: the ground below the middle, k: the size of one picture pixel. right: its front looks down-right.
+function drawCounter(ctx, key, x, y, k, right) {
+  const i = counterKeys.indexOf(key)
+  return i >= 0 && sheetCell(ctx, counterSheet, i % 8, Math.floor(i / 8) * 2 + (right ? 1 : 0), 30, 36, x - 15 * k, y - 27 * k, k)
+}
+// Something that fell on the square. False when there is no picture from that angle.
+function paintDrop(ctx, key, x, y, size) {
+  if (Object.hasOwn(rideArt, key)) {
+    for (const front of [false, true]) drawRide(ctx, key, x + size / 2, y + size * 0.8, size / 40, 0, 5, front)
+    return true
+  }
+  const first = shelfKeys.indexOf(key), i = first < 0 ? dropKeys.indexOf(key) : first
+  return i >= 0 && sheetCell(ctx, first < 0 ? moreDrops : dropSheet, i % 10, Math.floor(i / 10), 24, 24, x, y, size / 24)
+}
 const outfits =
   'shirt silk sailor jacket dress vest specs sunny stars aqua hat sunhat rosehat beret crown ribbon chef blackhat santaHat'.split(
     ' ',
@@ -121,7 +161,8 @@ const suitArt = (() => {
   // Trousers, shoes, top, hat, then what hangs behind when seen from the back.
   const order = [2, 3, 1, 0]
   // part 'low' stops below the hair, 'high' draws what comes after it.
-  function draw(ctx, gear, x, y, h, frame, dir, front, part) {
+  function draw(ctx, gear, x, y, h, frame, dir, front, part, loose) {
+    // loose: only what is held ('hand') or hangs behind ('back'), or only what is worn on the body (false).
     if (!sheet?.naturalWidth) return
     const size = (h * 48) / 32
     const put = (i) => {
@@ -130,10 +171,10 @@ const suitArt = (() => {
         if (piece?.[1] === i) ctx.drawImage(sheet, i * 144 + frame * 48, rows.indexOf(piece[0]) * 192 + dir * 48, 48, 48, Math.round(x - size / 2), Math.round(y - size), size, size)
       }
     }
-    if (front) order.filter((i) => !part || (part === 'high') === (i === 0)).forEach(put)
-    if (part === 'low') return
-    if (front === (dir === 3)) put(4)
-    if (front === (dir !== 3)) put(5)
+    if (front && !loose) order.filter((i) => !part || (part === 'high') === (i === 0)).forEach(put)
+    if (part === 'low' || loose === false) return
+    if (loose !== 'hand' && front === (dir === 3)) put(4)
+    if (loose !== 'back' && front === (dir !== 3)) put(5)
   }
   function icon(ctx, key, x, y, size) {
     if (!icons?.naturalWidth) return
@@ -154,9 +195,17 @@ const suitArt = (() => {
     const g = plate.getContext('2d'), dir = look.facing || 0
     g.imageSmoothingEnabled = false
     if (rider) rider(g, size / 2, size * 0.85)
-    else for (const front of [false, true]) draw(g, gear, size / 2, size * 0.85, h, 1, dir, front)
+    else {
+      // The same long legs as the resident in front of it.
+      const paint = (p, d, layer) => {
+        const loose = !layer ? undefined : layer === 'core' ? false : layer.endsWith('-back') ? 'back' : 'hand'
+        for (const front of loose ? [layer.startsWith('front')] : [false, true]) draw(p, gear, 24, 48, 32, 1, d, front, loose ? 'high' : undefined, loose)
+      }
+      if (turned.able()) placeFigure(g, turned.get('', paint, dir, 1, true), size / 2, size * 0.85, h / 32)
+      else for (const front of [false, true]) draw(g, gear, size / 2, size * 0.85, h, 1, turned.flat[dir], front)
+    }
     g.globalCompositeOperation = 'source-atop'
-    const beat = still ? 0.6 : 0.5 + 0.5 * Math.sin(age / 130), fade = Math.min(1, age / 200, (3000 - age) / 400)
+    const beat = still ? 0.6 : 0.5 + 0.5 * Math.sin(age / 130), fade = Math.min(1, age / 200, (townSlay.LIFE - age) / 400)
     const left = Math.round(x - size / 2), top = Math.round(y - size * 0.85)
     ctx.save()
     g.fillStyle = color
@@ -165,7 +214,7 @@ const suitArt = (() => {
     for (const [dx, dy] of [[-2, 0], [2, 0], [0, -2], [0, 2], [-1, -1], [1, -1], [-1, 1], [1, 1]]) ctx.drawImage(plate, left + dx, top + dy)
     ctx.restore()
   }
-  return { icons, draw, icon, shine }
+  return { icons, sheet, draw, icon, shine }
 })()
 function fitLayer(ctx, i, x, y, h, frame = 1, dir = 0) {
   ctx.drawImage(
@@ -193,7 +242,7 @@ function itemSource(key) {
   if (Object.hasOwn(homeCells, key)) return typeof landmarkIcons === 'undefined' ? undefined : landmarkIcons
   if (Object.hasOwn(townDecor.kinds, key)) return homeDecor.sheetOf(key)
   if (key === 'lasso') return festivalSheet
-  if (townRules.eggs.includes(key) || townRules.clovers[key]) return wonderUI.art
+  if (townRules.eggs.includes(key) || townRules.clovers[key] || key === 'fishBone') return wonderUI.art
   if (antiqueKeys.includes(key)) return antiqueSheet
   if (townRules.pets.includes(key)) return petSheet
   if (extraKeys.includes(key)) return extraArt
@@ -210,13 +259,26 @@ function dressingMirror(u, key) {
     ? (u.gear || []).filter((k) => townRules.goods[k][4] !== townRules.goods[key][4]).concat(key)
     : u.gear
   // Wings and capes are tried on from behind, where they can be seen.
-  let facing = gearArt.back.includes(key) || townRules.suitOf[key]?.[1] === 4 ? 3 : 0
+  let facing = gearArt.back.includes(key) || townRules.suitOf[key]?.[1] === 4 ? 7 : 5
   const paint = () => {
-    const g = mirror.getContext('2d')
-    g.clearRect(0, 0, 96, 96)
-    if (Object.hasOwn(suitRides, key)) drawRider(g, { ...u, gear, hat: false, snack: false }, key, 48, 92, 58, facing === 1)
-    else figure(g, { ...u, gear, hat: false, facing, snack: false }, 48, 96, 96)
+    const g = mirror.getContext('2d'), size = mirror.width
+    g.clearRect(0, 0, size, size)
+    // Every pixel of the picture takes the same whole number of dots on the screen, or faces come out uneven.
+    if (Object.hasOwn(suitRides, key)) {
+      const k = Math.max(1, Math.floor(size / 50))
+      drawRider(g, { ...u, gear, hat: false, snack: false }, key, size / 2, size - 2 * k, 32 * k, facing)
+    } else {
+      const k = Math.max(1, Math.min(Math.round(size / 44), Math.floor(size / 36)))
+      figure(g, { ...u, gear, hat: false, facing, snack: false }, Math.round(size / 2), size - Math.round((size - 36 * k) * 0.5), 32 * k)
+    }
   }
+  if (typeof ResizeObserver !== 'undefined')
+    new ResizeObserver(([seen]) => {
+      const size = Math.round(seen.contentRect.width * (window.devicePixelRatio || 1))
+      if (size < 20 || size === mirror.width) return
+      mirror.width = mirror.height = size
+      paint()
+    }).observe(mirror)
   for (const sheet of [peopleArt, wardrobe, ...bodyArt.sheets])
     if (!sheet?.naturalWidth) sheet?.addEventListener('load', paint, { once: true })
   mirror.tabIndex = 0
@@ -224,7 +286,7 @@ function dressingMirror(u, key) {
   mirror.setAttribute('role', 'button')
   mirror.setAttribute('aria-label', key ? 'Xoay người thử ' + townRules.goods[key][0] : 'Xoay nhân vật')
   mirror.onclick = () => {
-    facing = [2, 0, 3, 1][facing]
+    facing = turned.next[facing]
     paint()
   }
   mirror.onkeydown = (e) => {
@@ -265,6 +327,7 @@ const items = [
   'lasso',
   ...townRules.eggs,
   ...Object.keys(townRules.clovers),
+  'fishBone',
   ...antiqueKeys,
   ...townRules.pets,
   ...shelfKeys,
@@ -341,37 +404,48 @@ const rideOf = (gear) => gear?.find((k) => Object.hasOwn(rideArt, k))
 const HIP = 25
 function rideLift(v) {
   const ride = rideOf(v.gear)
-  if (!ride) return 0
+  // Standing residents are a little taller than the picture they are made of.
+  if (!ride) return turned.able() ? Math.round(5 * (v.size || 1)) : 0
   const hover = townRules.flyers.includes(ride) ? 5 : 0
-  return Math.round(Math.max(0, HIP - rideArt[ride][1] + hover) * ((40 * (v.size || 1)) / 32))
+  return Math.round(Math.max(0, HIP - (31 - rideSeats[ride][1]) + hover) * ((40 * (v.size || 1)) / 32))
 }
-// k is the size of one picture pixel, x and y the point on the ground below the middle.
-function drawRide(ctx, key, x, y, k, frame = 0, left = false) {
-  const own = suitRideRow.indexOf(key), sheet = own < 0 ? rideSheet : suitRideSheet
-  if (!sheet?.naturalWidth) return
-  const smooth = ctx.imageSmoothingEnabled
+// Every ride from all eight directions, rendered from solid models by tools/ride-iso-art.js. The left half of a row is
+// what the rider hides, the right half what hides the rider: three frames for each of five directions, the ones to the
+// left are mirrored. rideSeats: the row, and the saddle in the model: how far ahead of the middle, how high.
+const rideIso = scenery('assets/retro/rides-iso.png')
+const rideSeats = {
+  horse: [-3, 17.5], car: [-4, 11], bike: [-4, 17], iceCart: [-1, 17], moto: [-6, 16], scooter: [-6, 16],
+  sportBike: [-6, 16], pig: [-3, 18], rooster: [-3, 18], dogRide: [-3, 18], buffalo: [-3, 18], cyclo: [-10, 17],
+  paperPlane: [-3, 15], cloud: [-3, 15], springRide: [-3, 18], summerRide: [-3, 17], autumnRide: [-3, 18], winterRide: [-4, 15],
+}
+const rideTurn = { col: [0, 2, 2, 4, 1, 1, 3, 3], ahead: [0, 1, 1, 0, 0.707, 0.707, 0.707, 0.707], near: [1, 0, 0, -1, 0.707, 0.707, -0.707, -0.707] }
+const rideRows = Object.keys(rideSeats)
+// k is the size of one picture pixel, x and y the point on the ground below the middle. front: what lies before the rider.
+function drawRide(ctx, key, x, y, k, frame, facing, front) {
+  if (!rideIso?.naturalWidth) return
+  const smooth = ctx.imageSmoothingEnabled, size = Math.round(64 * k)
   ctx.save()
   ctx.imageSmoothingEnabled = false
   ctx.translate(Math.round(x), Math.round(y))
-  if (left) ctx.scale(-1, 1)
-  ctx.drawImage(sheet, frame * 48, (own < 0 ? rideRow.indexOf(key) : own) * 32, 48, 32, -24 * k, -31 * k, 48 * k, 32 * k)
+  if ([1, 4, 6].includes(facing)) ctx.scale(-1, 1)
+  ctx.drawImage(rideIso, ((front ? 15 : 0) + rideTurn.col[facing] * 3 + frame) * 64, rideRows.indexOf(key) * 64, 64, 64, Math.round(-32 * k), Math.round(-46 * k), size, size)
   ctx.restore()
   ctx.imageSmoothingEnabled = smooth
 }
-// Somebody sitting on a ride. Only what is above the seat shows, the ride covers the rest.
-// Standing still (frame 0) they turn to face us, on the move they look ahead.
-// With clothesOnly it is the outfit without the person, for the light of a full set.
-function drawRider(ctx, u, ride, x, ground, height, left, frame = 0, clothesOnly = false) {
-  const k = height / 32, [seatX, seatY] = rideArt[ride], seat = ground - (31 - seatY) * k, facing = !frame ? 0 : left ? 1 : 2
-  const at = Math.round(x + (seatX - 24) * k * (left ? -1 : 1)), feet = Math.round(seat + (31 - HIP) * k)
+// Somebody sitting on a ride, in any of eight directions. Below the saddle the ride covers the rider.
+function drawRider(ctx, u, ride, x, ground, height, facing = 5, frame = 0, clothesOnly = false) {
+  const k = height / 32, [ahead, up] = rideSeats[ride], own = !clothesOnly || Object.hasOwn(suitRides, ride)
+  const at = Math.round(x + Math.round(ahead * rideTurn.ahead[facing]) * ([1, 4, 6].includes(facing) ? -1 : 1) * k)
+  const seat = ground + Math.round(ahead * rideTurn.near[facing] * 0.5 - up) * k, feet = Math.round(seat + (31 - HIP) * k)
+  if (own) drawRide(ctx, ride, x, ground, k, frame, facing, false)
   ctx.save()
   ctx.beginPath()
   ctx.rect(x - height * 1.5, seat - height * 2, height * 3, height * 2 + 3 * k)
   ctx.clip()
-  if (clothesOnly) for (const front of [false, true]) suitArt.draw(ctx, u.gear, at, feet, height, 1, facing, front)
-  else figure(ctx, { ...u, stride: 0, facing }, at, feet, height)
+  if (clothesOnly) for (const front of [false, true]) suitArt.draw(ctx, u.gear, at, feet, height, 1, turned.flat[facing], front)
+  else figure(ctx, { ...u, stride: 0, facing, sitting: true }, at, feet, height)
   ctx.restore()
-  if (!clothesOnly || Object.hasOwn(suitRides, ride)) drawRide(ctx, ride, x, ground, k, frame, left)
+  if (own) drawRide(ctx, ride, x, ground, k, frame, facing, true)
 }
 function rideIcon(ctx, key, x, y, size) {
   if (!rideSheet?.naturalWidth) return
@@ -520,7 +594,7 @@ function paintItem(ctx, key, x, y, size, grade = 0, title) {
   }
   if (key === 'lasso') return drawFestivalTile(ctx, 24, x, y, size)
   if (townRules.eggs.includes(key)) return wonderUI.eggIcon(ctx, key, x, y, size)
-  if (townRules.clovers[key]) return wonderUI.cloverIcon(ctx, key, x, y, size)
+  if (townRules.clovers[key] || key === 'fishBone') return wonderUI.cloverIcon(ctx, key, x, y, size)
   if (townRules.suitOf[key]) return suitArt.icon(ctx, key, x, y, size)
   if (townRules.carried.includes(key)) return gearArt.icon(ctx, key, x, y, size)
   if (Object.hasOwn(townDecor.kinds, key)) return homeDecor.icon(ctx, key, x, y, size)
@@ -656,9 +730,9 @@ const pageIcons = {
   indoor: 'sofa', outdoor: 'plant', decor: 'paint', news: 'quests', police: 'police', mail: 'inbox', loto: 'game', badges: 'medal', rings: 'rings',
   challenge: 'memory', quiz: 'game', desk: 'desk', home: 'house', bag: 'bag', toss: 'target', detail: 'search', estate: 'deed', market: 'basket',
   salon: 'paint', auction: 'gavel', homes: 'house', shop: 'basket', fashion: 'shirt', flair: 'paint', townSign: 'sign', antique: 'jar', unseal: 'search', appraisal: 'search',
-  quantity: 'purse', lottery: 'ticket', people: 'person', person: 'idCard', friends: 'friends', inbox: 'inbox', family: 'invite', profile: 'idCard',
+  lottery: 'ticket', people: 'person', person: 'idCard', friends: 'friends', inbox: 'inbox', family: 'invite', profile: 'idCard',
   board: 'ballot', townStats: 'chart', paper: 'loud', party: 'cake', meeting: 'mic', album: 'camera', gm: 'wrench', gmPeople: 'wrench', office: 'tour',
-  money: 'recycle', record: 'trophy', fuse: 'splash', offer: 'gift', eggs: 'pet', works: 'house', guide: 'memory',
+  money: 'recycle', record: 'trophy', fuse: 'splash', offer: 'gift', split: 'recycle', eggs: 'pet', landmarks: 'house', guide: 'memory', jobs: 'work',
 }
 function gripIcon(grip, page) {
   let node = grip.querySelector('.hudIcon')
@@ -797,8 +871,35 @@ function idlePose(v, now) {
         : Math.round(2 * wave) + (state === 'bored' ? 2 : 0)
   return { state, dip, phase, id: v.id }
 }
+// A bed along the paving for whoever sleeps on the square: only the head shows, a blanket covers the rest.
+const bedInks = [['#ff9db4', '#e8657f', '#b94663'], ['#8ed2f4', '#4fa6dc', '#3478ac'], ['#ffe08a', '#f0b53c', '#c4862a'], ['#a9e3a0', '#62b868', '#438c50']]
+function bedPart(part, id, breath) {
+  const inks = bedInks[id % bedInks.length]
+  return townMeeting.solid('bed:' + part + (part === 'cover' ? id % bedInks.length + '' + breath : ''), 64, 60, (block) => {
+    if (part === 'bed') {
+      block(36, 57, 24, 34, 2, ['#c98a4f', '#a9633a', '#7d4529'])
+      block(36, 55, 24, 34, 3, ['#fffaf0', '#f3e6cb', '#d9c5a2'])
+      block(15, 42, 18, 9, 3, ['#ffffff', '#e6ecf7', '#c3cee4'])
+    } else {
+      block(18, 45, 24, 5, 4 + breath, ['#ffffff', '#e6ecf7', '#c3cee4'])
+      block(36, 54, 24, 18, 4 + breath, inks, (i, j) => (j === 3 + breath ? inks[0] : 0))
+    }
+  })
+}
 function beginPose(ctx, pose, x, y, height) {
   ctx.save()
+  if (pose.state === 'act') return
+  if (pose.state === 'bed') {
+    const k = height / 32, smooth = ctx.imageSmoothingEnabled
+    ctx.imageSmoothingEnabled = false
+    ctx.drawImage(bedPart('bed', pose.id, 0), Math.round(x - 31 * k), Math.round(y - 42 * k), Math.round(64 * k), Math.round(60 * k))
+    ctx.imageSmoothingEnabled = smooth
+    ctx.beginPath()
+    ctx.rect(x - 60 * k, y - 80 * k, 120 * k, 75 * k)
+    ctx.clip()
+    ctx.translate(Math.round(-10 * k), Math.round(12 * k))
+    return
+  }
   if (pose.state === 'exercise') {
     ctx.translate(0, -Math.round(height * 0.18 * pose.lift))
     if (Math.sin(pose.phase) >= 0) drawSkippingRope(ctx, pose, x, y, height)
@@ -833,6 +934,14 @@ function endPose(ctx, pose, x, y, height) {
     return
   }
   ctx.restore()
+  if (pose.state === 'act') return
+  if (pose.state === 'bed') {
+    const k = height / 32, smooth = ctx.imageSmoothingEnabled
+    ctx.imageSmoothingEnabled = false
+    ctx.drawImage(bedPart('cover', pose.id, pose.breath), Math.round(x - 31 * k), Math.round(y - 42 * k), Math.round(64 * k), Math.round(60 * k))
+    ctx.imageSmoothingEnabled = smooth
+    return
+  }
   if (pose.state === 'rest' || pose.state === 'lie') return
   ctx.save()
   const top = y - height
@@ -872,8 +981,12 @@ function endPose(ctx, pose, x, y, height) {
   }
   ctx.restore()
 }
-function figure(ctx, u, x, y, h) {
+// The plain picture from the sheets: four directions, 32 by 32 stretched to h.
+// layer: 'behind' and 'front' are the things carried, 'core' is the person with what is worn on the body.
+function flatFigure(ctx, u, x, y, h, layer) {
+  const core = !layer || layer === 'core'
   if (u.sprite >= 16 && u.sprite <= 20) {
+    if (!core) return true
     if (!guestSheet?.naturalWidth) return false
     const smooth = ctx.imageSmoothingEnabled
     ctx.imageSmoothingEnabled = false
@@ -894,8 +1007,23 @@ function figure(ctx, u, x, y, h) {
     const smooth = ctx.imageSmoothingEnabled
     ctx.imageSmoothingEnabled = false
     const worn = u.gear?.length ? u.gear : null
-    if (worn) gearArt.draw(ctx, worn, x, y, h, frame, u.facing || 0, false)
-    if (worn) suitArt.draw(ctx, worn, x, y, h, frame, u.facing || 0, false)
+    // Things on the head turn with it, the rest is carried.
+    const carried = !worn ? null : layer ? worn.filter((k) => gearArt.head.includes(k) === core) : worn
+    if (layer && !core) {
+      // 'behind' and 'front' are what the hands hold, 'behind-back' and 'front-back' what hangs on the back.
+      const front = layer.startsWith('front'), onBack = layer.endsWith('-back')
+      if (worn) {
+        const part = carried.filter((k) => gearArt.back.includes(k) === onBack)
+        if (!front) gearArt.draw(ctx, part, x, y, h, frame, u.facing || 0, false)
+        suitArt.draw(ctx, worn, x, y, h, frame, u.facing || 0, front, front ? 'high' : undefined, onBack ? 'back' : 'hand')
+        if (front) gearArt.draw(ctx, part, x, y, h, frame, u.facing || 0, true)
+      }
+      ctx.imageSmoothingEnabled = smooth
+      return true
+    }
+    const loose = layer ? false : undefined
+    if (worn) gearArt.draw(ctx, carried, x, y, h, frame, u.facing || 0, false)
+    if (worn) suitArt.draw(ctx, worn, x, y, h, frame, u.facing || 0, false, undefined, loose)
     const dress = (from, to, g = ctx, ...at) => {
       if (wardrobe?.naturalWidth && worn)
         for (let i = from; i < to; i++) if (worn.includes(outfits[i])) fitLayer(g, i, ...(at.length ? at : [x, y, h]), frame, u.facing || 0)
@@ -910,13 +1038,13 @@ function figure(ctx, u, x, y, h) {
       }, ...at)
       bodyArt.over(ctx, u, ...at)
       dress(head, outfits.length)
-      if (worn) suitArt.draw(ctx, worn, ...at, true, 'high')
+      if (worn) suitArt.draw(ctx, worn, ...at, true, 'high', loose)
     } else {
       ctx.drawImage(custom ? skinSheet : peopleArt, sx, sy, 32, 32, Math.round(x - h / 2), Math.round(y - h), h, h)
       dress(0, outfits.length)
-      if (worn) suitArt.draw(ctx, worn, x, y, h, frame, u.facing || 0, true)
+      if (worn) suitArt.draw(ctx, worn, x, y, h, frame, u.facing || 0, true, undefined, loose)
     }
-    if (worn) gearArt.draw(ctx, worn, x, y, h, frame, u.facing || 0, true)
+    if (worn) gearArt.draw(ctx, carried, x, y, h, frame, u.facing || 0, true)
     ctx.imageSmoothingEnabled = smooth
   } else if (peopleArt.retro) pixelCell(ctx, peopleArt, index, x, y, h, true)
   else {
@@ -928,8 +1056,34 @@ function figure(ctx, u, x, y, h) {
     const w = (width * h) / height
     ctx.drawImage(peopleArt, cx - width / 2, top, width, height, x - w / 2, y - h, w, h)
   }
+  if (u.bare) return true
   if (u.hat && !u.gear?.includes('hat')) paintItem(ctx, 'hat', x - h * 0.14, y - h * 1.09, h * 0.28)
   if (u.snack) paintItem(ctx, 'cake', x + h * 0.09, y - h * 0.47, h * 0.26)
+  return true
+}
+// k is the size of one picture pixel, x and y the point between the feet.
+function placeFigure(ctx, sheet, x, y, k) {
+  const w = Math.round(sheet.width * k), h = Math.round(sheet.height * k), smooth = ctx.imageSmoothingEnabled
+  ctx.imageSmoothingEnabled = false
+  ctx.drawImage(sheet, Math.round(x - w / 2), Math.round(y - h), w, h)
+  ctx.imageSmoothingEnabled = smooth
+}
+const figureSheets = () => [peopleArt, wardrobe, skinSheet, guestSheet, suitArt.sheet, ...bodyArt.sheets]
+// Somebody standing or walking in any of eight directions, standing h / 32 dots to a pixel. Keep h a
+// multiple of 32, or the pixels come out uneven; the top of the head is at 36 / 32 of h. sitting: the former short legs.
+function figure(ctx, u, x, y, h) {
+  const facing = u.facing || 0, plain = { ...u, facing: turned.flat[facing] }
+  if (!peopleArt?.retro || !turned.able()) return flatFigure(ctx, plain, x, y, h)
+  if (!peopleArt.naturalWidth || (u.sprite >= 16 && u.sprite <= 20 && !guestSheet?.naturalWidth)) return false
+  const loaded = figureSheets().every((v) => !v || v.complete)
+  const stride = u.stride > 0 ? 1 : u.stride < 0 ? -1 : 0
+  const key = loaded ? JSON.stringify([u.sprite, u.skin, u.hair, u.color, u.gear, !!u.hat]) : ''
+  const sheet = turned.get(key, (g, dir, layer) => flatFigure(g, { ...u, facing: dir, stride, bare: true }, 24, 48, 32, layer), facing, stride + 1, !u.sitting, u.act)
+  const k = h / 32, size = 32 * k
+  placeFigure(ctx, sheet, x, y, k)
+  const top = y - (u.sitting ? 0 : turned.TALL * k)
+  if (u.hat && !u.gear?.includes('hat')) paintItem(ctx, 'hat', x - size * 0.14, top - size * 1.09, size * 0.28)
+  if (u.snack) paintItem(ctx, 'cake', x + size * 0.09, top - size * 0.47, size * 0.26)
   return true
 }
 const makeNode = (p, tag, className, text) => {
@@ -1040,7 +1194,7 @@ function bodyPicker(parent, look, changed = () => {}, { shop, price, has } = {})
         b.setAttribute('aria-pressed', String(look.body[i] === value))
         if (has) b.classList.toggle('isPaid', has(i, value))
         g.clearRect(0, 0, 40, 40)
-        if (bodyArt.ready({ skin })) figure(g, { skin, hair: look.gender }, 20, whole ? 39 : 62, whole ? 40 : 64)
+        if (bodyArt.ready({ skin })) figure(g, { skin, hair: look.gender }, 20, whole ? 38 : 70, whole ? 32 : 64)
       }
     })
     return box
@@ -1086,10 +1240,10 @@ function previewFigure() {
     newcomerPicker?.sync()
   }
   const born = townRules.readBirth(newcomerBirth?.value()), size = born ? townRules.sizeAt(townRules.ageOn(...born, townToday)) : 1
-  figure(ctx, { hair, color, skin: newcomer.body, facing: previewSide }, 100, 228, (peopleArt?.retro ? 192 : 222) * size)
+  figure(ctx, { hair, color, skin: newcomer.body, facing: previewSide }, 100, 228, peopleArt?.retro ? 32 * Math.round(6 * size) : 222 * size)
 }
 $('preview').onclick = () => {
-  previewSide = [2, 0, 3, 1][previewSide]
+  previewSide = turned.next[previewSide]
   previewFigure()
 }
 if ($('luckyLook')) $('luckyLook').onclick = () => {

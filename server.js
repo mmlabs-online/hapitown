@@ -1,9 +1,12 @@
 const http = require('http'),
   fs = require('fs'),
+  path = require('path'),
+  crypto = require('crypto'),
   zlib = require('zlib'),
   { songs, packItems } = require('./rules')
 const packed = (v, key) => (v?.[key] ? { ...v, [key]: packItems(v[key]) } : v)
-function createTownServer(file, key) {
+// login is made by login.js. Without it a browser is known by the code it keeps, as before.
+function createTownServer(file, key, login) {
   const api = require('./live')(
     fs.existsSync(file) ? JSON.parse(fs.readFileSync(file)) : null,
     (state) => {
@@ -14,10 +17,71 @@ function createTownServer(file, key) {
   )
   const timer = setInterval(api.settle, 1000)
   timer.unref()
+  const accounts = login && require('./accounts')(api.book, api.persist, login.days)
+  const cookie = (req, name) => (req.headers.cookie || '').split(/; */).find((x) => x.startsWith(name + '='))?.slice(name.length + 1)
+  // Browsers share cookies between ports of one machine, so the port is part of the name.
+  const jar = (req) => {
+    const url = new URL(login.baseFor(req.headers.host))
+    const safe = url.protocol === 'https:' ? '; Secure' : '', name = 'hapitown' + (url.port && '_' + url.port)
+    return {
+      session: name,
+      ticket: name + '_go',
+      put: (name, value, seconds, at = '/') => `${name}=${value}; Path=${at}; Max-Age=${seconds}; HttpOnly; SameSite=Lax${safe}`,
+    }
+  }
+  async function signIn(req, res) {
+    const url = new URL(req.url, 'http://town'), [, id, back] = /^\/login\/([a-z0-9-]+)(\/back)?$/.exec(url.pathname) || []
+    const { session, ticket, put } = jar(req)
+    const go = (to, cookies) => {
+      res.writeHead(302, { Location: to, 'Referrer-Policy': 'no-referrer', ...(cookies && { 'Set-Cookie': cookies }) })
+      res.end()
+    }
+    try {
+      if (!id) return go('/')
+      if (!back) {
+        const x = await login.start(id, req.headers.host)
+        return go(x.url, [put(ticket, x.ticket, 600, '/login')])
+      }
+      const done = await login.finish(id, cookie(req, ticket), url.searchParams)
+      const clear = put(ticket, '', 0, '/login')
+      if (done.error) return go('/?login=' + done.error, [clear])
+      const secret = accounts.enter(done.who, req.headers['user-agent'])
+      go('/', [clear, put(session, secret, Math.floor(accounts.life / 1000))])
+    } catch (e) {
+      console.error('Đăng nhập lỗi:', e.message)
+      go('/?login=failed')
+    }
+  }
+  // The request to the town, for whoever the cookie says.
+  function signedIn(req, res, ask) {
+    const { session, put } = jar(req), from = req.headers.origin
+    if (from && from !== 'null' && new URL(from).host !== req.headers.host) throw Error('Yêu cầu từ trang khác.')
+    const account = accounts.find(cookie(req, session))
+    if (!account) throw Object.assign(Error('login'), { town: api.title(), providers: login.list() })
+    if (ask.a === 'logout') {
+      account.leave()
+      res.setHeader('Set-Cookie', put(session, '', 0))
+      throw Object.assign(Error('login'), { town: api.title(), providers: login.list() })
+    }
+    let said
+    if (ask.a === 'logoutOthers') {
+      account.leaveOthers()
+      said = 'Đã thoát các máy khác.'
+      ask = { a: 'poll' }
+    }
+    try {
+      const reply = api(ask, account)
+      if (reply.delta) return reply
+      return { ...reply, feedback: said || reply.feedback, me: { ...reply.me, token: undefined, lastToken: undefined }, account: { email: account.email, devices: account.devices() } }
+    } catch (e) {
+      throw Object.assign(e, { email: account.email })
+    }
+  }
   const server = http.createServer((req, res) => {
     res.setHeader('Cache-Control', 'no-store')
-    if (req.url === '/index.html') req.url = '/'
-    if (/^\/assets\/retro\/(people|items|antique|wonder|wonder-back|suits|suit-icons|suit-rides|emoji|emote-icons|emote-fx|zen|sanpho|khupho|extras|details|wardrobe|bodies|swimwear|eyes|marks|legwear|hair|shelf|landmarks|skins|pets|drinks|neighbors|faces|xmas|trees|festivals|rides|pranks|prank-fx|brawl|brawl-dizzy|grounds|ground-bits|centers|booth-lottery|booth-music|fair|map-back|map-places|room-\d\d?|dig-back-tall|dig-tiles|dig-tiles-small|tree-back|tree-front|tree-trunk|tree-bits|bin-back|bin-cans|bin-junk|decor-(a|b|c|out|rugs|wall-items|walls|floors|cabinets)|awards-(stand|back|diploma|icons)|flowers|camp-flowers|board-news|ring-back|ring-bits|ring-hoop|memo-back|memo-tiles|memo-gifts|trivia-back|trivia-soc|thunder-god|thunder-bolt|thunder-smoke|hex|medals|garden|garden-plants|watering-can|hud(-slot|-slot-on|-panel|-photo|-bar|-go|-no|-off|-window)?)\.png$/.test(req.url)) {
+    if (req.url === '/index.html' || /^\/\?login=\w+$/.test(req.url)) req.url = '/'
+    if (login && req.method === 'GET' && req.url.startsWith('/login/')) return signIn(req, res)
+    if (/^\/assets\/retro\/(commons|festival|people|items|antique|wonder|wonder-back|suits|suit-icons|suit-rides|rides-iso|emoji|emote-icons|emote-fx|zen|khupho|extras|details|wardrobe|bodies|swimwear|eyes|marks|legwear|hair|shelf|landmarks|skins|pets|drinks|neighbors|faces|xmas|festivals|rides|pranks|prank-fx|yard-iso|yard-props|npc-counters|drops-iso|drops-more|centers-iso|map-back|map-iso|map-iso-ground|map-iso-spring|map-iso-ground-spring|map-iso-autumn|map-iso-ground-autumn|map-iso-winter|map-iso-ground-winter|room-\d\d?|dig-back-tall|dig-tiles|dig-tiles-small|tree-back|tree-front|tree-trunk|tree-bits|bin-back|bin-cans|bin-junk|decor-(a|b|c|out|rugs|wall-items|walls|floors|cabinets)|awards-(back|diploma|icons)|flowers|camp-flowers|ring-back|ring-bits|ring-hoop|memo-back|memo-tiles|memo-gifts|trivia-back|trivia-soc|medals|garden|garden-plants|watering-can|hud(-slot|-slot-on|-panel|-photo|-bar|-go|-no|-off|-window)?)\.png$/.test(req.url)) {
       const path = __dirname + req.url
       if (!fs.existsSync(path)) {
         res.statusCode = 404
@@ -64,7 +128,6 @@ function createTownServer(file, key) {
         '/culture.png',
         '/rooms.png',
         '/khupho.png',
-        '/sanpho.png',
         '/closeups.png',
         '/people.png',
         '/items.png',
@@ -100,15 +163,26 @@ function createTownServer(file, key) {
         '/decor-ui.js',
         '/ranking.js',
         '/ranking-ui.js',
+        '/yard-iso-data.js',
+        '/center-iso-data.js',
+        '/center-iso.js',
+        '/blows.js',
         '/props.js',
         '/theme.js',
         '/sky.js',
         '/seasons.js',
+        '/trips.js',
+        '/trip-ui.js',
+        '/trip-ui2.js',
         '/events.js',
         '/center.js',
         '/center-ui.js',
+        '/build.js',
+        '/build-ui.js',
         '/wonder.js',
         '/wonder-ui.js',
+        '/landmark.js',
+        '/landmark-ui.js',
         '/guide.js',
         '/antique.js',
         '/event-ui.js',
@@ -118,10 +192,17 @@ function createTownServer(file, key) {
         '/friends.js',
         '/diary.js',
         '/play.js',
+        '/slay.js',
         '/gear-art.js',
         '/channels.js',
         '/townmap.js',
+        '/map-iso-data.js',
+        '/map-iso.js',
+        '/landmark-life.js',
+        '/commons.js',
+        '/commons-ui.js',
         '/controls.js',
+        '/turned.js',
         '/art.js',
         '/neighborhood.js',
       ].includes(req.url)
@@ -150,14 +231,14 @@ function createTownServer(file, key) {
     })
     req.on('end', () => {
       try {
-        const ask = JSON.parse(data), reply = api(ask)
+        const ask = JSON.parse(data), reply = login ? signedIn(req, res, ask) : api(ask)
         const answer = Buffer.from(JSON.stringify(ask.pack && reply.me ? { ...reply, me: packed(reply.me, 'items') } : reply))
         // A whole town shrinks to a tenth. Small answers are not worth the work.
         if (answer.length < 2000 || !/\bgzip\b/.test(req.headers['accept-encoding'] || '')) return res.end(answer)
         res.setHeader('Content-Encoding', 'gzip')
         res.end(zlib.gzipSync(answer, { level: 1 }))
       } catch (e) {
-        res.end(JSON.stringify({ error: e.message, town: e.town, today: e.today, notice: e.notice, ban: e.ban }))
+        res.end(JSON.stringify({ error: e.message, town: e.town, today: e.today, notice: e.notice, ban: e.ban, old: e.old, providers: e.providers, email: e.email }))
       }
     })
   })
@@ -167,19 +248,23 @@ function createTownServer(file, key) {
 module.exports = createTownServer
 if (require.main === module) {
   const file = process.env.TOWN_FILE || __dirname + '/.town.live.json'
-  const key = process.env.GM_KEY || 'GM9999'
-  const server = createTownServer(file, key)
+  const beside = (name) => path.join(path.dirname(file), name)
+  // The spare key of the town's owner. Made once, kept next to the town and never shown in the log.
+  const keyFile = beside('.town.key.json')
+  if (!process.env.GM_KEY && !fs.existsSync(keyFile))
+    fs.writeFileSync(keyFile, JSON.stringify({ key: crypto.randomBytes(15).toString('base64url') }) + '\n', { mode: 0o600 })
+  const key = process.env.GM_KEY || JSON.parse(fs.readFileSync(keyFile)).key
+  // Signing in is on as soon as this file is there.
+  const loginFile = process.env.TOWN_LOGIN || beside('.town.login.json')
+  const login = fs.existsSync(loginFile) ? require('./login')(() => JSON.parse(fs.readFileSync(loginFile))) : undefined
+  const server = createTownServer(file, key, login)
   server.on('error', (e) => {
     console.error('Không mở được máy chủ:', e.message)
     process.exitCode = 1
   })
   server.listen(Number(process.env.PORT || 3210), process.env.HOST || '127.0.0.1', function () {
     console.log('Hapitown http://' + this.address().address + ':' + this.address().port)
-    if (!process.env.GM_KEY) {
-      console.log('Mã GM mặc định:', key)
-      // The default is public knowledge, so warn when other machines can reach the server.
-      if (!['127.0.0.1', '::1'].includes(this.address().address))
-        console.log('Máy khác vào được khu phố này. Hãy đặt GM_KEY riêng.')
-    }
+    console.log(login ? 'Đăng nhập bằng ' + login.list().map((x) => x.name).join(', ') : 'Chưa bật đăng nhập')
+    if (!process.env.GM_KEY) console.log('Mã chủ phố nằm trong', keyFile)
   })
 }

@@ -1,15 +1,13 @@
 // The stage in the top left corner of the square, and town meetings. Guests use the open square in front of it.
 // The server runs the rules, the browser draws the same layout.
 const townMeeting = (() => {
-  const site = { id: 'stage', label: 'Sân khấu', x: 230, y: 84, w: 180, h: 96, atX: 230, atY: 212 }
-  // The stage was drawn around (400, 288). This moves it to its place in the corner.
-  const shift = { x: site.x - 400, y: site.y - 288 }
-  const REACH = 330
-  // Four rows of stools, centred on the stage, only put out for a meeting or a party. No neighbour stands in this block; the middle fills first.
-  const seats = [216, 260, 304, 348].flatMap((y) =>
-    Array.from({ length: 6 }, (_, i) => [site.x - 140 + i * 56, y]).sort((a, b) => Math.abs(a[0] - site.x) - Math.abs(b[0] - site.x)),
-  )
-  const desk = { x: 202, y: 150 }
+  const site = { id: 'stage', label: 'Sân khấu', x: 128, y: 120, w: 110, h: 70, atX: 256, atY: 242 }
+  const REACH = 375
+  // Four rows of stools, along the front of the stage and turned to it, only put out for a meeting or a party.
+  // One stool to a paving tile, five in a row. No neighbour stands in this block; the middle fills first.
+  const seats = [0, 1, 2, 3].flatMap((row) => [3, 2, 4, 1, 5].map((n) => [128 + n * 32 + row * 32, 290 - n * 16 + row * 16]))
+  // The host stands on the boards, behind the lectern.
+  const desk = { x: 132, y: 176 }
   const seat = (i) => {
     const [x, y] = seats[i % seats.length]
     const lap = Math.floor(i / seats.length)
@@ -69,69 +67,57 @@ const townMeeting = (() => {
   }
 
   // Browser drawing from here on.
-  // The stage sheet is drawn at half size: 180 x 96, floor from 54, front skirt from 85.
-  const W = 180, H = 96, FLOOR = 54, SKIRT = 85
-  function show(g, sheet) {
-    const before = g.imageSmoothingEnabled
-    g.imageSmoothingEnabled = false
-    g.drawImage(sheet, 400 - W, 204, W * 2, H * 2)
-    g.imageSmoothingEnabled = before
-  }
-  function snowCaps(g) {
-    show(g, propArt.cached('stageSnow', W, H, (p) => {
-      for (let i = 0; i < W / 5; i++) {
-        const h = 2 + ((i * 7) % 3)
-        p(i * 5, 0, 5, h, '#f8fdff')
-        p(i * 5, h, 5, 1, '#bbdaed')
-      }
-      for (let i = 0; i < 29; i++) if (i % 5 !== 3) p(2 + i * 6, SKIRT - 1, 5, 2 + (i % 2), i % 3 ? '#f8fdff' : '#dcefff')
-      for (const y of [0, 4, 8]) p(W / 2 - 12, SKIRT + y, 24, 1, '#f8fdff')
-    }))
-  }
-  // scene: 'closed', 'meeting' with a night sky, or 'party' with a bright wall so the decorations stand out.
-  function stage(g, scene) {
-    show(g, propArt.cached('stage:' + scene, W, H, (p) => {
-      const fold = (x, y, w, h) => {
-        for (let i = 0; i < w; i++) p(x + i, y, 1, h, ['#a9262f', '#c9333a', '#dd4a48', '#c9333a', '#8a1d2a'][i % 5])
-        p(x, y + h - 2, w, 2, '#ffc85a')
-      }
-      p(3, H - 4, W - 6, 4, '#3b243044')
-      p(2, 4, W - 4, FLOOR - 4, '#3b2430')
-      p(4, 6, W - 8, FLOOR - 8, { closed: '#2a1b28', meeting: '#27305f', party: '#ffd9dc' }[scene])
-      if (scene === 'meeting')
-        for (let i = 0; i < 30; i++) p(30 + ((i * 37) % 120), 12 + ((i * 13) % 34), 1, 1, i % 3 ? '#8c97d8' : '#ffe9a8')
-      if (scene === 'party') {
-        for (let i = 0; i < 11; i++) p(26 + i * 12, 6, 6, FLOOR - 8, '#ffcbd1')
-        for (let i = 0; i < 34; i++) p(28 + ((i * 41) % 124), 14 + ((i * 19) % 32), 2, 1, ['#fff6e0', '#f7a8b8', '#ffd98a', '#a9dccb'][i % 4])
-        p(4, FLOOR - 5, W - 8, 3, '#ee8fa3')
-      }
-      p(0, FLOOR - 2, W, 34, '#3b2430')
-      for (let i = 0; i < 5; i++) p(1, FLOOR - 1 + i * 6, W - 2, 5, i % 2 ? '#c98a52' : '#d79a60')
-      for (let i = 0; i < 20; i++) p(6 + ((i * 41) % (W - 13)), FLOOR - 1 + (i % 5) * 6, 1, 5, '#a86d3f')
-      p(0, SKIRT, W, 9, '#3b2430'); p(1, SKIRT + 1, W - 2, 7, '#8f2f3c')
-      for (let i = 0; i < 22; i++) p(4 + i * 8, SKIRT + 3, 4, 3, '#ffc85a')
-      // Steps.
-      p(W / 2 - 14, SKIRT - 1, 28, 12, '#3b2430')
-      p(W / 2 - 13, SKIRT, 26, 3, '#d79a60'); p(W / 2 - 13, SKIRT + 4, 26, 3, '#c98a52'); p(W / 2 - 13, SKIRT + 8, 26, 2, '#a86d3f')
-      if (scene === 'closed') fold(4, 8, W - 8, SKIRT - 17)
-      else { fold(4, 8, 20, SKIRT - 27); fold(W - 24, 8, 20, SKIRT - 27) }
-      for (const x of [0, W - 4]) { p(x, 0, 4, SKIRT - 9, '#3b2430'); p(x + 1, 1, 2, SKIRT - 11, '#e09a4f') }
-      p(0, 0, W, 8, '#3b2430'); p(1, 1, W - 2, 5, '#c9333a')
-      for (let i = 0; i < 20; i++) { p(i * 9, 6, 7, 3, '#ffc85a'); p(2 + i * 9, 9, 3, 1, '#ffc85a') }
-    }))
-    // A potted plant on each side.
-    for (const x of [400 - W - 45, 400 + W - 1]) {
-      g.fillStyle = '#3b243040'
-      g.fillRect(x + 8, 395, 30, 5)
-      homeDecor.icon(g, 'planter', x, 352, 46)
-    }
-  }
-  function board(g, x, y, w, h, color) {
+  // A board that hangs along the front of the stage, which rises to the right. x and y: its upper left corner.
+  function sign(g, x, y, w, h, color, lines, size, ink) {
+    g.save()
+    g.translate(x, y)
+    g.transform(1, -0.5, 0, 1, 0, 0)
     g.fillStyle = '#3b2430'
-    g.fillRect(x, y, w, h)
+    g.fillRect(0, 0, w, h)
     g.fillStyle = color
-    g.fillRect(x + 2, y + 2, w - 4, h - 4)
+    g.fillRect(2, 2, w - 4, h - 4)
+    lines.forEach((text, i) => write(g, text, w / 2, (h * (i + 0.5)) / lines.length + size * 0.36, size, Array.isArray(ink) ? ink[i] : ink, w - 8))
+    g.restore()
   }
+  // Long titles go on two lines, parted at the space nearest to the middle.
+  function split(text) {
+    if (text.length < 19) return [text]
+    const gaps = [...text].map((c, i) => (c === ' ' ? i : -1)).filter((i) => i > 0), mid = text.length / 2
+    const at = gaps.sort((a, b) => Math.abs(a - mid) - Math.abs(b - mid))[0]
+    return at ? [text.slice(0, at), text.slice(at + 1)] : [text]
+  }
+  // Blocks and round things that stand square to the paving, in one picture with a dark outline around it all.
+  function solid(key, w, h, draw) {
+    return propArt.cached(key, w, h, (p) => {
+      const dots = new Map(), dot = (x, y, color) => dots.set(x + ',' + y, color)
+      // x, y: the corner nearest to us. w runs up to the right, d up to the left, h up. face(i, j) may pattern the front.
+      const block = (x, y, w, d, h, [top, front, side], face) => {
+        for (let i = 0; i < w; i++) for (let j = 0; j <= d; j++) for (const e of [0, 1]) dot(x + i - j, y - h - (i >> 1) - (j >> 1) - e, top)
+        for (let i = 0; i < w; i++) for (let j = 0; j < h; j++) dot(x + i, y - (i >> 1) - j, face?.(i, j) || front)
+        for (let i = 1; i <= d; i++) for (let j = 0; j < h; j++) dot(x - i, y - (i >> 1) - j, side)
+      }
+      // x, y: the middle of its foot.
+      const drum = (x, y, r, h, [top, front, side], face) => {
+        for (let i = -r; i <= r; i++) {
+          const e = Math.round(Math.sqrt(1 - (i / (r + 0.5)) ** 2) * r * 0.5)
+          for (let j = e; j > -h; j--) dot(x + i, y + j, face?.(i, e - j) || (i < -r / 3 ? side : front))
+          for (let j = -e; j <= e; j++) dot(x + i, y - h + j, top)
+        }
+      }
+      draw(block, drum, dot)
+      for (const k of [...dots.keys()]) {
+        const [x, y] = k.split(',').map(Number)
+        for (const [a, b] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) if (!dots.has(x + a + ',' + (y + b))) p(x + a, y + b, 1, 1, '#3b2430')
+      }
+      for (const [k, color] of dots) p(...k.split(',').map(Number), 1, 1, color)
+    })
+  }
+  const lectern = () => solid('meeting-lectern', 22, 30, (block, drum, dot) => {
+    block(9, 27, 9, 4, 12, ['#c98a4f', '#a9633a', '#7d4529'], (i, j) => (i > 2 && i < 6 && j > 4 && j < 8 ? '#ffc85a' : j < 2 ? '#8a4f2e' : 0))
+    block(9, 16, 11, 7, 2, ['#efb878', '#d08e52', '#a9633a'])
+    for (let i = 0; i < 6; i++) dot(9 - (i > 3 ? 1 : 0), 9 - i, '#6d6478')
+    for (const [x, y] of [[7, 3], [8, 3], [7, 2], [8, 2]]) dot(x, y, '#4b3a52')
+  })
   function write(g, text, x, y, size, color, width) {
     g.font = 'bold ' + size + 'px system-ui, sans-serif'
     g.textAlign = 'center'
@@ -142,41 +128,31 @@ const townMeeting = (() => {
     const n = Math.max(0, Math.ceil(ms / 1000))
     return Math.floor(n / 60) + ':' + String(n % 60).padStart(2, '0')
   }
+  // A wooden stool, square to the paving, at half its size.
+  const stool = () => propArt.cached('meeting-stool', 18, 15, (p) => {
+    for (let j = 0; j < 5; j++) { const half = [4, 6, 7, 6, 4][j]; p(10 - half, 9 + j, half * 2, 1, '#34285440') }
+    for (const [x, y] of [[2, 5], [8, 8], [14, 5]]) { p(x, y, 2, 5, '#3b2430'); p(x, y, 1, 4, '#8a5230') }
+    const row = (y, half, edge, fill) => { p(9 - half, y, half * 2, 1, edge); if (half > 1) p(10 - half, y, half * 2 - 2, 1, fill) }
+    for (let j = 0; j < 9; j++) row(j + 2, [2, 4, 6, 8, 8, 6, 4, 2, 0][j], '#3b2430', '#a9633a')
+    for (let j = 0; j < 9; j++) row(j, [2, 4, 6, 8, 8, 6, 4, 2, 0][j], j < 4 ? '#3b2430' : '#c07a45', j < 3 ? '#efb878' : '#dd9f63')
+  })
   // A photo passes a meeting with its final result: { yes, no }.
   // state: { party, meeting, snow }. Only short events open the curtain; holidays and their guests do not.
   function paint(g, state, now) {
     const { meeting: m, party, snow } = state
     if (m || party)
-      seats.forEach(([x, y]) => {
-        g.fillStyle = '#3b243040'; g.fillRect(x - 13, y - 2, 26, 6)
-        board(g, x - 12, y - 11, 24, 9, '#d79a60')
-        g.fillStyle = '#3b2430'; g.fillRect(x - 10, y - 2, 3, 5); g.fillRect(x + 7, y - 2, 3, 5)
-      })
-    g.save()
-    g.translate(shift.x, shift.y)
-    stage(g, m ? 'meeting' : party ? 'party' : 'closed')
-    if (snow) snowCaps(g)
+      seats.forEach(([x, y]) => g.drawImage(stool(), x - 18, y - 19, 36, 30))
+    propArt.iso(g, 'stage-' + (m ? 'meeting' : party ? 'party' : 'closed'), 128, 194)
     if (m) {
-      // The banner carries the topic. Long ones are cut here, the window shows them in full.
-      const topic = m.topic.length > 38 ? m.topic.slice(0, 37).trimEnd() + '…' : m.topic
-      board(g, 272, 222, 256, 21, '#c9333a')
-      write(g, topic, 400, 237, 12, '#fff0c4', 244)
-      // Lectern and the counting board.
-      board(g, 326, 310, 30, 8, '#e09a4f'); board(g, 330, 316, 22, 30, '#a9633a')
-      g.fillStyle = '#ffc85a'; g.fillRect(338, 326, 6, 6)
+      // The topic in red, the count below it. Long topics are cut here, the window shows them in full.
+      sign(g, 37, 92, 76, 26, '#c9333a', split(m.topic.length > 36 ? m.topic.slice(0, 35).trimEnd() + '…' : m.topic), 9, '#fff0c4')
       const { yes, no } = tally(m)
-      board(g, 418, 254, 84, 66, '#fff6dc')
-      write(g, m.result ? 'Kết quả' : live(m, now) ? 'Còn ' + clock(m.end - now) : 'Sau ' + clock(m.start - now), 460, 269, 11, '#8a1d2a')
-      write(g, 'Đồng ý ' + yes, 460, 288, 11, '#2f7049')
-      write(g, 'Không ' + no, 460, 305, 11, '#75404a')
-      g.fillStyle = '#3b2430'; g.fillRect(430, 320, 4, 18); g.fillRect(486, 320, 4, 18)
+      sign(g, 37, 116, 76, 38, '#fff6dc', [m.result ? 'Kết quả' : live(m, now) ? 'Còn ' + clock(m.end - now) : 'Sau ' + clock(m.start - now), 'Đồng ý ' + yes, 'Không ' + no], 9.5, ['#8a1d2a', '#2f7049', '#75404a'])
+      g.drawImage(lectern(), 158 - 18, 180 - 54, 44, 60)
     } else if (!party) {
-      g.fillStyle = '#3b2430'; g.fillRect(352, 224, 2, 36); g.fillRect(446, 224, 2, 36)
-      board(g, 332, 258, 136, 32, '#fff0c4')
-      write(g, 'TẠM ĐÓNG', 400, 279, 16, '#8a1d2a')
+      sign(g, 47, 112, 88, 24, '#fff0c4', ['TẠM ĐÓNG'], 13, '#8a1d2a')
     }
-    g.restore()
   }
-  return { site, seats, seat, desk, near, joined, live, tally, call, join, vote, settle, paint, clock }
+  return { site, seats, seat, desk, near, joined, live, tally, call, join, vote, settle, paint, clock, sign, solid }
 })()
 if (typeof module !== 'undefined') module.exports = townMeeting

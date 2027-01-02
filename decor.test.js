@@ -11,7 +11,7 @@ assert(D.fits(at('teaSet', 0, 0, 0), [at('rugRound', 0, 0, 0)]), 'furniture stan
 assert(D.fits(at('clock' in D.kinds ? 'clock' : 'wallClock', 23, 0, 0), []))
 assert(!D.fits(at('wallClock', 23, 1, 0), []), 'the wall has two rows')
 assert(!D.fits(at('bench', 1, 1, 0), [], true), 'the office row stays free')
-assert(D.fits(at('bench', 8, 12, 0), [], true))
+assert(D.fits(at('bench', 60, 32, 0), [], true))
 for (const [k, kind] of Object.entries(D.kinds)) assert(kind.group === 'honour' || !!R.supplies[k][2] === (kind.group === 'outdoor'), k)
 // Old towns: numbers of spots become cells, nothing overlaps.
 const old = Array.from({ length: 18 }, (_, i) => ({ id: i, k: i % 2 ? 'bed' : 'fan', placed: i }))
@@ -21,6 +21,36 @@ assert(kept.length >= 12 && kept.every((o) => D.fits(o, kept)))
 const yard = Array.from({ length: 16 }, (_, i) => ({ id: i, k: 'bench', placed: i }))
 D.upgrade(yard, R.streetSpots, true)
 assert(yard.every((o) => !o.placed || D.fits(o, yard, true)) && yard.filter((o) => o.placed).length === 16)
+
+// The square: four cells make one paving tile. Upright cells and whole tiles of older towns move to the nearest cells, once.
+for (const [x, y] of [[0, 0], [27, 27], [30, 16], [40, 21]]) {
+  const p = D.tile(x, y)
+  assert.deepEqual(D.tileAt(p.x, p.y), [x, y])
+}
+const upright = [at('statue', 12, 14, 0), at('swing', 30, 9, 1), at('bench', 20, 20, 2)]
+const was = upright.map((o) => [...o.placed])
+D.pave(upright, true)
+const whole = [at('bench', 26, 44, 0), at('pond', 38, 26, 1)]
+D.pave(whole)
+assert.deepEqual(whole.map((o) => D.middle(o.k, o.placed)).map((p, i) => [[240, 730], [1168, 650]][i].map((v, j) => Math.abs(v - [p.x, p.y][j]) <= 16)).flat(), [true, true, true, true])
+const former = { statue: [2, 2], swing: [1, 3], bench: [2, 1] }
+upright.forEach((o, i) => {
+  const [w, h] = former[o.k], p = D.middle(o.k, o.placed)
+  assert(Math.abs(p.x - (was[i][0] + w / 2) * 32) <= 32 && Math.abs(p.y - (was[i][1] + h) * 32 + 12) <= 16, o.k)
+})
+{
+  // Everybody stands in the middle of a tile, and every stall covers whole ones: [columns, rows] on the ground.
+  const { yardObjects } = require('./square'), E = require('./events')
+  const half = (n, size) => Math.abs((((n - size / 2) % 1) + 1.5) % 1 - 0.5) < 0.001
+  const on = (x, y, w = 1, h = 1) => { const [col, row] = D.tileAt(x, y).map((n) => n / 2); assert(half(col, w) && half(row, h), [x, y, w, h].join()) }
+  for (const p of [R.garage, R.zoo, R.vet, R.depot, R.supplier, R.contractor, R.tailor, R.salon, E.spot]) on(p.x, p.y)
+  for (const [x, y] of require('./meeting').seats) on(x, y)
+  for (const o of yardObjects.filter((v) => v.id !== 'well')) on(o.atX, o.atY)
+  on(R.fair.atX, R.fair.atY)
+  on(R.board.x, R.board.y - 32, 1, 3)
+  on(R.awards.x, R.awards.y - 24, 1, 3)
+  on(R.genie.x, R.genie.y - 26, 2, 2)
+}
 
 // Rooms grew by five cells on each side; the old layout stays in the middle, once.
 const grown = [{ items: [at('sofa', 0, 0, 0), { k: 'cake' }], honours: [{ wall: [13, 0, 0] }, { shelf: [2, 4, 0] }] }]
@@ -141,5 +171,65 @@ assert.deepEqual(lot().furniture.map((o) => o.k), ['sofa', 'diploma1', 'cup1'])
 assert.equal(a.user().items.length, bag)
 save([])
 assert(!mine.wall && !mine.shelf && !lot().furniture.length)
+// Outside the holiday, all four views can still be placed and the town can resell them.
+{
+  const seasonal = Object.entries(D.kinds).filter(([, kind]) => kind.season)
+  assert.equal(seasonal.length, 18)
+  const sheet = require('./tools/png').read(__dirname + '/assets/retro/decor-out.png')
+  assert.deepEqual([sheet.w, sheet.h], [384, 31 * 144])
+  db.chief = a.id
+  db.tax = 2000
+  a('move', { area: 9, x: R.contractor.x + 40, y: R.contractor.y })
+  for (const [i, [key, kind]] of seasonal.entries()) {
+    assert(D.seasons[kind.season])
+    assert.equal(kind.at, i + 13)
+    const price = R.supplies[key][1], start = db.tax
+    const { id } = a('supplyBuy', { key, price }).outdoors.at(-1)
+    assert.equal(db.tax, start - price)
+    for (let turn = 0; turn < 4; turn++) {
+      const x = turn * 96, y = kind.at * 144
+      let pixels = 0
+      for (let v = y; v < y + 144; v++) for (let u = x; u < x + 96; u++)
+        if (sheet.data[(v * sheet.w + u) * 4 + 3] === 255) pixels++
+      assert(pixels > 100, key)
+      const placed = [60, 32, turn]
+      const piece = at(key, ...placed)
+      D.pave([piece], true)
+      assert.deepEqual(piece.placed, placed)
+      assert.deepEqual(a('arrange', { outside: true, items: [[id, ...placed]] }).outdoors.at(-1).placed, placed)
+    }
+    a('arrange', { outside: true, items: [] })
+    const refund = R.townResale(price, db.cfg)
+    a('townSell', { id, price: refund })
+    assert.equal(db.tax, start - price + refund)
+    assert(!db.outdoors.some((o) => o.id === id))
+  }
+}
 Date.now = realNow
 console.log('Grid, moving old towns, layouts, wallpaper, flowers, praise and weekly prizes OK')
+
+{
+  // The square was laid out anew: old towns load once more, whatever is missing in them, and keep every piece.
+  const create = require('./live'), square = require('./square')
+  let db, saves = 0
+  const api = create(null, (state) => (db = state), 'local-test')
+  api({ a: 'join', birth: '1999-03-03', name: 'Mai' })
+  const old = JSON.parse(JSON.stringify(db))
+  delete old.isoSquare
+  delete old.drops
+  Object.assign(old.users[0], { area: 9, x: 100, y: 150, sx: 50 })
+  delete old.users[0].sy
+  old.outdoors = [{ id: 501, k: 'streetLight', placed: [5, 7, 0] }, { id: 502, k: 'streetLight', placed: [60, 32, 0] }, { id: 503, placed: [5, 7, 0] }, { id: 504, k: 'bench' }]
+  create(old, (state) => { saves++; db = JSON.parse(JSON.stringify(state)) }, 'local-test')
+  assert(saves > 0 && db.isoSquare)
+  assert.deepEqual(db.outdoors.map((o) => o.id), [501, 502, 503, 504])
+  assert(D.fits(db.outdoors[0], [], true))
+  assert.deepEqual(db.outdoors[1].placed, [60, 32, 0])
+  assert.deepEqual([db.users[0].x, db.users[0].y], [100, 260])
+  assert(!Number.isNaN(db.users[0].sy) && db.users[0].sy !== null)
+  // Nothing may be placed where the stools go, and every stool can be walked to.
+  for (const [x, y] of require('./meeting').seats) {
+    assert(D.yard.blocked(...D.tileAt(x, y).map(Math.floor)), [x, y].join())
+    assert.deepEqual(square.keepInSquare(x, y), { x, y })
+  }
+}

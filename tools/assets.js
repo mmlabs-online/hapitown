@@ -58,7 +58,8 @@ function check(rows) {
       { cwd: root, encoding: 'utf8', stdio: ['ignore', 'pipe', 'ignore'] },
     )
       .split('\0')
-      .filter(Boolean)
+      // The index also lists files deleted locally until their removal is staged.
+      .filter((file) => file && fs.existsSync(path.join(root, file)))
   } catch {
     sheets = fs
       .readdirSync(path.join(root, 'assets/retro'))

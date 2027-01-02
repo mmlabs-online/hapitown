@@ -14,7 +14,7 @@ const wonderUI = (() => {
   // The picture of an egg in the bag and the shops.
   const eggIcon = (g, k, x, y, size) => cell(g, R.eggs.indexOf(k) * 4, x, y, size)
   const cloverIcon = (g, k, x, y, size) => {
-    const i = Object.keys(R.clovers).indexOf(k)
+    const i = [...Object.keys(R.clovers), 'fishBone'].indexOf(k)
     if (art?.naturalWidth) crisp(g, () => g.drawImage(art, 384 + (i % 2) * 32, 32 + (i >> 1) * 32, 32, 32, Math.round(x), Math.round(y), size, size))
   }
   // On the square, feet at y.
@@ -87,8 +87,13 @@ const wonderUI = (() => {
   let picked = [], shelf = -1, play = null, sending = false, clover = ''
   const FALL = 380, GLOW = 1500, RISE = 2100
   const chosen = () => (picked = picked.filter((id) => s.me.items.some((o) => o.id === id && W.accepts(o)))).map((id) => s.me.items.find((o) => o.id === id))
+  // Places in the well: always three for an offering, for a fusion as many as the first thing needs.
+  const places = (page, list) => (page === 'split' ? 1 : page === 'fuse' && list.length ? W.need(list[0], s.cfg) : W.NEED)
   function wellScene(g, now) {
     const X = 104, WATER = 118, t = play ? (still() ? 9999 : now - play.at) : -1, list = play ? play.given : chosen()
+    // Two to five bubbles, the inner ones a little higher.
+    const count = play ? list.length : places(wellPage.page, list), gap = Math.min(44, 176 / count), fall = (3 * FALL) / count
+    const spotX = (i) => X + (i - (count - 1) / 2) * gap, spotY = (i) => (i && i < count - 1 ? 40 : 50)
     // Light on the grass around the well.
     g.fillStyle = '#8ffbee22'
     g.beginPath(); g.ellipse(X, 146, 62, 12, 0, 0, 7); g.fill()
@@ -96,26 +101,19 @@ const wonderUI = (() => {
     const lift = still() ? 0 : Math.round(Math.sin(now / 600) * 2)
     spirit(g, 196, 66 + lift, now)
     if (t < 0) {
-      // What is going in, on three bubbles over the roof.
-      for (let i = 0; i < 3; i++) {
-        const x = X - 44 + i * 44, y = 50 + (i === 1 ? -10 : 0) + (still() ? 0 : Math.round(Math.sin(now / 500 + i * 2) * 2))
-        g.fillStyle = '#17244f99'; g.beginPath(); g.arc(x, y, 18, 0, 7); g.fill()
-        g.lineWidth = 2; g.strokeStyle = list[i] ? '#ffe37a' : '#a9d9f5'; g.stroke()
-        if (list[i]) itemAt(g, list[i], x, y, 26)
-        else ink(g, '?', x, y + 6, 17, '#a9d9f5')
-      }
-      if (!list.length) speech(g, ['Ném xuống ba món,', 'ta trao lại một món!'])
+      // The things going in are buttons over the picture, see stage().
+      if (!list.length) speech(g, wellPage.page === 'split' ? ['Đồ quý dư ra à?', 'Ta tách cho con!'] : wellPage.page === 'fuse' ? ['Chọn một món,', 'ta nâng cho con!'] : ['Ném xuống ba món,', 'ta trao lại một món!'])
       return
     }
     list.forEach((o, i) => {
-      const k = clamp01((t - i * FALL) / FALL)
+      const k = clamp01((t - i * fall) / fall)
       if (k >= 1) return
-      const x0 = X - 44 + i * 44, y0 = 50 + (i === 1 ? -10 : 0)
+      const x0 = spotX(i), y0 = spotY(i)
       itemAt(g, o, x0 + (X - x0) * k, y0 + (WATER - y0) * k * k - Math.sin(k * Math.PI) * 16, 26 - 14 * k)
     })
     // Rings on the water after each splash, then the light rises.
-    for (let i = 0; i < 3; i++) {
-      const k = (t - (i + 1) * FALL) / 500
+    for (let i = 0; i < count; i++) {
+      const k = (t - (i + 1) * fall) / 500
       if (k > 0 && k < 1) { g.globalAlpha = 1 - k; g.strokeStyle = '#ffffff'; g.lineWidth = 1.5; g.beginPath(); g.ellipse(X, WATER, 6 + 14 * k, 2 + 4 * k, 0, 0, 7); g.stroke(); g.globalAlpha = 1 }
     }
     const up = clamp01((t - 3 * FALL) / (GLOW - 3 * FALL))
@@ -137,7 +135,8 @@ const wonderUI = (() => {
       if (k === 1) {
         ink(g, play.won === false ? 'Thất bại!' : R.goods[o.k][0], X, 14, 11, play.won === false ? '#ff9d8a' : undefined)
         if (gradeWord(o)) ink(g, gradeWord(o), X, 96, 11, shine(o))
-        speech(g, play.won === false ? ['Tiếc quá con ơi,', 'thử lại lần nữa nhé!'] : o.grade >= 3 || o.star ? ['Lành thay!', 'Của quý đấy con!'] : ['Của con đây,', 'giữ cho kỹ nhé!'])
+        if (play.split) { itemAt(g, { k: 'fishBone', grade: 0 }, X + 52, y + 8, 30); ink(g, '+' + W.BONES, X + 52, y + 34, 11) }
+        speech(g, play.split ? ['Ta tách xong rồi,', 'giữ hũ mà dùng nhé!'] : play.won === false ? ['Tiếc quá con ơi,', 'thử lại lần nữa nhé!'] : o.grade >= 3 || o.star ? ['Lành thay!', 'Của quý đấy con!'] : ['Của con đây,', 'giữ cho kỹ nhé!'])
       }
     }
   }
@@ -155,12 +154,12 @@ const wonderUI = (() => {
     for (const o of list) (map.get(W.kin(o)) || map.set(W.kin(o), []).get(W.kin(o))).push(o)
     return [...map.values()]
   }
-  // The first thing with the two least of its kind and grade, or nothing when there are not enough.
+  // The first thing with the least of its kind. Bones come right after plain things.
   function quick(main) {
-    const mine = s.me.items.filter((o) => o.id !== main.id && W.accepts(o) && W.same(o) === W.same(main))
-    if (!W.fusable(main) || mine.length < 2 || !s.me.items.some((o) => o.id === main.id)) return []
-    const worth = (o) => (o.star || 0) * 1000 + (o.plus || 0) * 100 + (o.pet?.level || 0) + (o.pet?.name ? 50 : 0) + (o.lines ? 500 : 0) + (o.seal ? 50 : 0)
-    return [main, ...mine.sort((a, b) => worth(a) - worth(b)).slice(0, 2)].map((o) => o.id)
+    const mine = s.me.items.filter((o) => o.id !== main.id && W.accepts(o) && W.goes(main, o))
+    if (!W.fusable(main) || !s.me.items.some((o) => o.id === main.id)) return []
+    const worth = (o) => (o.grade || 0) * 10000 + (o.star || 0) * 1000 + (o.plus || 0) * 100 + (o.pet?.level || 0) + (o.pet?.name ? 50 : 0) + (o.lines ? 500 : 0) + (o.seal ? 50 : 0) + (W.bone(o) ? 0.5 : 0)
+    return [main, ...mine.sort((a, b) => worth(a) - worth(b)).slice(0, W.need(main, s.cfg) - 1)].map((o) => o.id)
   }
   async function throwIn(ui, page, given, cost) {
     if (sending) return
@@ -169,120 +168,268 @@ const wonderUI = (() => {
     sending = false
     if (!reply?.wonder) return
     play = { at: performance.now(), given: given.map((o) => ({ ...o })), o: { ...reply.wonder.o }, won: reply.wonder.won }
-    // The first thing stays for the next try when two more like it are in the bag.
+    // The first thing stays for the next try when the bag has enough to go along.
     picked = page === 'fuse' ? quick(reply.wonder.o) : []
+    if (picked.length && picked.length < W.need(reply.wonder.o, s.cfg)) picked = []
     if (!ui.showing(page)) return
     ui.show(page)
     ui.note(reply.feedback)
   }
+  // Which half of a fusion the bag shows: the first thing or what goes along.
+  let side = 'main', scrolled = 0, sent
+  const wordOf = (o) => R.goods[o.k][0] + (gradeWord(o) ? ' (' + gradeWord(o) + ')' : '')
+  const again = (ui, page) => { play = null; ui.show(page) }
+  // The picture with a button for every place in the well.
+  function stage(desk, ui, page, list, need) {
+    const fuse = page === 'fuse', box = ui.el(desk, 'div', undefined, 'wellStage')
+    scene(box, ui, 'Ông Bụt bên Giếng Thần', wellScene).onclick = () => { if (play) again(ui, page) }
+    if (play) {
+      // The gift stays for a while, then the places come back by themselves.
+      const shown = play
+      setTimeout(() => { if (play === shown && box.isConnected && ui.showing(page)) again(ui, page) }, still() ? 2500 : 4600)
+      return
+    }
+    const gap = Math.min(44, 176 / need)
+    for (let i = 0; i < need; i++) {
+      const o = list[i], first = fuse && !i
+      const slot = ui.button(box, '', () => {
+        if (first) side = 'main'
+        else if (fuse) side = 'rest'
+        if (o && !first) picked = picked.filter((id) => id !== o.id)
+        scrolled = 0
+        again(ui, page)
+      }, 'wonderSlot' + (first ? ' main' : '') + (o ? '' : ' empty') + (fuse && list.length && first === (side === 'main') ? ' on' : ''))
+      slot.style.left = ((104 + (i - (need - 1) / 2) * gap) / 320) * 100 + '%'
+      slot.style.top = ((i && i < need - 1 ? 40 : 50) / 160) * 100 + '%'
+      if (o) {
+        slot.append(itemIcon(o.k, 34, o.grade, o.title))
+        if (o.star) ui.el(slot, 'small', '★'.repeat(o.star))
+        if (!first) ui.el(slot, 'i', '×')
+        slot.style.setProperty('--quality', R.colors[o.grade] || '#bc9366')
+        slot.title = (first ? 'Đổi món chính · ' : 'Lấy lại · ') + wordOf(o)
+      } else {
+        ui.el(slot, 'span', first ? 'Chính' : '+')
+        slot.title = 'Ô trống'
+      }
+      slot.setAttribute('aria-label', slot.title)
+    }
+  }
+  function help(box, ui, page, lines) {
+    const more = ui.el(box, 'details', undefined, 'wellHelp')
+    more.open = !!help.open
+    more.ontoggle = () => (help.open = more.open)
+    ui.el(more, 'summary', 'Cách tính')
+    const list = ui.el(more, 'ul')
+    for (const v of lines) ui.el(list, 'li', v)
+  }
+  // The bag on the right: parts on top, then small tiles that scroll by themselves.
+  function bagShelf(desk, ui, page, groups, empty, tile, tabs) {
+    const box = ui.el(desk, 'section', undefined, 'wellPick')
+    if (tabs) tabs(ui.row(box))
+    const part = (o) => R.goods[o.k][3] || 0, parts = [...new Set(groups.map((v) => part(v[0])))].sort()
+    if (groups.length < 10 || !parts.includes(shelf)) shelf = -1
+    // Filters earn their line once the tiles need scrolling.
+    if (parts.length > 1 && groups.length > 9) {
+      const bar = ui.row(box)
+      for (const i of [-1, ...parts]) ui.button(bar, i < 0 ? 'Tất cả' : R.bags[i], () => { shelf = i; scrolled = 0; ui.show(page) }, i === shelf ? 'kpMain' : '').setAttribute('aria-pressed', String(i === shelf))
+    }
+    const grid = ui.el(box, 'div', undefined, 'kpItems')
+    for (const heap of groups.filter((v) => shelf < 0 || part(v[0]) === shelf)) {
+      const o = heap[0], b = ui.button(grid, '', () => {}), used = heap.filter((v) => picked.includes(v.id)).length
+      ui.itemTile(b, o)
+      ui.countBadge(b, heap.length)
+      b.setAttribute('aria-pressed', String(used > 0))
+      tile(b, heap, used)
+    }
+    if (!groups.length) ui.line(grid, empty)
+    grid.onscroll = () => (scrolled = grid.scrollTop)
+    requestAnimationFrame(() => (grid.scrollTop = scrolled))
+  }
+  const byWorth = (a, b) => W.rank(b[0]) - W.rank(a[0]) || (b[0].star || 0) - (a[0].star || 0) || R.goods[a[0].k][0].localeCompare(R.goods[b[0].k][0], 'vi')
+  function enter(page) {
+    if (wellPage.page !== page) { picked = []; play = null; shelf = -1; side = 'main'; scrolled = 0; sent = undefined }
+    wellPage.page = page
+  }
+  function cloverRow(box, ui, page) {
+    const u = s.me, leaves = ui.el(box, 'div', undefined, 'cloverRow')
+    for (const [k, gain] of Object.entries(R.clovers)) {
+      const n = u.items.filter((o) => o.k === k).length, price = R.discounted(R.goods[k][2], u.perks, 'bargain', s.cfg)
+      const buy = async (count) => {
+        if (sending) return
+        sending = true
+        const reply = await api('buy', { key: k, price, count })
+        sending = false
+        if (!reply) return
+        clover = k
+        if (ui.showing(page)) ui.show(page)
+      }
+      const leaf = ui.button(leaves, '', () => {
+        if (!n) return ui.buyCount({ k, grade: 0 }, price, buy)
+        clover = clover === k ? '' : k
+        again(ui, page)
+      }, clover === k ? 'on' : '')
+      leaf.append(itemIcon(k, 26))
+      ui.el(leaf, 'span', '+' + gain + '%', 'gain')
+      ui.el(leaf, 'small', n ? 'Có ' + n : 'Mua ' + price)
+      leaf.title = R.goods[k][0] + (n ? '' : ' · mua ' + ui.exactTem(price))
+      leaf.setAttribute('aria-label', leaf.title + ' · thêm ' + gain + '%')
+      leaf.setAttribute('aria-pressed', String(clover === k))
+      leaf.disabled = !n && u.coins < price
+    }
+  }
   function wellPage(p, ui, page) {
     const fuse = page === 'fuse'
-    if (wellPage.page !== page) { picked = []; play = null; shelf = -1 }
-    wellPage.page = page
-    const u = s.me, list = chosen()
+    enter(page)
+    const u = s.me, list = chosen(), need = places(page, list), full = list.length === need, lead = fuse && list[0]
     if (fuse && clover && !u.items.some((o) => o.k === clover)) clover = ''
-    scene(p, ui, 'Ông Bụt bên Giếng Thần', wellScene).onclick = () => { if (play) { play = null; ui.show(page) } }
-    ui.line(p, fuse
-      ? 'Món chính lên một bậc: thêm 1 sao, đủ 3 sao thì lên phẩm kế tiếp. Hai món ném kèm phải cùng loại, cùng phẩm, bao nhiêu sao cũng được. Nếu thất bại, món chính vẫn còn, hai món kèm và phí thì mất.'
-      : 'Ném xuống 3 món bất kỳ. Bụt trao lại 1 món ngẫu nhiên, phẩm theo trung bình của 3 món. Ba bé thú thì nhận lại một bé thú.')
-    const box = ui.card(p, fuse ? 'Dung hợp' : 'Hiến tế')
-    box.classList.add('wonderDeal')
-    const three = ui.el(box, 'div', undefined, 'wonderThree')
-    for (let i = 0; i < 3; i++) {
-      const o = list[i], slot = ui.button(three, '', () => { picked = picked.filter((id) => id !== o?.id); play = null; ui.show(page) }, 'wonderSlot')
-      if (fuse && !i) slot.classList.add('main')
-      if (o) { slot.append(itemIcon(o.k, 34, o.grade, o.title)); if (o.star) ui.el(slot, 'small', '★'.repeat(o.star)); slot.title = 'Lấy lại ' + R.goods[o.k][0]; slot.style.setProperty('--quality', R.colors[o.grade] || '#bc9366') }
-      else { ui.el(slot, 'span', fuse && !i ? 'Chính' : '?'); slot.disabled = true }
-      slot.setAttribute('aria-label', o ? slot.title : 'Ô trống')
+    if (!lead) side = 'main'
+    const desk = ui.el(p, 'div', undefined, 'wellDesk')
+    stage(desk, ui, page, list, need)
+    const box = ui.el(desk, 'section', undefined, 'wellDeal')
+    const next = lead && W.above(lead) && nextThing(lead)
+    if (next) {
+      const odds = W.fuseOdds(lead, u.stats[0], clover, s.cfg, townLandmark.bonus(s.landmarks, 'fuse')), line = ui.el(box, 'div', undefined, 'wellResult')
+      line.append(itemIcon(next.k, 38, next.grade))
+      const words = ui.el(line, 'div')
+      ui.el(words, 'strong', R.goods[next.k][0] + (gradeWord(next) ? ' · ' + gradeWord(next) : ''))
+      ui.el(words, 'span', 'Thành công ' + odds.total + '%', 'wellChance')
+      ui.el(box, 'small', 'Gốc ' + odds.base + '% · May mắn +' + odds.lucky + '%' + (odds.leaf ? ' · ' + R.goods[clover][0] + ' +' + odds.leaf + '%' : '') + ' · Cao nhất ' + s.cfg.fuseMax + '%')
+      cloverRow(box, ui, page)
     }
-    ui.el(three, 'b', '→')
-    const next = fuse && list.length && nextThing(list[0])
-    const gain = ui.el(three, 'span', undefined, 'wonderSlot gain')
-    if (next) { gain.append(itemIcon(next.k, 34, next.grade)); if (next.star) ui.el(gain, 'small', '★'.repeat(next.star)); gain.style.setProperty('--quality', R.colors[next.grade] || '#bc9366') }
-    else ui.el(gain, 'span', '✨')
-    if (list.length < 3) ui.el(box, 'small', fuse ? (list.length ? 'Thêm ' + (3 - list.length) + ' món ' + R.goods[list[0].k][0] + ' cùng phẩm.' : 'Chọn món chính ở dưới.') : 'Chọn thêm ' + (3 - list.length) + ' món ở dưới.')
+    if (!fuse && full) {
+      const odds = ui.el(box, 'div', undefined, 'wonderOdds')
+      W.offerOdds(list).forEach((n, i) => {
+        if (!n) return
+        const cell = ui.el(odds, 'span')
+        cell.style.setProperty('--quality', R.colors[i])
+        ui.el(cell, 'b', (n / 100).toLocaleString('vi-VN', { maximumFractionDigits: 2 }) + '%')
+        ui.el(cell, 'small', R.grades[i])
+      })
+      const top = list.reduce((a, o) => (W.rank(o) > W.rank(a) ? o : a))
+      if (W.rank(top) > Math.floor(W.mean(list))) ui.el(box, 'small', '⚠ ' + wordOf(top) + ' cao hơn mức trung bình, bạn có thể nhận lại món thấp hơn.', 'wellWarn')
+    }
+    if (!full) ui.el(box, 'small', !fuse ? 'Chọn thêm ' + (need - list.length) + ' món trong túi.' : lead ? 'Cần thêm ' + (need - list.length) + ' món cùng loại' + (W.goes(lead, { k: 'fishBone' }) ? ' hoặc hũ xương cá.' : '.') : 'Chọn món muốn nâng trong túi. Món kèm được chọn sẵn, bấm vào từng ô trên giếng để đổi.')
     else {
-      const cost = fuse ? W.fuseFee(list[0], s.cfg, s.works) : W.offerFee(list, s.cfg, s.works)
-      if (fuse) {
-        ui.el(box, 'strong', R.goods[next.k][0] + (gradeWord(next) ? ' · ' + gradeWord(next) : ''))
-        const odds = W.fuseOdds(list[0], u.stats[0], clover, s.cfg)
-        ui.el(box, 'strong', 'Thành công ' + odds.total + '%', 'fuseChance')
-        ui.el(box, 'small', 'Gốc ' + odds.base + '% · May mắn ' + u.stats[0] + ' điểm +' + odds.lucky + '%' + (odds.leaf ? ' · ' + R.goods[clover][0] + ' +' + odds.leaf + '%' : '') + ' · Cao nhất ' + s.cfg.fuseMax + '%')
-        const leaves = ui.el(box, 'div', undefined, 'cloverRow')
-        for (const [k, gain] of Object.entries(R.clovers)) {
-          const n = u.items.filter((o) => o.k === k).length, price = R.discounted(R.goods[k][2], u.perks, 'bargain', s.cfg)
-          const leaf = ui.button(leaves, '', async () => {
-            if (n) { clover = clover === k ? '' : k; play = null; return ui.show(page) }
-            if (sending) return
-            sending = true
-            const reply = await api('buy', { key: k, price, count: 1 })
-            sending = false
-            if (!reply) return
-            clover = k
-            if (ui.showing(page)) ui.show(page)
-          }, clover === k ? 'on' : '')
-          leaf.append(itemIcon(k, 28))
-          ui.el(leaf, 'b', '+' + gain + '%')
-          ui.el(leaf, 'small', n ? 'Có ' + n : 'Mua ' + price)
-          leaf.title = R.goods[k][0] + (n ? '' : ' · mua ' + ui.exactTem(price))
-          leaf.setAttribute('aria-label', leaf.title + ' · thêm ' + gain + '%')
-          leaf.setAttribute('aria-pressed', String(clover === k))
-          leaf.disabled = !n && u.coins < price
-        }
-        if (list[0].pet) ui.el(box, 'small', 'Bé chính giữ nguyên tên, cấp, thành tích và buff đang có.')
-      }
-      if (!fuse) {
-        const odds = ui.el(box, 'div', undefined, 'wonderOdds')
-        W.offerOdds(list).forEach((n, i) => {
-          if (!n) return
-          const cell = ui.el(odds, 'span', undefined)
-          cell.style.setProperty('--quality', R.colors[i])
-          ui.el(cell, 'b', (n / 100).toLocaleString('vi-VN', { maximumFractionDigits: 2 }) + '%')
-          ui.el(cell, 'small', R.grades[i])
-        })
-        if (W.offerOdds(list)[5] && s.cfg.offerRelic && !list.every((o) => o.pet)) ui.el(box, 'small', 'Khi ra Thần thoại, có ' + s.cfg.offerRelic + '% là vật phẩm siêu hiếm.')
-      }
+      const cost = fuse ? W.fuseFee(lead, s.cfg, townLandmark.bonus(s.landmarks, 'shrine')) : W.offerFee(list, s.cfg, townLandmark.bonus(s.landmarks, 'shrine'))
       const throwNow = () => throwIn(ui, page, list, cost)
-      const dear = list.slice(fuse ? 1 : 0).filter((o) => (fuse ? o.star : W.rank(o) >= 3 || o.star) || o.lines || o.seal || o.pet?.name || o.pet?.level > 1)
-      const go = ui.buyButton(box, cost, () => (dear.length
+      const dear = list.slice(fuse ? 1 : 0).filter((o) => (fuse ? o.star || (W.graded(o.k) && !W.relic(o) && o.grade) : W.rank(o) >= 3 || o.star) || o.lines || o.seal || o.pet?.name || o.pet?.level > 1)
+      const go = ui.buyButton(ui.el(box, 'div', undefined, 'wellGo'), cost, () => (dear.length
         ? ui.askGame(fuse ? 'Dung hợp' : 'Hiến tế', 'Bạn sẽ mất hẳn ' + dear.map((o) => (o.pet?.name || R.goods[o.k][0]) + (gradeWord(o) ? ' (' + gradeWord(o) + ')' : '')).join(', ') + '. Vẫn ném xuống giếng?', throwNow)
         : throwNow()), 'kpMain', 'Ném xuống giếng')
       go.disabled = u.coins < cost
       if (go.disabled) ui.el(box, 'small', 'Bạn còn thiếu ' + ui.exactTem(cost - u.coins) + '.')
     }
-    // What the bag has to offer, by its parts.
-    const usable = u.items.filter((o) => (fuse ? W.fusable(o) : W.accepts(o)))
-    const count = new Map()
-    if (fuse) for (const o of u.items) if (W.accepts(o)) count.set(W.same(o), (count.get(W.same(o)) || 0) + 1)
-    // With a first thing chosen only what can go with it is shown.
-    const lead = fuse && list[0]
-    const groups = heaps(lead ? u.items.filter((o) => W.accepts(o) && W.same(o) === W.same(lead)) : usable).filter((v) => !fuse || count.get(W.same(v[0])) >= 3).sort((a, b) => W.rank(b[0]) - W.rank(a[0]) || (b[0].star || 0) - (a[0].star || 0) || R.goods[a[0].k][0].localeCompare(R.goods[b[0].k][0], 'vi'))
-    const part = (o) => R.goods[o.k][3] || 0, parts = [...new Set(groups.map((v) => part(v[0])))].sort()
-    if (shelf >= 0 && !parts.includes(shelf)) shelf = -1
-    if (lead) ui.button(ui.row(p), '← Chọn món khác', () => { picked = []; play = null; ui.show(page) })
-    if (parts.length > 1) {
-      const bar = ui.row(p)
-      for (const i of [-1, ...parts]) ui.button(bar, i < 0 ? 'Tất cả' : R.bags[i], () => { shelf = i; ui.show(page) }, i === shelf ? 'kpMain' : '').setAttribute('aria-pressed', String(i === shelf))
+    help(box, ui, page, fuse
+      ? ['Thành công: món chính thêm 1 sao, đủ 3 sao thì lên phẩm kế tiếp. Thất bại: món chính vẫn còn, món kèm và phí thì mất.',
+        'Món kèm phải cùng loại và không cao hơn món chính. Hũ xương cá thay được cho đồ mặc, xe và thú cưng.',
+        'Đồ mặc cần ' + s.cfg.fuseWear + ' món, thú cưng và xe ' + s.cfg.fusePets + ' món, các thứ khác ' + W.NEED + ' món.',
+        'Mỗi sao thêm 1 chỉ số và giữ mãi khi lên phẩm, vật phẩm siêu hiếm thêm 3. Hộp, trứng, chìa khoá và hoa lên thẳng loại kế tiếp.',
+        'Thú cưng chính giữ nguyên tên, cấp, thành tích và buff.',
+        'Đồ đang mặc, kỷ vật, huy chương và nhẫn cưới không ném xuống được.']
+      : ['Ném 3 món bất kỳ, nhận lại 1 món ngẫu nhiên. Phẩm theo trung bình của 3 món.',
+        'Hũ xương cá tính như món phẩm Thường.',
+        'Ba bé thú thì nhận lại một bé thú.',
+        'Khi ra Thần thoại, có ' + s.cfg.offerRelic + '% là vật phẩm siêu hiếm.',
+        'Đồ đang mặc, kỷ vật, huy chương và nhẫn cưới không ném xuống được.'])
+    const pickMain = side === 'main'
+    // How many things the bag has for a fusion led by this one, itself included.
+    const ready = (main) => 1 + u.items.filter((o) => o.id !== main.id && W.accepts(o) && W.goes(main, o)).length
+    if (fuse && pickMain) {
+      const groups = heaps(u.items.filter(W.fusable)).filter((v) => ready(v[0]) >= W.need(v[0], s.cfg)).sort(byWorth)
+      return bagShelf(desk, ui, page, groups, 'Bạn chưa có đủ món cùng loại hoặc hũ xương cá. Đồ đang mặc phải tháo ra trước.', (b, heap) => {
+        b.setAttribute('aria-pressed', String(heap.some((o) => o.id === picked[0])))
+        ui.el(b, 'small', '→ ' + nextWord(heap[0]))
+        ui.el(b, 'small', W.fuseOdds(heap[0], u.stats[0], '', s.cfg, townLandmark.bonus(s.landmarks, 'fuse')).total + '%')
+        b.onclick = () => {
+          // The best of the heap goes first, the least of its kind goes along.
+          picked = quick([...heap].sort((x, y) => (y.pet?.level || 0) - (x.pet?.level || 0) || (y.plus || 0) - (x.plus || 0))[0])
+          side = 'rest'
+          shelf = -1
+          scrolled = 0
+          again(ui, page)
+        }
+      }, lead && sides(ui, page, list, need))
     }
-    const grid = ui.el(p, 'div', undefined, 'itemGrid')
-    for (const heap of groups.filter((v) => shelf < 0 || part(v[0]) === shelf)) {
-      const left = heap.filter((o) => !picked.includes(o.id)), o = heap[0]
-      const tile = ui.itemTile(ui.el(grid, 'article'), o)
-      ui.el(tile, 'small', 'Có ' + heap.length + (fuse && count.get(W.same(o)) > heap.length ? ' · cùng phẩm ' + count.get(W.same(o)) : ''))
-      const least = [...left].sort((a, b) => (a.pet?.level || 0) - (b.pet?.level || 0) || !!a.pet?.name - !!b.pet?.name)
-      const take = ui.button(tile, fuse && !lead ? 'Dung hợp' : 'Thêm', () => {
-        play = null
-        // The best of the heap goes first, the least of its kind goes along.
-        picked = fuse && !lead ? quick([...heap].sort((a, b) => (b.pet?.level || 0) - (a.pet?.level || 0) || (b.plus || 0) - (a.plus || 0))[0]) : [...picked, least[0].id]
-        ui.show(page)
-      }, fuse && !lead ? 'kpMain' : '')
-      take.disabled = !left.length || list.length >= 3
-      if (fuse && !lead) ui.el(tile, 'small', '→ ' + nextWord(o) + ' · ' + W.fuseOdds(o, u.stats[0], '', s.cfg).total + '%')
-    }
-    if (!groups.length) ui.line(p, fuse
-      ? 'Bạn chưa có 3 món nào cùng loại, cùng phẩm. Đồ mặc, xe, thú cưng, hộp, trứng và hoa đều dung hợp được. Đồ đang mặc phải tháo ra trước.'
-      : 'Túi chưa có món nào để ném xuống giếng.')
-    ui.line(p, 'Đồ đang mặc, kỷ vật có chữ ký, huy chương và nhẫn cưới không ném xuống được.' + (fuse ? ' Mỗi sao thêm 1 chỉ số và giữ mãi khi lên phẩm, vật phẩm siêu hiếm thêm 3 chỉ số và 1 bậc sức mạnh. Hộp, trứng và hoa không có sao, thành công là lên loại kế tiếp.' : ''))
+    const groups = heaps(u.items.filter((o) => W.accepts(o) && (!fuse || (o.id !== lead.id && (W.same(o) === W.same(lead) || W.goes(lead, o)))))).sort(byWorth)
+    bagShelf(desk, ui, page, groups, 'Túi chưa có món nào để ném xuống giếng.', (b, heap, used) => {
+      const o = heap[0], over = fuse && W.higher(lead, o)
+      if (over) { b.classList.add('over'); ui.el(b, 'small', '⚠ Cao hơn món chính', 'wellWarn') }
+      if (used) ui.el(b, 'small', '✓ Đã chọn ' + used, 'taken')
+      const least = heap.filter((v) => !picked.includes(v.id)).sort((x, y) => (x.pet?.level || 0) - (y.pet?.level || 0) || !!x.pet?.name - !!y.pet?.name)[0]
+      const add = () => {
+        // A full well swaps its last thing.
+        picked = [...(full ? picked.slice(0, -1) : picked), least.id]
+        again(ui, page)
+      }
+      b.onclick = () => {
+        if (over) {
+          if (!W.fusable(o)) return ui.note(wordOf(o) + ' cao hơn món chính nên không làm nguyên liệu được.')
+          return ui.askGame('Đổi món chính', wordOf(o) + ' cao hơn món chính ' + wordOf(lead) + ' nên không làm nguyên liệu được. Đổi nó thành món chính?', () => { picked = quick(o); again(ui, page) })
+        }
+        // Everything of this heap is in the well already: take one back.
+        if (!least) { const last = heap.filter((v) => picked.includes(v.id)).pop(); picked = picked.filter((id) => id !== last.id); return again(ui, page) }
+        // An offering follows the mean, so a good thing among plain ones is mostly lost.
+        const rest = full ? list.slice(0, -1) : list
+        if (!fuse && !W.bone(o) && (rest.length ? rest.some((v) => W.rank(o) > W.rank(v)) : W.rank(o) >= 3))
+          return ui.askGame('Vẫn thêm', wordOf(o) + (rest.length ? ' cao hơn món đang có trong giếng' : ' là đồ quý') + '. Quà tính theo trung bình 3 món nên bạn có thể nhận lại món thấp hơn. Vẫn thêm vào?', add)
+        add()
+      }
+    }, fuse && sides(ui, page, list, need))
+  }
+  const sides = (ui, page, list, need) => (bar) => {
+    for (const [key, label] of [['main', 'Món chính'], ['rest', 'Món kèm · ' + (list.length - 1) + '/' + (need - 1)]])
+      ui.button(bar, label, () => { side = key; shelf = -1; scrolled = 0; again(ui, page) }, side === key ? 'kpMain' : '').setAttribute('aria-pressed', String(side === key))
+  }
+
+  // --- Taking things apart ---
+  async function split(ui, o) {
+    if (sending) return
+    sending = true
+    const before = { ...o }, reply = await api('wellSplit', { id: o.id, grade: o.grade })
+    sending = false
+    if (!reply?.wonder) return
+    play = { at: performance.now(), given: [before], o: { ...reply.wonder.o }, won: true, split: true }
+    // It stays in place for another round while there is a grade left.
+    if (!W.below(reply.wonder.o)) picked = []
+    if (!ui.showing('split')) return
+    ui.show('split')
+    ui.note(reply.feedback)
+  }
+  function splitPage(p, ui, id) {
+    enter('split')
+    const u = s.me
+    // The thing the bag sent here is already in the well.
+    if (id && sent !== id) { sent = id; if (u.items.some((o) => o.id === id && W.below(o))) picked = [id] }
+    const list = chosen().filter((o) => W.below(o)).slice(0, 1), o = list[0]
+    picked = list.map((v) => v.id)
+    const desk = ui.el(p, 'div', undefined, 'wellDesk')
+    stage(desk, ui, 'split', list, 1)
+    const box = ui.el(desk, 'section', undefined, 'wellDeal')
+    if (o) {
+      const after = W.below(o), line = ui.el(box, 'div', undefined, 'wellResult')
+      line.append(itemIcon(o.k, 38, after.grade))
+      const words = ui.el(line, 'div')
+      ui.el(words, 'strong', R.goods[o.k][0])
+      ui.el(words, 'span', gradeWord(o) + ' → ' + gradeWord(after))
+      const gain = ui.el(box, 'div', undefined, 'wellResult')
+      gain.append(itemIcon('fishBone', 38))
+      ui.el(gain, 'strong', '+' + W.BONES + ' hũ xương cá')
+      if (o.plus) ui.el(box, 'small', 'Chỉ số cộng thêm từ sao cũng giảm theo.')
+      ui.button(ui.el(box, 'div', undefined, 'wellGo'), 'Phân rã', () => ui.askGame('Phân rã', wordOf(o) + ' sẽ hạ xuống ' + gradeWord(after) + ', bạn nhận ' + W.BONES + ' hũ xương cá. Vẫn phân rã?', () => split(ui, o)), 'kpMain')
+    } else ui.el(box, 'small', 'Chọn món dư trong túi để tách. Không mất phí.')
+    ui.el(box, 'small', 'Bạn đang có ' + u.items.filter(W.bone).length + ' hũ xương cá.')
+    help(box, ui, 'split', ['Món đồ hạ một phẩm, giữ số sao, và cho ' + W.BONES + ' hũ xương cá.',
+      'Hũ xương cá thay một món kèm khi dung hợp đồ mặc, xe, thú cưng, hoặc ném vào khi hiến tế.',
+      'Không phân rã được: phẩm Thường, thú cưng, vật phẩm siêu hiếm, kỷ vật, đồ đang mặc và đồ hỏng.'])
+    const groups = heaps(u.items.filter((v) => W.below(v))).sort((a, b) => W.step(b[0]) - W.step(a[0]) || byWorth(a, b))
+    bagShelf(desk, ui, 'split', groups, 'Bạn chưa có món nào phân rã được. Cần đồ mặc hoặc xe từ phẩm Tốt trở lên.', (b, heap) => {
+      ui.el(b, 'small', '→ ' + gradeWord(W.below(heap[0])))
+      b.onclick = () => {
+        // The one with the least on it goes first.
+        picked = [[...heap].sort((x, y) => (x.plus || 0) - (y.plus || 0) || !!x.lines - !!y.lines)[0].id]
+        again(ui, 'split')
+      }
+    })
   }
 
   // --- Smashing eggs ---
@@ -356,31 +503,8 @@ const wonderUI = (() => {
       : 'Trứng nở ra thú hoang. Dịp lễ, trứng còn nở ra thú sự kiện. Ba quả cùng loại dung hợp được ở Giếng Thần.')
   }
 
-  // --- Works the town pays for together ---
-  function worksPage(p, ui) {
-    ui.line(p, 'Cả phố cùng góp tem. Xong cấp nào, mọi cư dân được hưởng mãi mãi và tên người góp nhiều nhất được ghi lại.')
-    for (const [key, kind] of Object.entries(W.kinds)) {
-      const work = s.works?.[key] || { level: 0, given: 0, by: {}, honours: [] }, cost = W.workCost(work.level, s.cfg)
-      const a = ui.card(p, kind.name + ' · Cấp ' + work.level + '/' + W.LEVELS.length)
-      a.classList.add('workCard')
-      if (work.level) ui.el(a, 'strong', 'Đang có: ' + kind.say(kind.step * work.level))
-      if (!cost) ui.el(a, 'small', 'Đã hoàn thiện.')
-      else {
-        ui.el(a, 'small', 'Cấp ' + (work.level + 1) + ': ' + kind.say(kind.step * (work.level + 1)))
-        const label = ui.el(a, 'label', ui.exactTem(work.given) + ' / ' + ui.exactTem(cost)), bar = ui.el(label, 'progress')
-        bar.max = cost
-        bar.value = work.given
-        const left = cost - work.given, r = ui.row(a)
-        for (const n of [...new Set([20, 100, 500, left])].filter((v) => v <= left)) {
-          const give = () => ui.send('workGive', { key, amount: n })
-          ui.button(r, n === left ? 'Góp nốt ' + ui.exactTem(n) : 'Góp ' + n, () => (n >= 500 ? ui.askGame('Góp tem', 'Góp ' + ui.exactTem(n) + ' cho ' + kind.name + '?', give) : give())).disabled = s.me.coins < n
-        }
-        const mine = work.by?.[s.me.id]
-        if (mine) ui.el(a, 'small', 'Bạn đã góp ' + ui.exactTem(mine) + ' cho cấp này.')
-      }
-      work.honours.forEach((names, i) => names?.length && ui.el(a, 'small', '🏅 Cấp ' + (i + 1) + ': ' + names.join(', ')))
-    }
-  }
-  const pages = { fuse: (p, ui) => wellPage(p, ui, 'fuse'), offer: (p, ui) => wellPage(p, ui, 'offer'), eggs: eggPage, works: worksPage }
-  return { pages, wellSprite, eggIcon, cloverIcon, art, gradeWord, nextWord }
+  const pages = { fuse: (p, ui) => wellPage(p, ui, 'fuse'), offer: (p, ui) => wellPage(p, ui, 'offer'), split: splitPage, eggs: eggPage }
+  // The egg somebody chose elsewhere is the one on the table.
+  const lay = (k) => { hatch = null; egg = { k, hits: 0 } }
+  return { pages, lay, wellSprite, eggIcon, cloverIcon, art, gradeWord, nextWord }
 })()

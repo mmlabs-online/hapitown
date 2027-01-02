@@ -33,18 +33,23 @@ assert.deepEqual(forecasts, new Set(['clear', 'rain', 'snow', 'wind']))
 
 // The GM switches weather and season effects at once, and puts them back.
 {
-  assert.throws(() => other('gmSky', { weather: 2, season: 0, light: 0 }))
-  assert.throws(() => gm('gmSky', { weather: 5, season: 0, light: 0 }))
+  assert.throws(() => other('gmSky', { weather: 2, season: 0, time: -1 }))
+  assert.throws(() => gm('gmSky', { weather: 5, season: 0, time: -1 }))
   assert.throws(() => gm('gmSky', { weather: 0 }))
   const before = gm().audit.length
-  assert.deepEqual([1, 2, 3].map((light) => sky.view(noon, 0, 1, 0, light).dark), [0, 0.45, 1])
-  assert.equal(sky.view(noon, 0, 1, 0, 3).hour, 12)
+  for (const time of [-2, 1441, 1.5, '60', undefined]) assert.throws(() => gm('gmSky', { weather: 0, season: 0, time }))
+  // The chosen hour changes the light and nothing else.
+  assert.deepEqual([720, 0, 1440].map((m) => sky.view(noon, 0, 1, 0, m).dark), [0, 1, 1])
+  for (let m = 0; m < 1440; m += 15) {
+    const shown = sky.view(noon, 0, 1, 0, m), then = sky.view(noon + (m - 720) * 60000, 0)
+    assert.deepEqual([shown.dark, shown.shown, shown.hour, shown.day], [then.dark, then.hour, 12, then.day])
+  }
   const { sync } = other()
-  gm('gmSky', { weather: 4, season: 1, light: 3 })
+  gm('gmSky', { weather: 4, season: 1, time: 0 })
   const seen = other('poll', { sync }).cfg
-  assert.deepEqual([seen.weatherMode, seen.seasonMode, seen.lightMode], [4, 1, 3])
-  gm('gmSky', { weather: 0, season: 0, light: 0 })
-  assert.deepEqual([other().cfg.weatherMode, other().cfg.seasonMode, other().cfg.lightMode], [0, 0, 0])
+  assert.deepEqual([seen.weatherMode, seen.seasonMode, seen.skyTime], [4, 1, 0])
+  gm('gmSky', { weather: 0, season: 0, time: -1 })
+  assert.deepEqual([other().cfg.weatherMode, other().cfg.seasonMode, other().cfg.skyTime], [0, 0, -1])
   assert.equal(gm().audit.length, before)
   for (let i = 0; i < 365 * 24; i++) {
     const t = noon + i * sky.HOUR
@@ -141,7 +146,7 @@ assert.match(sky.label(sky.view(noon, 1)), /Nắng/)
 assert.doesNotMatch(sky.label(sky.view(noon + 11 * sky.HOUR, 1)), /Nắng/)
 assert.notDeepEqual(frame(4, 0).pixels, frame(4, 500).pixels)
 // Summer: petals by day, fireflies by night, never both.
-for (const [light, petals, glow] of [[1, true, false], [2, true, false], [3, false, true]]) {
+for (const [light, petals, glow] of [[720, true, false], [1020, true, false], [0, false, true]]) {
   const used = new Set()
   const g = new Proxy({}, {
     get: (_, k) => (/Gradient$/.test(String(k)) ? () => ({ addColorStop() {} }) : () => {}),
@@ -156,7 +161,7 @@ for (const [light, petals, glow] of [[1, true, false], [2, true, false], [3, fal
 // Night on the square: flat pools under whoever gives light, the middle one far wider than the rest.
 {
   const g = { drawImage(layer) { this.last = layer }, save() {}, restore() {}, fillRect() {} }
-  const night = sky.view(noon, 1, 1, 0, 3)
+  const night = sky.view(noon, 1, 1, 0, 0)
   const width = (list) => Math.max(...list.map(([, , , w]) => w)), high = (list) => Math.max(...list.map(([, , y, , h]) => y + h)) - Math.min(...list.map(([, , y]) => y))
   sky.groundNight(g, 1600, 900, night, { pools: [[800, 482, 270, 104, 1]] })
   const middle = g.last.fills.slice(1)
@@ -168,7 +173,7 @@ for (const [light, petals, glow] of [[1, true, false], [2, true, false], [3, fal
   sky.groundNight(g, 1600, 900, night, { pools: [[800, 482, 270, 104, 1]], moving: [[300, 300, 44, 10, 0.6]] })
   assert.notEqual(g.last, still)
   g.last = null
-  sky.groundNight(g, 1600, 900, sky.view(noon, 1, 1, 0, 1), { pools: [[800, 482, 270, 104, 1]] })
+  sky.groundNight(g, 1600, 900, sky.view(noon, 1, 1, 0, 720), { pools: [[800, 482, 270, 104, 1]] })
   assert.equal(g.last, null, 'nothing by day')
 }
 

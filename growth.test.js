@@ -50,18 +50,28 @@ try {
   assert.equal(an.user().coins, before - 3 * rate) // Three days away, then the room is given up.
   assert.throws(() => an('autoRent', { on: 'x' }))
 
-  // Bag growth: each step doubles, the room is really there, five steps at most.
-  give(an, 20000); rent(an)
+  // Bag growth: each step doubles, the room is really there. After five steps the price stays and the room ends at 200.
+  give(an, 60000); rent(an)
   const price = (n) => R.bagPrice(n, db.cfg)
   assert.throws(() => an('bagGrow', { bag: 0, price: 1 }), /Giá nới túi/)
   for (const bag of [-1, 6, 1.5, '0', '__proto__']) assert.throws(() => an('bagGrow', { bag, price: price(0) }))
-  for (let n = 0; n < R.bagSteps; n++) {
+  let steps = 0
+  for (let n = 0; R.bagMore(n, 0, db.cfg); n++) {
+    steps++
     const coins = an().me.coins
     an('bagGrow', { bag: 0, price: price(n) })
-    assert.equal(coins - an().me.coins, 100 * 2 ** n)
+    assert.equal(coins - an().me.coins, 100 * 2 ** Math.min(n, 4))
   }
-  assert.throws(() => an('bagGrow', { bag: 0, price: price(5) }), /hết cỡ/)
-  assert.equal(an().me.bagLimits[0], db.cfg.stuffLimit + 5 * R.bagStep[0])
+  assert.throws(() => an('bagGrow', { bag: 0, price: price(steps) }), /hết cỡ/)
+  assert(steps > R.bagSteps)
+  assert.equal(an().me.bagLimits[0], R.bagMax)
+  // Every part can reach 200, never shrinks on the way, and a larger setting of the town is kept.
+  R.capacityKeys.forEach((k, i) => {
+    let n = 0
+    while (R.bagMore(n, i, R.defaults)) assert(R.bagMore(n++, i, R.defaults) > 0 && n < 30)
+    assert.equal(R.bagLimit({ bagLevels: Array(6).fill(n) }, i, R.defaults), 200, k)
+    assert.equal(R.bagLimit({}, i, { ...R.defaults, [k]: 300 }), 300)
+  })
   // Cakes that differ in quality each take a place of their own.
   const room = an().me.bagLimits[0] - an().me.usage[0]
   const bag = db.users.find((u) => u.id === an.id).items

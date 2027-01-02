@@ -61,22 +61,23 @@ function paintTownSign(ctx,town,x,y,{boards=true,letters=true,posts=0,frozen=fal
 function squareProps(){
  if(s.town)paintTownSign(c,s.town,plaza.width/2,3,{letters:false})
  propArt.board(c,townRules.board.x,townRules.board.y,motionPreference?.matches?0:Date.now()+offset)
- if(s.posts.length)sign(townRules.board.x+84,60,String(s.posts.length),18)
+ if(s.posts.length)sign(townRules.board.x+62,40,String(s.posts.length),18)
 }
 const snowing=()=>weatherNow()==='snow'
 function targets(){
  if(area===9)centerTarget()
  const list=area===9?[
   ...yardObjects,
-  {id:'lotto',x:1308,y:110,w:64,h:50,atX:1308,atY:185},
-  {id:'music',x:1190,y:121,w:56,h:39,atX:1190,atY:185},
-  ...(s.live?[]:[{id:'post',x:1040,y:108,w:88,h:50}]),
+  {id:'lotto',x:1264,y:128,w:52,h:50,atX:1216,atY:210},
+  {id:'music',x:1120,y:98,w:50,h:39,atX:1088,atY:194},
+  ...(s.live?[]:[{id:'post',x:470,y:108,w:60,h:50}]),
   ...(s.live?[]:places.map(p=>({id:p.id,x:p.x,y:88,w:26,h:31})))
  ]:[hallTarget(area)]
  if(s.live&&area===19)for(const animal of s.park?.animals||[]){
   const [x,y]=townRules.parkSpots[animal.spot]
   list.unshift({id:'wild',key:animal.id,x,y:y-18,w:21,h:23,atX:x+(x<400?28:-28),atY:y,label:'Thu phục '+townRules.goods[animal.k][0]})
  }
+ if(s.live&&area===29)list.unshift(...commonsUI.targets())
  if(keepsakes[area])list.unshift({...keepsakes[area],w:32,h:34,atY:150})
  for(const u of s.live?townUI.actors():s.online){
   if(u.id===s.me.id||u.area!==area)continue
@@ -132,7 +133,7 @@ function showResident(u){
  $('who').textContent=sites[area]+(u.hat?' · Đang đội mũ đỏ':'')+(u.snack?' · Mang bánh quy':'')
  const avatar=$('portrait').getContext('2d')
  avatar.imageSmoothingEnabled=true
- if(!figure(avatar,u,22,43,40))avatar.drawImage(map,u.x-22,u.y-40,44,44,0,0,44,44)
+ if(!figure(avatar,u,22,41,32))avatar.drawImage(map,u.x-22,u.y-40,44,44,0,0,44,44)
  $('give').onclick=()=>api('gift',{id:u.id})
 }
 let originFrame=null,returning=false
@@ -161,6 +162,7 @@ function interact(t){
   if(squareLife.interactObject(t))return
  }
  if(t.id==='wild')return townUI.show('capture',t.key)
+ if(t.id==='bed')return commonsUI.tend(t.key)
  if(t.id==='snowman'){townUI.play('snowman');return}
  if(t.id==='pickup'){townUI.pickup(t);return}
  if(t.who){
@@ -250,7 +252,9 @@ function drawSpeech(actors){
  for(const m of s.chat){
   if(m.area===9&&m.sender&&now-m.at<7000)latest.set(m.sender,m)
  }
- const visible=actors.filter(v=>latest.has(v.id))
+ const photos=new Map(),fx=s.fx||[]
+ if(fx.length)for(const v of actors){const p=squarePlay.photo(fx,v.id,now,motionPreference?.matches);if(p)photos.set(v.id,p)}
+ const visible=actors.filter(v=>latest.has(v.id)||photos.has(v.id))
  for(const [id,bubble] of speechNodes){
   if(!visible.some(v=>v.id===id)){bubble.node.remove();speechNodes.delete(id)}
  }
@@ -258,7 +262,7 @@ function drawSpeech(actors){
  const layer=$('speech'),w=layer.clientWidth,h=layer.clientHeight
  const placed=[]
  for(const v of visible){
-  const m=latest.get(v.id)
+  const m=latest.get(v.id)||{msg:''},photo=photos.get(v.id)
   let entry=speechNodes.get(v.id)
   if(!entry){
    const node=document.createElement('div'),text=document.createElement('span')
@@ -271,6 +275,13 @@ function drawSpeech(actors){
    if(m.look?.length||townUI.hasFace(m.msg))townUI.chatText(entry.text,m.msg,m.look||[])
    else{entry.text.removeAttribute?.('style');entry.text.className='';entry.text.textContent=m.msg}
    entry.message=m.msg
+  }
+  // A selfie hangs in the same bubble, above whatever is being said.
+  if(!photo&&entry.photo){entry.photo.remove();entry.photo=entry.shot=null;entry.node.classList.remove('photo')}
+  else if(photo&&entry.shot!==photo.id+'/'+photo.shot){
+   if(!entry.photo){entry.photo=document.createElement('canvas');entry.photo.setAttribute('role','img');entry.photo.setAttribute('aria-label','Ảnh selfie của '+v.name);entry.node.prepend(entry.photo);entry.node.classList.add('photo')}
+   const sky=skyNow()
+   if(squarePlay.drawPhoto(entry.photo,v,photo.shot,sky.look,sky.dark>.5))entry.shot=photo.id+'/'+photo.shot
   }
   const {node}=entry
   const width=node.offsetWidth,height=node.offsetHeight

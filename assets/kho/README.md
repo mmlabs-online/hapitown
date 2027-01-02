@@ -29,6 +29,11 @@ Cột Điều khoản chỉ ghi điều có trong tệp đi kèm gói. "Không k
 | chicken, chicken-gif | Gà 4 màu, nhiều động tác | Gà trắng, mật ong, nâu, mun | Không kèm |
 | cat, fox | Mèo trắng và cáo, hơn 7 động tác mỗi con | Mèo tuyết, Cáo đỏ | Không kèm |
 | basic-vermin | 13 con 16 px: hải ly, chuột chũi, dơi, bọ, kiến | Hải ly, Chuột chũi, Dơi xanh. Còn lại hợp với Halloween | Không kèm |
+| pixel-mart | Pixel Mart · Tạp hóa, thực phẩm, đồ gia dụng và văn phòng phẩm | Tham khảo | Không kèm |
+| crafting-materials | Crafting Materials · Nguyên liệu chế tạo, bảng màu và viền | Tham khảo | Không kèm |
+| tiny-wonder-icons | Tiny Wonder RPG Icons Pack FREE · Ảnh xem trước biểu tượng | Tham khảo | Không kèm |
+| free-64x128 | Free.zip · Hoạt ảnh nhân vật 64x128 | Tham khảo | Không kèm |
+| zombies-free | Zombies Free ver.rar · Zombie, xác sống và chân dung | Dự phòng | SnowHex, License.txt cho phép dùng trong game, cấm phân phối lại hình rời kể cả bản sửa. Giấy phép ghi Full Version, cần xác nhận phạm vi bản Free |
 | tiny-heroes-animals | Động vật pixel 16 px, thú rừng, chim, rắn | Chưa | Không kèm |
 
 ## Nhân vật (`nhan-vat`)

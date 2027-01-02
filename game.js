@@ -89,7 +89,7 @@ function api(b){
  break}
  case 'move':{
  const {x,y,area}=u
- if(Number.isInteger(b.area)&&b.area>=-1&&b.area<=26)u.area=b.area
+ if(Number.isInteger(b.area)&&b.area>=-1&&b.area<=30)u.area=b.area
  const limits=u.area===9?bounds.plaza:bounds.room
  if(Number.isFinite(b.x)&&Number.isFinite(b.y)){
   u.x=Math.round(Math.min(limits.right,Math.max(limits.left,b.x)))

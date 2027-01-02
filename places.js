@@ -39,9 +39,13 @@ const townPlaces = (() => {
     24: ['Trả giá cao nhất khi hết giờ là được món đồ.', [['auction', null, 'Đang đấu giá'], ['market']]],
     25: ['Vé số quay mỗi ngày một kỳ. Lô tô có kết quả ngay.', [['lottery'], ['loto']]],
     26: ['Gửi thư cho hàng xóm, hoặc tìm người trong danh bạ.', [['mail', null, 'Gửi thư'], ['people', null, 'Danh bạ']]],
+    27: ['Gió mát, cát mịn. Đi dạo, ngắm sóng, hoặc nhận việc dọn bãi kiếm tem.', [['beach', null, 'Ngắm biển'], ['jobs', null, 'Dọn bãi biển']]],
+    28: ['Mỗi mùa lễ một dáng vẻ. Góp một món mỗi ngày để cả phố cùng có quà.', [['festival']]],
+    30: [lotWords, [['estate', 'lot', 'Khách sạn'], ['homes', null, 'Phiên đấu giá']]],
+    29: ['Mỗi người một luống nhỏ. Gieo hạt, rồi tưới giúp hàng xóm.', [['garden']]],
   }
   function place(i, lot) {
-    const [words, pages] = sites[i] || []
+    const [words, pages] = sites[i] || (i >= 100 && lot ? [lotWords, lotPages] : [])
     if (!pages) return null
     return {
       greeting: typeof words === 'function' ? words(lot) : words,
@@ -68,7 +72,7 @@ const townPlaces = (() => {
     ]],
     ['Đêm giao thừa', [
       [[0, 130, 40, 1], 'Ba mươi Tết, anh Tư còn đứng trực ở cơ quan.', [[{ sprite: 0 }, 0.5, 0.5]]],
-      [[14, 130, 40, 1], 'Ngoài đình, bà con đã thắp hương đón năm mới.', [[{ sprite: 14 }, 0.3, 0.4], [{ sprite: 15 }, 0.75, 0.65]]],
+      [[14, 130, 40, 1], 'Trong chùa, bà con đã thắp hương đón năm mới.', [[{ sprite: 14 }, 0.3, 0.4], [{ sprite: 15 }, 0.75, 0.65]]],
       [[0, 130, 40, 1], 'Có tiếng gõ cửa. Hàng xóm mang bánh chưng tới.', [[{ sprite: 0 }, 0.5, 0.5], [{ sprite: 11 }, 0.05, 0.3], [{ sprite: 9 }, 0.95, 0.7]]],
       [[19, 130, 0, 1], 'Pháo hoa nổ. Năm nay không ai đón Tết một mình.', [[{ sprite: 0 }, 0.4, 0.4], [{ sprite: 11 }, 0.25, 0.25], [{ sprite: 9 }, 0.55, 0.55], [{ sprite: 14 }, 0.7, 0.7]], 'sparks'],
     ]],
@@ -327,7 +331,7 @@ const townPlaces = (() => {
   // --- The communal house. A lot of the day depends only on the resident and the date, so it cannot be drawn again.
   const lots = [
     ['Đại cát', 'Có bạn đồng hành, đường xa hóa gần.', 'Ném vòng cùng hàng xóm', 'rings'],
-    ['Thượng cát', 'Việc nhỏ chăm làm, niềm vui sẽ đến.', 'nhận một việc chung', 'home'],
+    ['Thượng cát', 'Việc nhỏ chăm làm, niềm vui sẽ đến.', 'nhận một việc chung', 'jobs'],
     ['Trung cát', 'Một lời hỏi thăm, ấm cả mùa đông.', 'gửi một lá thư', 'mail'],
     ['Tiểu cát', 'Chậm mà nhớ kỹ, hơn nhanh mà quên.', 'chơi Nhớ nhanh ở hội chợ', 'challenge'],
     ['Cát', 'Đồ cũ người chê, vào tay ta quý.', 'ghé tiệm đồ cổ', 'antique'],
@@ -383,7 +387,7 @@ const townPlaces = (() => {
     const rope = ui.card(p, 'Dây thừng', 'Mỗi lần thử bắt tốn 1 dây, bắt hụt vẫn mất dây.')
     const have = ui.line(rope, '')
     const price = R.discounted(s.cfg.lassoPrice, s.me.perks, 'bargain', s.cfg)
-    ui.buyButton(rope, price, () => ui.send('buy', { key: 'lasso', price, count: 1 }), '', 'Mua 1 dây')
+    ui.buyButton(rope, price, () => ui.buyCount({ k: 'lasso', grade: 0 }, price, (count) => ui.send('buy', { key: 'lasso', price, count })))
     const herd = ui.card(p, 'Thú đang ở công viên')
     const timer = ui.el(herd, 'small'), list = ui.el(herd, 'div', undefined, 'parkList')
     if (s.level !== 'resident') ui.line(herd, 'Bạn cần có chỗ ở mới bắt được thú.')
@@ -401,7 +405,7 @@ const townPlaces = (() => {
         r.append(itemIcon(a.k, 40, a.grade))
         const text = ui.el(r, 'span')
         ui.el(text, 'b', R.goods[a.k][0], 'rowName')
-        ui.el(text, 'small', 'Bậc ' + R.tierOf(a.k) + ' · ' + R.grades[a.grade] + ' · Cơ hội bắt ' + R.catchOdds(a.k, s.me.perks, s.cfg, s.me.stats[4]) + '%')
+        ui.el(text, 'small', 'Bậc ' + R.tierOf(a.k) + ' · ' + R.grades[a.grade] + ' · Cơ hội bắt ' + R.catchOdds(a.k, s.me.perks, s.cfg, s.me.stats[4], townLandmark.bonus(s.landmarks, 'tamer')) + '%')
         ui.button(r, 'Lại gần', () => {
           const t = targets().find((x) => x.id === 'wild' && x.key === a.id)
           if (t) approach(t)
@@ -409,6 +413,18 @@ const townPlaces = (() => {
       }
       if (!animals.length) ui.line(list, 'Chưa có bé nào. Đợi một chút nhé.')
     })
+  }
+
+  // --- The beach: the tide follows the town clock, the waves follow the weather. Nothing here gives or takes stamps.
+  const tide = (hour) => Math.cos((hour - 4) / 12 * 2 * Math.PI)
+  function beach(p, ui) {
+    const sky = skyNow(), now = tide(sky.hour), rising = tide(sky.hour + .25) > now
+    const sea = { rain: 'Biển động, sóng lớn. Đứng trên bờ ngắm thôi nhé.', wind: 'Gió to, sóng bạc đầu. Hợp để thả diều.', snow: 'Nước lạnh buốt, chỉ hợp dạo bờ cát.' }[sky.weather] || (sky.dark > .5 ? 'Biển đêm lặng, nghe rõ tiếng sóng vỗ.' : 'Biển lặng, nước trong, nhìn thấy đáy cát.')
+    const a = ui.card(p, 'Biển hôm nay')
+    ui.line(a, sea)
+    ui.line(a, (now > .6 ? 'Triều cao, nước lên sát hàng dừa.' : now < -.6 ? 'Triều thấp, bãi cát rộng nhất trong ngày.' : rising ? 'Nước đang lên.' : 'Nước đang rút.'))
+    const b = ui.card(p, 'Rủ hàng xóm', 'Lời rủ hiện trong khung chat của cả phố.')
+    ui.button(b, 'Mời cả phố ra biển', () => ui.send('chat', { msg: 'Mời cả phố ra bãi biển hóng gió nhé!' }), 'kpMain')
   }
 
   function social(p, ui) {
@@ -491,7 +507,7 @@ const townPlaces = (() => {
     ticking(list, refresh)
   }
 
-  const pages = { film: theatre('film'), play: theatre('play'), kick, temple, park, social, terms, music }
+  const pages = { film: theatre('film'), play: theatre('play'), kick, temple, park, beach, social, terms, music }
   return { sites, place, pages, showing, lotOf, drawRoom, films, plays }
 })()
 if (typeof module !== 'undefined') module.exports = townPlaces

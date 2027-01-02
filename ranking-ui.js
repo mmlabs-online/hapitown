@@ -1,7 +1,7 @@
 // The podium on the square: this week's lists, past winners and the resident's own certificates.
 const rankingPages = (() => {
   const R = townRanking
-  const art = Object.fromEntries(['back', 'diploma', 'icons', 'stand'].map((k) => [k, scenery('assets/retro/awards-' + k + '.png')]))
+  const art = Object.fromEntries(['back', 'diploma', 'icons'].map((k) => [k, scenery('assets/retro/awards-' + k + '.png')]))
   let race = 'house'
   function draw(node, sheet, paint) {
     const go = () => {
@@ -58,8 +58,8 @@ const rankingPages = (() => {
         g.lineWidth = 4
         g.strokeStyle = '#2b1d2e'
         g.fillStyle = ['#ffe36b', '#eef4ff', '#ffc08a'][i]
-        g.strokeText(x.name, cx, y - 68, 120)
-        g.fillText(x.name, cx, y - 68, 120)
+        g.strokeText(x.name, cx, y - 76, 120)
+        g.fillText(x.name, cx, y - 76, 120)
       })
     }
     paint()
@@ -157,9 +157,5 @@ const rankingPages = (() => {
       ui.el(b, 'small', 'Giải ' + R.places[x.place] + ' · ' + day(x.from))
     }
   }
-  // The stand on the square, with the leader of the best-looking home on its sign.
-  function stand(g, x, feet, now) {
-    if (art.stand?.naturalWidth) g.drawImage(art.stand, now % 1600 < 800 ? 0 : 96, 0, 96, 128, x - 48, feet - 122, 96, 128)
-  }
-  return { pages: { ranking, honours, diplomas }, vase, icon, stand }
+  return { pages: { ranking, honours, diplomas }, vase, icon }
 })()

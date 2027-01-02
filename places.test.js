@@ -2,7 +2,7 @@ const assert = require('assert')
 global.s = { me: { id: 1 }, lots: [{ id: 1, kind: 'house', owner: null }], roster: [] }
 const P = require('./places')
 // Every place but the square has a greeting and at least one page, and no two places open the same first page.
-for (let i = 0; i <= 26; i++) {
+for (let i = 0; i <= 30; i++) {
   if (i === 9) continue
   const place = P.place(i, 1)
   assert(place.greeting && place.tabs.length, i)

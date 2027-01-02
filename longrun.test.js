@@ -41,12 +41,16 @@ try {
 
   // The room runs out in the middle of a game: the result still counts, a new game does not start.
   pass(until - now - 15000)
-  const key = seasons.center(now)
+  // The fountain has no rounds, so a festival is on.
+  hai('gmLogin', { key: 'k' })
+  hai('gmShow', { key: 'summer' })
+  const key = seasons.center(now, db.show)
   mot('move', { area: 9, x: 800, y: 504 })
   const round = mot('seasonStart', { key }).me.seasonRound
   pass(require('./center').games[key].time + 1000, 1000)
   assert.equal(mot().level, 'shelter')
   assert.equal(mot('seasonPlay', { id: round.id, log: [] }).center.points, 0)
+  hai('gmShow', { key: '' })
   assert.throws(() => mot('seasonStart', { key }), /chỗ ở/)
   assert.throws(() => mot('chat', { msg: 'Alo' }), /chỗ ở/)
 
@@ -56,8 +60,13 @@ try {
   pass(8 * 24 * HOUR, HOUR)
   assert.deepEqual([mot().centerTops.week[key], mot().centerTops.month[key].points], [undefined, 9])
   assert(db.posts.some((p) => /tuần qua: .*Một 9 điểm/.test(p.body)))
+  // Leading a week brings a platinum box, a month a diamond one, with something inside.
+  const prize = (k) => { const l = db.users.find((u) => u.id === mot.id), all = [...l.items, ...(l.pending || [])].filter((o) => o.k === k); assert(all.every((o) => db.secrets[o.id])); return all.length }
+  assert.deepEqual([prize('platinum'), prize('diamond')], [1, 0])
   pass(23 * 24 * HOUR, HOUR)
   assert.deepEqual([mot().centerTops.month[key], mot().centerTops.year[key].points], [undefined, 9])
+
+  assert.deepEqual([prize('platinum'), prize('diamond')], [1, 1])
 
   // Eighty more days of town notices stay within the board.
   pass(80 * 24 * HOUR, HOUR)

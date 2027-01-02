@@ -1,6 +1,8 @@
 let district=true
-const sites=['Nhà đất','Chung cư','Nhà Đào','Nhà Mơ','Khách sạn Sao','Tạp hóa','Thời trang','Nhà Trúc','Nhà Thông','Sân khu phố','Chợ phố','Sân chiếu phim','Nhà hát','Sân bóng','Đình làng','Ủy ban','Đồn công an','Nhà văn hóa','Phòng truyền thống','Công viên','Phòng nhạc','Trung tâm bảo trợ','Nhà ở xã hội','Đấu giá nhà đất','Đấu giá vật phẩm','Quầy vé số','Bưu điện']
+const sites=['Nhà đất','Chung cư','Nhà Đào','Nhà Mơ','Khách sạn Sao','Tạp hóa','Thời trang','Nhà Trúc','Nhà Thông','Sân khu phố','Chợ phố','Sân chiếu phim','Nhà hát','Sân bóng','Chùa','Ủy ban','Đồn công an','Nhà văn hóa','Phòng truyền thống','Công viên','Phòng nhạc','Trung tâm bảo trợ','Nhà ở xã hội','Đấu giá nhà đất','Đấu giá vật phẩm','Quầy vé số','Bưu điện','Bãi biển','Quảng trường lễ hội','Vườn chung','Khách sạn 2']
 const lotIds=[0,0,1,2,5,0,0,3,4,0,0]
+// The second hotel was added later, so its lot has another number in every town. It has a lobby like the first.
+const HOTEL2=30
 function visit(i){
  if(s.live&&townUI.visit(i))return
  if(i===9)return enterArea(9)
@@ -71,13 +73,11 @@ function visit(i){
 
 // What gives light on the square, as flat pools on the ground: [x, y, half width, half height, strength].
 const squareLamps=[
- // Lanterns along the eaves, each with a patch on the paving below.
- ...[584,728,872,1016,1160,1300].flatMap(x=>[[x,28,30,20,.75],[x,134,52,12,.85]]),
- // Podium, notice board, radio, lottery stall, the fair's two counters, supplier's lamp and the gate.
- [512,160,72,16,.85],[1040,162,104,18,.85],[1190,162,68,15,.85],[1308,162,72,16,.85],
- [1444,152,92,18,.85],[1552,214,56,14,.85],[800,888,84,16,.85],[893,846,46,14,.8]
+ // Podium, notice board, town hall, radio, lottery stall, the fair, the counters at the edges, the gate and the well.
+ [362,174,66,18,.85],[494,140,74,18,.85],[800,120,96,20,.85],[1104,144,60,16,.85],[1248,186,62,16,.85],[1406,216,96,26,.85],
+ [30,414,52,20,.8],[30,606,52,20,.8],[1570,414,52,20,.8],[800,888,84,16,.85],[1056,858,56,18,.8],[1312,826,80,26,.6]
 ]
-const squareLifts=[[512,104,62,66,.5],[1040,104,104,62,.55],[1190,118,64,52,.45],[1308,104,66,66,.55],[1484,96,120,104,.5]]
+const squareLifts=[[362,108,58,66,.5],[490,84,66,62,.55],[1120,84,56,52,.45],[1264,106,58,62,.55],[1440,120,104,96,.5]]
 const gameNow=()=>townSky.toGame(s?.clock,Date.now()+offset)
 const seasonLook=()=>s.cfg.seasonMode||townSeasons.shows[s.show?.key]?.season||0
 // The sky as everybody sees it, with whatever the GM has switched on.
@@ -85,24 +85,52 @@ const weatherNow=()=>townSky.weatherAt(gameNow(),s.cfg.weatherMode,s.clock?.spee
 // How large the GM wants residents on the square. Rooms keep their own scale.
 // In rooms 40 becomes 48 and the canvas doubles it: three screen pixels for each drawn one, next to furniture at two.
 const figureScale=()=>area===9?s?.live?(s.cfg?.figure||100)/100:1:area>=0?1.2:1
-const skyNow=()=>townSky.view(gameNow(),s.cfg.weatherMode,s.clock?.speed,seasonLook(),s.cfg.lightMode)
+const skyNow=()=>townSky.view(gameNow(),s.cfg.weatherMode,s.clock?.speed,seasonLook(),s.cfg.skyTime)
 // Leaves, paving and edges follow the same season as the things falling from the sky.
-const squarePicture=()=>s?.live?townTheme.picture(courtyard,skyNow().look):courtyard
+// yard-iso.png holds the square of the four seasons below each other, and last the windows that light up at night.
+const squareSlices=[]
+function squareSlice(n){
+ if(!courtyard?.naturalWidth)return courtyard
+ if(!squareSlices[n]){
+  const page=squareSlices[n]=document.createElement('canvas')
+  page.width=800;page.height=450
+  page.getContext('2d').drawImage(courtyard,0,n*450,800,450,0,0,800,450)
+  page.naturalWidth=800;page.retro=true
+ }
+ return squareSlices[n]
+}
+const squarePicture=()=>squareSlice(s?.live?Math.max(0,['spring','summer','autumn','winter'].indexOf(skyNow().look)):1)
+function squareWindows(){
+ const dark=s.live?skyNow().dark:0,page=dark>.2&&squareSlice(4)
+ if(!page?.naturalWidth)return
+ c.save();c.globalAlpha=Math.min(1,dark*1.5);c.imageSmoothingEnabled=false;c.drawImage(page,0,0,plaza.width,plaza.height);c.restore()
+}
 function paintSquareBase(){
  if(!paintPhoto(squarePicture()))drawSquare()
  if(s.live)townSky.ground(c,plaza.width,plaza.height,weatherNow(),motionPreference?.matches?0:Date.now()+offset)
 }
 // The middle of the square is the heart of the game: the widest and brightest light of all.
-const centerLight=[[800,482,280,108,1],[800,482,170,64,.7]]
+const centerLight=[[plinth.x,plinth.y+20,280,108,.65],[plinth.x,plinth.y+20,170,66,.45]]
+// The scene there glows with lights of its own: around the lamps, and as halos in the air.
+const centerGlow=()=>centerIso.lights(s?.live?townSeasons.scene(gameNow(),s.show).art:'fountain')
 const guestHere=()=>s.live&&townEvents.host(gameNow(),s.show)
 function lampsNow(){
- const pools=[...squareLamps,...centerLight],lifts=[...squareLifts,[800,400,150,150,.95]]
+ const pools=[...squareLamps,...centerLight],tall=centerSize()[1],lifts=[...squareLifts,[plinth.x,plinth.y+30-tall/2,130,tall/2+60,.95]]
  // Everybody who works on the square stands in a small light of their own.
  if(s.live)for(const t of squareLife.roles)if(!['quiz','awards','bulletin'].includes(t.role)&&(t.role!=='event'||guestHere()))pools.push([t.x,t.feet,40,13,.9])
- if(guestHere()){pools.push([townEvents.spot.x-86,townEvents.spot.y-4,76,16,.65]);lifts.push([townEvents.spot.x-86,100,68,66,.5])}
- if(s.live&&(s.party||s.meeting)){pools.push([230,190,176,20,.6],[230,290,190,52,.5]);lifts.push([230,100,190,100,.6])}
- if(s.live)for(const o of s.outdoors||[])if(o.placed&&(o.k==='streetLight'||o.k==='lanternPole')){
-  const {x,y}=homeDecor.foot(o);pools.push([x,y,o.k==='streetLight'?92:64,o.k==='streetLight'?30:21,.95]);lifts.push([x,y-44,30,56,.6])
+ if(guestHere()){pools.push([townEvents.spot.x-96,townEvents.spot.y-16,76,16,.65]);lifts.push([townEvents.spot.x-96,90,68,66,.5])}
+ if(s.live&&(s.party||s.meeting)){pools.push([143,196,130,44,.6],[288,322,170,70,.5]);lifts.push([123,110,130,110,.6])}
+ if(s.live){
+  const lights={
+   streetLight:[92,44],lanternPole:[64,44],candyCane:[44,46,'255,139,144'],reindeerLight:[63,37,'255,199,84'],
+   starLamp:[51,54,'255,168,61'],moonRabbit:[54,36,'180,219,255'],pumpkinPile:[58,18,'255,132,41'],
+   ghostLamp:[44,29,'187,163,255'],neuPole:[50,70,'255,111,62'],
+  }
+  for(const o of s.outdoors||[])if(o.placed&&Object.hasOwn(lights,o.k)){
+   const {x,y}=homeDecor.foot(o),[radius,height,tint]=lights[o.k]
+   pools.push([x,y,radius,Math.round(radius*.326),.95,tint])
+   lifts.push([x,y-height,30,Math.min(56,height+12),.6])
+  }
  }
  return {pools,lifts}
 }
@@ -113,8 +141,8 @@ function headlights(actors){
   const ride=v.gear?.find(k=>engines.includes(k))
   // Whoever dances or sleeps has left the vehicle.
   if(!ride||squarePlay.emote(s.fx||[],v.id,Date.now()+offset))return []
-  const side=v.facing===1||v.facing!==2&&v.rideLeft?-1:1,k=v.size||1,big=ride==='car'
-  return [[v.x,v.y,(big?44:30)*k,10*k,.6],[v.x+side*(big?74:58)*k,v.y+1,(big?48:38)*k,(big?15:12)*k,1]]
+  const k=v.size||1,big=ride==='car',f=v.facing||0,side=[0,-1,1,0,-1,1,-1,1][f],dy=[1.6,0,0,-1.6,1,1,-1,-1][f]
+  return [[v.x,v.y,(big?44:30)*k,10*k,.6],[v.x+side*(big?74:58)*k,v.y+1+dy*(big?20:16)*k,(big?48:38)*k,(big?15:12)*k,1]]
  })
 }
 // Lanterns, torches and other shining things that residents wear: rules.js holds the list.
@@ -122,21 +150,23 @@ function gearLights(actors){
  const pools=[],lifts=[],halos=[]
  for(const v of actors){
   // A slay is all behind the resident: the night opens around them and no light lies over them.
-  if(v.shine){const k=v.size||1;lifts.push([v.x,v.y-24*k,72*k,72*k,1]);continue}
+  if(v.shine){const k=v.size||1;lifts.push([v.x,v.y-46*k,112*k,104*k,1]);continue}
+  // Under a stage light: seen clearly at night without a layer of light over them.
+  if(v.spot){const k=v.size||1;lifts.push([v.x,v.y-24*k,46*k,50*k,.85])}
   for(const key of v.gear||[]){
   const glow=townRules.glows[key]
   if(!glow)continue
   const [w,h,power,color,beam]=glow,k=v.size||1,hand=gearArt.hand.includes(key)||townRules.goods[key]?.[4]==='Cầm tay'
-  const riding=v.gear.some(x=>townRules.vehicleKeys.includes(x)),dir=riding?(v.facing===1||v.facing!==2&&v.rideLeft?1:2):v.facing||0
-  const lift=riding?14*k:0,[dx,dy]=beam?[[0,1],[-1,0],[1,0],[0,-1]][dir]:[0,0]
+  const riding=v.gear.some(x=>townRules.vehicleKeys.includes(x)),dir=v.facing||0
+  const lift=riding?14*k:0,[dx,dy]=beam?[[0,1],[-1,0],[1,0],[0,-1],[-.9,.45],[.9,.45],[-.9,-.45],[.9,-.45]][dir]:[0,0]
   if(beam){
    // A narrow start at the feet that opens into a wide patch ahead.
    pools.push([v.x+dx*30*k,v.y+dy*13*k,26*k,9*k,power*.6,color],[v.x+dx*74*k,v.y+dy*31*k,w*k,h*k,power,color])
   }else pools.push([v.x,v.y,w*k,h*k,power,color])
   lifts.push([v.x,v.y-20*k-lift,26*k,32*k,.45])
   // Where the light itself sits on the body.
-  const turned=riding&&rideResting(v.id)?0:dir
-  const at=hand?[[13,-24],[-12,-24],[12,-24],[-13,-24]][turned]:key==='minerHat'?[[0,-34],[-9,-34],[9,-34],null][turned]:[0,-26]
+  const look=riding&&rideResting(v.id)?0:dir>5?3:dir>3?0:dir
+  const at=hand?[[13,-24],[-12,-24],[12,-24],[-13,-24]][look]:key==='minerHat'?[[0,-34],[-9,-34],[9,-34],null][look]:[0,-26]
   if(key==='flashlight')at[1]=-12
   if(at)halos.push([v.x+at[0]*k,v.y+at[1]*k-lift,(hand||beam?16:28)*k,(hand||beam?16:28)*k,hand||beam?.75:.35,color])
   }
@@ -200,15 +230,20 @@ function drawAura(x,y,now,above,scale=1){
  }
  c.restore()
 }
+// A window folded up to its title bar leaves the map free.
+const windowOpen=()=>box.open&&!box.classList.contains?.('mini')
 let area=-1,zooming=false,destination=null,walking=false
 let pos={x:240,y:196},lastSync=0
 const held=new Set()
 const directions={ArrowUp:[0,-1],ArrowDown:[0,1],ArrowLeft:[-1,0],ArrowRight:[1,0],KeyW:[0,-1],KeyS:[0,1],KeyA:[-1,0],KeyD:[1,0]}
 const clamp=(n,min,max)=>Math.min(max,Math.max(min,n))
-const counter=['Mua & thuê nhà','Nhận căn hộ','Xem nhà','Xem nhà','Xem khách sạn','Mua đồ','Mua quần áo','Xem nhà','Xem nhà','','Mua bán đồ','Xem phim','Xem kịch','Sút bóng','Thắp hương, gieo quẻ','Làm giấy tờ','Xem biên bản','Đọc tin','Xem bảng vàng','Bắt thú, tưới cây','Chọn nhạc','Chỗ ở, việc chung','Đăng ký nhà ở','Nhà đang rao','Đấu giá vật phẩm','Mua vé số','Gửi thư']
+const counter=['Mua & thuê nhà','Nhận căn hộ','Xem nhà','Xem nhà','Xem khách sạn','Mua đồ','Mua quần áo','Xem nhà','Xem nhà','','Mua bán đồ','Xem phim','Xem kịch','Sút bóng','Thắp hương, gieo quẻ','Làm giấy tờ','Xem biên bản','Đọc tin','Xem bảng vàng','Bắt thú, tưới cây','Chọn nhạc','Chỗ ở, việc chung','Đăng ký nhà ở','Nhà đang rao','Đấu giá vật phẩm','Mua vé số','Gửi thư','Dạo biển, dọn cát','Góp vui cùng cả phố','Trồng rau, tưới giúp','Xem khách sạn']
 function world(){return district?townView:area===9?plaza:room}
 function renderMap(){
  if(!s||zooming)return
+ lotIds[HOTEL2]=townMap.homes(townMap.settled(s.lots)).shown.find(h=>h.site===HOTEL2)?.lot.id
+ // Houses and villas beyond the first four have a room each, numbered after their lot.
+ for(const l of s.lots)if((l.kind==='house'||l.kind==='villa')&&!lotIds.includes(l.id)){const site=townMap.EXTRA+l.id;lotIds[site]=l.id;counter[site]='Xem nhà'}
  for(const l of s.lots){const site=lotIds.indexOf(l.id);if(site>0)sites[site]=l.name}
  if(renderMap.previous!==area){
   // The map and the rooms share the frame of the square. Only the neighbours stay outside.
@@ -221,17 +256,23 @@ function renderMap(){
  }
  $('locationName').textContent=district?'Bản đồ khu phố':sites[area]
  $('switchMap').hidden=district
+ $('mapZoom').hidden=!district
+ $('playfield').classList.toggle('onMap',district)
  $('guide').textContent=(offline?'Bản thử cá nhân · ':'')+(district?'Chọn một địa điểm trên bản đồ để ghé thăm.':
  'Chạm vào người hoặc đồ vật để đi tới. Dùng WASD / phím mũi tên để đi, E để tương tác và Esc để quay lại.')
  const {width,height}=world()
- const scale=world()===room?2:1
+ // The square gets twice the dots on a sharp screen, or the browser would blow it up and blur everybody.
+ const sharp=area===9&&!district&&map.clientWidth*(window.devicePixelRatio||1)>width*1.1
+ const scale=world()===room||sharp?2:1
  if(map.width!==width*scale||map.height!==height*scale){
   map.width=width*scale;map.height=height*scale
   c.setTransform(scale,0,0,scale,0,0)
  }
+ // Rooms and the square can share one size, so this is set every time.
+ c.imageSmoothingEnabled=!sharp
  if(area!==9)clearSpeech()
  // Show the courtyard behind housing registration without granting access to its activities.
- if(district&&s.level==='shelter'&&box.open){
+ if(district&&s.level==='shelter'&&windowOpen()){
   $('locationName').textContent=sites[9]
   c.save();c.scale(townView.width/plaza.width,townView.height/plaza.height)
   paintSquareBase()
@@ -243,13 +284,11 @@ function renderMap(){
  }
  if(district)return drawDistrict()
  map.style.cursor=''
- if(area===9){paintSquareBase();drawGroundNight([...(s.live?townUI.actors():s.online).filter(v=>v.area===9&&v.id!==s.me.id),...s.me.hidden&&!walking?[]:[{...s.me,size:(s.me.size||1)*figureScale(),facing:walking?facing:0,x:pos.x,y:pos.y}]]);if(s.live)townMeeting.paint(c,stageState(),Date.now()+offset);squareProps();neighborsDraw();drawYardObjects();if(s.live)townUI.draw()}else interior(area)
+ if(area===9){paintSquareBase();drawGroundNight([...(s.live?townUI.actors():s.online).filter(v=>v.area===9&&v.id!==s.me.id),...s.me.hidden&&!walking?[]:[{...s.me,size:(s.me.size||1)*figureScale(),facing:walking?facing:restFacing(s.me,restLeft),x:pos.x,y:pos.y}]]);if(s.live)townMeeting.paint(c,stageState(),Date.now()+offset);squareProps();neighborsDraw();drawYardObjects();if(s.live)townUI.draw()}else interior(area)
  const gate=width/2,base=world().bottom
- if(area===9)for(const x of [gate-48,gate+38]){r(x,base,10,40,'#91492f');r(x-2,base-3,14,6,'#e78048')}
- if(area===9)r(gate-38,base+2,76,40,'#fce2a6')
  board(gate-33,base+8,66,18);c.fillStyle='#3b2418';c.font='bold 10px system-ui';c.textAlign='center';c.fillText('Lối ra ↓',gate,base+20)
  const actors=(s.live?townUI.actors():s.online).filter(v=>v.area===area&&v.id!==s.me.id)
- if(!s.me.hidden||walking||area!==9)actors.push({...s.me,size:(s.me.size||1)*figureScale(),facing:walking?facing:0,stride:walking?Math.round(Math.sin(performance.now()/65)*2):0,x:Math.round(pos.x),y:Math.round(pos.y),snack:s.me.snack>s.now})
+ if(!s.me.hidden||walking||area!==9)actors.push({...s.me,size:(s.me.size||1)*figureScale(),facing:walking?facing:restFacing(s.me,restLeft),stride:walking?Math.round(Math.sin(performance.now()/65)*2):0,x:Math.round(pos.x),y:Math.round(pos.y),snack:s.me.snack>s.now})
  const compact=area===9&&actors.length>40
  const now=Date.now()+offset
  let animate=false
@@ -261,7 +300,7 @@ function renderMap(){
   if(v.snowman)return squarePlay.drawSnowman(c,s.snowman)
   if(fx.length&&!motionPreference?.matches){const up=squarePlay.lift(fx,v.id,now);if(up){oval(v.x,v.y,9,3,'#3b2a4455');v.y-=Math.round(up);v.flying=up}}
   const hold=fx.length?squarePlay.hold(fx,v.id,now):null
-  if(hold?.kind==='danceCandy'){const d=squarePlay.dance(now,motionPreference?.matches);v.facing=d.facing;v.stride=d.stride;if(d.up){oval(v.x,v.y,9,3,'#3b2a4455');v.y-=Math.round(d.up);v.flying=Math.round(d.up)}}
+  if(hold?.kind==='danceCandy'){const d=squarePlay.dance(now,motionPreference?.matches);v.facing=d.facing;v.stride=d.stride;v.act=d;if(d.up){oval(v.x,v.y,9,3,'#3b2a4455');v.y-=Math.round(d.up);v.flying=Math.round(d.up)}}
   const roll=fx.length?squarePlay.tumble(fx,v,now,motionPreference?.matches):null
   if(roll){v.x=roll.x;v.y=roll.y-roll.up;v.flying=roll.up;v.facing=roll.facing;v.stride=roll.stride}
   if(fx.length)v.burnt=squarePlay.burnt(fx,v.id,now)
@@ -273,15 +312,18 @@ function renderMap(){
    v.gear=squarePlay.danceGear(v.gear||[],act.style)
    const e=squarePlay.emotePose(act,now,motionPreference?.matches)
    const floor={x:v.x,ground:v.y,size:v.size||1}
+   if(act.what==='dance'||act.what==='sing')v.spot=true
    if(act.what==='dance')squarePlay.drawStage(c,act,floor)
    squarePlay.drawSpotFloor(c,act,{...floor,x:v.x+(e.dx||0)},now,motionPreference?.matches)
+   if(e.act?.arms||e.lie)v.gear=v.gear.filter(k=>townRules.goods[k]?.[4]!=='Cầm tay'&&k!=='guitar'&&townRules.suitOf[k]?.[1]!==5)
+   // Glasses hide what the eyes do.
+   if(e.act?.eyes&&v.gear.some(k=>townRules.goods[k]?.[4]==='Kính'))delete e.act.eyes
    if(act.what==='sing'){
     // Up on the crate with both hands free for the instrument.
     squarePlay.drawStage(c,act,floor)
-    v.gear=v.gear.filter(k=>townRules.goods[k]?.[4]!=='Cầm tay'&&k!=='guitar')
     v.flying=Math.round(squarePlay.BOX*floor.size);v.y-=v.flying
    }
-   v.facing=e.facing;v.stride=e.stride;v.x+=e.dx||0;v.lie=e.lie;v.tilt=e.tilt;v.roll=e.roll;glove=e.glove
+   v.facing=e.facing;v.stride=e.stride;v.x+=e.dx||0;v.y+=e.dy||0;v.lie=e.lie;v.act=e;v.tilt=e.tilt;v.roll=e.roll;glove=e.glove
    if(e.up){if(e.up>0)oval(v.x,v.y,9,3,'#3b2a4455');v.y-=Math.round(e.up);v.flying=Math.round(e.up)}
   }
   const show=fx.length?squarePlay.slay(fx,v.id,now):null
@@ -290,14 +332,26 @@ function renderMap(){
    if(v.suit)v.gear=townRules.inSuit(v.gear||[],v.suit)
    const color=townRules.suits[v.suit]?.[3]||'#ffd95a'
    v.shine={age:now-show.at,color}
-   squarePlay.drawBeams(c,{x:v.x,ground:v.y,size:v.size||1},now-show.at,color,motionPreference?.matches)
+   v.facing=townSlay.facing(now-show.at,motionPreference?.matches);v.stride=0
+   townSlay.back(c,{x:v.x,ground:v.y,size:v.size||1},v.suit,now-show.at,motionPreference?.matches)
   }
-  const pose=roll||v.burnt||show||hold&&!hold.slow?null:act?(v.lie?{state:'lie'}:null):idlePose(v,now)
+  // Whoever is hit shows it with arms and face.
+  const blow=roll||show||act||v.burnt?null:hold?.kind==='danceCandy'?v.act:fx.length?squarePlay.struck(fx,v,now):null,hurt=roll?.act||blow?.act
+  if(hurt){
+   if(blow?.facing!==undefined){v.facing=blow.facing;v.stride=blow.stride||0}
+   if(blow?.tilt&&!motionPreference?.matches)v.tilt=blow.tilt
+   if(!rideOf(v.gear||[]))v.gear=(v.gear||[]).filter(k=>townRules.goods[k]?.[4]!=='Cầm tay'&&k!=='guitar'&&townRules.suitOf[k]?.[1]!==5)
+  }
+  if(fx.length)squarePlay.drawUnder(c,fx,{id:v.id,x:v.x,ground:v.y+(v.flying||0),size:v.size||1,facing:v.facing,ride:!v.burnt&&!!rideOf(v.gear||[])},now,motionPreference?.matches)
+  // The name rests on the block of ice.
+  if(hold?.kind==='iceBall')v.above=Math.round((rideOf(v.gear||[])?25:14)*(v.size||1))
+  const pose=hurt?{state:'act',act:hurt.eyes&&(v.gear||[]).some(k=>townRules.goods[k]?.[4]==='Kính')?{...hurt,eyes:undefined}:hurt}:roll||v.burnt||show||hold&&!hold.slow?null:act?(v.lie?{state:'bed',id:v.id,breath:v.act.breath,act:v.act.act}:{state:'act',act:v.act.act,sitting:v.act.sitting}):idlePose(v,now)
   if(v.aura)drawAura(v.x,v.y,now,false,v.size)
   if(v.title||liveLook(v.look)||pose?.state!=='stone')animate=true
   player({...v,compact,pose})
   if(glove)squarePlay.drawGlove(c,{x:v.x,y:v.y-Math.abs(v.stride||0),size:v.size||1},v.facing)
-  if(act?.what==='sing')squarePlay.drawInstrument(c,act,{x:v.x,y:v.y,size:v.size||1},now,motionPreference?.matches)
+  if(act?.what==='selfie')squarePlay.drawPhone(c,act,{x:v.x,y:v.y,size:v.size||1,skin:v.skin},now)
+  if(act?.what==='sing')squarePlay.drawInstrument(c,act,{x:v.x,y:v.y,size:v.size||1,skin:v.skin},now,motionPreference?.matches)
   if(s.live)townUI.gear(v)
  })
  if(animate)scheduleIdleFrame(compact)
@@ -309,9 +363,10 @@ function renderMap(){
  if(area===9){
   const worn=gearLights(actors.filter(v=>!v.prop&&!v.snowman))
   drawSky(plaza.width,plaza.height,{...lampsNow(),moving:[...headlights(actors.filter(v=>!v.prop&&!v.snowman)),...worn.pools],movingLifts:worn.lifts,veiled:true})
-  if(s.live)townSky.shine(c,worn.halos,skyNow().dark*1.6)
+  squareWindows()
+  if(s.live)townSky.shine(c,[...worn.halos,...centerGlow().map(([x,y,r,color])=>[plinth.x+x,plinth.y+y,r,r,.24,color.replace(/^rgba\((.*),[^,]*\)$/,'$1')])],skyNow().dark*1.6)
   for(const v of actors)if(v.aura)drawAura(v.x,v.y,now,true,v.size)
-  if(fx.length)squarePlay.draw(c,fx,id=>{const v=actors.find(x=>x.id===id&&!x.prop);return v&&{x:v.x,y:v.y+(v.flying||0)-Math.round(20*((v.size||1)-1)),ground:v.y+(v.flying||0),size:v.size||1,moving:v.id===s.me.id&&walking,night:skyNow().dark>.4}},now,motionPreference?.matches)
+  if(fx.length)squarePlay.draw(c,fx,id=>{const v=actors.find(x=>x.id===id&&!x.prop);return v&&{x:v.x,y:v.y+(v.flying||0)-Math.round(20*((v.size||1)-1)),ground:v.y+(v.flying||0),size:v.size||1,facing:v.facing,ride:!v.burnt&&!!rideOf(v.gear||[]),suit:v.suit,moving:v.id===s.me.id&&walking,night:skyNow().dark>.4}},now,motionPreference?.matches)
   if(s.live&&!motionPreference?.matches)scheduleIdleFrame(compact)
   if(s.town)paintTownSign(c,s.town,plaza.width/2,3,{boards:false})
   drawYardSigns()
@@ -323,13 +378,20 @@ function syncPosition(){
  lastSync=performance.now()
  return api('move',{area,...pos})
 }
-async function enterArea(i,instant=false){
+async function enterArea(i){
  if(!district||zooming||!s)return
- if(s.live&&s.level==='shelter'&&![0,1,2,3,4,7,8,21,22,23].includes(i))return townUI.show('home')
+ // A building is walked into once it has an owner. Until then its window tells how to get it.
+ const lot=s.live&&lotIds[i]&&s.lots.find(l=>l.id===lotIds[i])
+ if(lot&&!lot.owner){hovered=-1;return townUI.show('estate',lot.id)}
+ if(lot&&!lot.open&&lot.kind!=='hotel'){hovered=-1;return townUI.show('decor',{lot:lot.id})}
+ if(s.live&&s.level==='shelter'&&![0,1,2,3,4,7,8,21,22,23,HOTEL2].includes(i)&&!isHome(i))return townUI.show('home')
+ if(box.open&&!windowOpen())box.close()
  hovered=-1
  zooming=true
- const {x,y}=addresses[i]
- const reduced=instant||window.matchMedia('(prefers-reduced-motion: reduce)').matches
+ // The second hotel has no fixed address: it stands wherever the homes of this town put it.
+ const spot=addresses[i]||(at=>({x:at.x,y:(at.top+at.foot)/2}))(townMap.anchor(i,townMap.settled(s.lots)))
+ const {x,y}=isoTown.toScreen(spot.x,spot.y)
+ const reduced=window.matchMedia('(prefers-reduced-motion: reduce)').matches
  if(!reduced&&map.animate){
   map.style.transformOrigin=x/12.8+'% '+y/7.2+'%'
   const zoom=scale=>{
@@ -343,6 +405,7 @@ async function enterArea(i,instant=false){
  district=false
  area=i
  pos={x:400,y:250}
+ if(i===28)pos.y=350
  if(i===9)pos=spawnInSquare(s.me.id,s.live?townUI.actors():s.online)
  renderMap()
  if(!reduced&&map.animate)map.animate([{opacity:0},{opacity:1}],{duration:180})
@@ -361,7 +424,12 @@ function leaveArea(){
 }
 $('switchMap').onclick=$('toMap').onclick=leaveArea
 $('chatToggle').onclick=()=>floatingChat.toggle()
-let facing=0
+let facing=0,restLeft
+// Standing on the square residents stay at the angle of its paving. In rooms they face us.
+function restFacing(v,left){
+ if(area!==9)return 0
+ return (left??(v.gear?.some(k=>townRules.vehicleKeys.includes(k))?v.rideLeft:v.id%2===1))?4:5
+}
 function walk(){
  if(s.live)squareLife.clear()
  if(walking)return
@@ -377,12 +445,17 @@ function walk(){
   prev=now
   let dx=0,dy=0
   for(const key of held){dx+=directions[key][0];dy+=directions[key][1]}
-  if(destination){dx=destination.x-pos.x;dy=destination.y-pos.y}
-  if(dx||dy)facing=Math.abs(dx)>Math.abs(dy)?(dx<0?1:2):(dy<0?3:0)
+  if(destination){const to=area===9?keepInSquare(destination.x,destination.y):destination;dx=to.x-pos.x;dy=to.y-pos.y}
+  if(dx||dy)facing=facingOf(dx,dy,area===9)
+  if(dx)restLeft=dx<0
   const distance=Math.hypot(dx,dy)
   const scale=distance?(destination?Math.min(speed,distance):speed)/distance:0
   pos.x=clamp(pos.x+dx*scale,bounds.left,bounds.right)
   pos.y=clamp(pos.y+dy*scale,bounds.top,bounds.bottom)
+  if(area===9){
+   pos=keepInSquare(pos.x,pos.y)
+   if(destination)pos=aroundPlinth(pos,destination,speed)
+  }
   const arrived=destination&&distance<=speed?destination.target:null
   if(destination&&distance<=speed)destination=null
   if(pos.y>=bounds.bottom-1&&Math.abs(pos.x-bounds.width/2)<=38){walking=false;leaveArea();return}
@@ -411,14 +484,15 @@ window.addEventListener('keydown',e=>{
 window.addEventListener('keyup',e=>held.delete(e.code))
 window.addEventListener('blur',()=>held.clear())
 map.onclick=e=>{
- if(zooming||!s||box.open||join.open)return
+ if(zooming||!s||(district?windowOpen():box.open)||join.open)return
  if(s.live)squareLife.clear()
  const {width,height,left,right,top,bottom}=world()
  const x=e.offsetX/map.clientWidth*width,y=e.offsetY/map.clientHeight*height
  if(district){
-  const id=destinationAt(x,y)
-  // Homes beyond the original five have no room of their own, so they open as a window.
-  if(id>=townMap.EXTRA){hovered=-1;townUI.show('estate',id-townMap.EXTRA)}
+  // Letting go after dragging the map is not a visit.
+  if(mapDragged){mapDragged=false;return}
+  const id=mapPick(x,y)
+  if(id>=townMap.MARK){hovered=-1;townUI.show('landmarks')}
   else if(id>=0)enterArea(id)
   return
  }

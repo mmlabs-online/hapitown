@@ -28,8 +28,10 @@ try {
   const at = ({ x, y }, who = an) => Object.assign(who.user(), { area: 9, x, y })
   const fee = R.defaults.fuseFee
   const fuse = (list, price) => an('wellFuse', { ids: list.map((o) => o.id), price })
-  const offer = (list, price = W.offerFee(list, R.defaults, db.works)) => an('wellOffer', { ids: list.map((o) => o.id), price })
+  const offer = (list, price = W.offerFee(list, R.defaults)) => an('wellOffer', { ids: list.map((o) => o.id), price })
   const three = (k, grade, more) => [1, 2, 3].map(() => put(an, k, grade, more))
+  const four = (k, grade) => [...three(k, grade), put(an, k, grade)]
+  const high = (grade) => fee * 2 ** grade * (grade >= 3 ? R.defaults.fuseHigh : 1)
 
   // Sure results first: every chance at 100%.
   const usual = { ...db.cfg }
@@ -39,30 +41,69 @@ try {
   an.user().base[0] = 60
 
   // The first thing climbs a star, the two that go along are gone. Only at the well.
-  let list = three('hat', 0)
+  let list = four('hat', 0)
   at({ x: 200, y: 400 })
   assert.throws(() => fuse(list, fee), /Giếng Thần/)
   at(R.genie)
   const purse = an.user().coins, size = an.user().items.length
   assert.throws(() => fuse(list, fee - 1), /Phí đã thay đổi/)
   const done = fuse(list, fee).wonder
-  assert.deepEqual([done.won, done.o.id, done.o.grade, done.o.star, an.user().coins, an.user().items.length], [true, list[0].id, 0, 1, purse - fee, size - 2])
-  // Three stars, then the next grade without a star; what the stars gave stays. Stars of the others do not matter.
+  assert.deepEqual([done.won, done.o.id, done.o.grade, done.o.star, an.user().coins, an.user().items.length], [true, list[0].id, 0, 1, purse - fee, size - 3])
+  // Three stars, then the next grade without a star; what the stars gave stays. A thing just as good and a jar of bones may go along.
   const hat = list[0], path = []
   for (let i = 0; i < 23; i++) {
     path.push(hat.grade + '.' + (hat.star || 0))
     if (i === 22) break
-    fuse([hat, put(an, 'hat', hat.grade, { star: 1 + (i % 3) }), put(an, 'hat', hat.grade)], fee * 2 ** hat.grade)
+    fuse([hat, put(an, 'hat', hat.grade, { star: hat.star || 0 }), put(an, 'hat'), put(an, 'fishBone')], high(hat.grade))
   }
   assert.deepEqual(path.slice(0, 5), ['0.1', '0.2', '0.3', '1.0', '1.1'])
   assert.deepEqual([path[22], hat.plus], ['5.3', 18])
-  assert.throws(() => fuse([hat, put(an, 'hat', 5), put(an, 'hat', 5)], fee * 32), /cao nhất/)
-  // Mixed kinds or grades, the same thing twice, souvenirs, worn and foreign things are refused.
-  assert.throws(() => fuse([put(an, 'hat'), put(an, 'hat', 1), put(an, 'hat')], fee), /cùng loại/)
+  assert.throws(() => fuse([hat, ...three('hat', 5)], high(5)), /cao nhất/)
+  // Mixed kinds, the wrong number, the same thing twice, souvenirs, worn and foreign things are refused.
+  assert.throws(() => fuse([put(an, 'hat'), put(an, 'shirt'), put(an, 'hat'), put(an, 'hat')], fee), /cùng loại/)
+  assert.throws(() => fuse(three('hat', 0), fee), /đủ 4 món/)
+  assert.throws(() => fuse([{ id: -1 }, ...three('hat', 0)], fee), /đủ 3 món/)
   const one = put(an, 'hat')
-  assert.throws(() => fuse([one, one, one], fee), /đủ 3 món/)
+  assert.throws(() => fuse([one, one, one, one], fee), /đủ 4 món/)
   for (const bad of [put(an, 'hat', 0, { worn: true }), put(an, 'medal'), put(an, 'ring'), put(an, 'hat', 0, { signed: 'An' }), put(an, 'hat', 0, { broken: true }), put(ba, 'hat')])
     assert.throws(() => offer([bad, put(an, 'hat'), put(an, 'hat')], 20), /không ném/)
+  // Nothing better than the first thing goes along, by grade or by star. Nothing is lost when it is refused.
+  for (const [main, other] of [[[0], [1]], [[1], [1, 1]], [[1, 2], [2]], [[0, 3], [1]]]) {
+    const all = [put(an, 'shirt', main[0], { star: main[1] }), put(an, 'shirt', other[0], { star: other[1] }), put(an, 'fishBone'), put(an, 'fishBone')], coins = an.user().coins
+    assert.throws(() => fuse(all, high(main[0])), /không được cao hơn/)
+    assert(all.every((o) => an.user().items.includes(o)) && an.user().coins === coins)
+  }
+  // Bones do not stand in for keys, boxes, eggs, flowers and super-rare things, and lead nothing themselves.
+  for (const k of ['keyBronze', 'bronze', 'eggGrass', 'daisy', 'cassette'].filter((k) => R.goods[k])) {
+    const main = put(an, k, k === 'cassette' ? 5 : 0)
+    assert.throws(() => fuse([main, put(an, 'fishBone'), put(an, 'fishBone')], W.fuseFee(main, R.defaults)), /Hũ xương cá chỉ/)
+  }
+  assert.throws(() => fuse([1, 2, 3].map(() => put(an, 'fishBone')), fee), /cao nhất/)
+  // Taking apart: one grade lower with the same stars, three jars, and the points of three stars go.
+  const split = (o, grade = o.grade) => an('wellSplit', { id: o.id, grade })
+  const bones = () => an.user().items.filter((o) => o.k === 'fishBone').length
+  const coat = put(an, 'shirt', 3, { star: 2, plus: 11 }), had3 = bones(), money = an.user().coins
+  assert.throws(() => split(coat, 2), /thay đổi/)
+  assert(split(coat).wonder.split)
+  assert.deepEqual([coat.grade, coat.star, coat.plus, bones() - had3, an.user().coins], [2, 2, 8, 3, money])
+  split(coat); split(coat)
+  assert.deepEqual([coat.grade, coat.star, coat.plus], [0, 2, 2])
+  assert.throws(() => split(coat), /không phân rã/)
+  for (const bad of [put(an, 'fox', 3, { pet: { level: 1 } }), put(an, 'cassette', 5), put(an, 'bronze'), put(an, 'fishBone')]) assert.throws(() => split(bad), /không phân rã/)
+  for (const bad of [put(an, 'shirt', 2, { worn: true }), put(an, 'shirt', 2, { signed: 'An' }), put(ba, 'shirt', 2)]) assert.throws(() => split(bad), /không phân rã/)
+  const far = put(an, 'shirt', 2)
+  at({ x: 200, y: 400 })
+  assert.throws(() => split(far), /Giếng Thần/)
+  at(R.genie)
+  // Up a grade and down again always costs more bones than it brings, also for rides.
+  for (const k of ['shirt', 'car']) assert((W.need({ k, grade: 0 }, R.defaults) - 1) * (W.STARS + 1) > W.BONES, k)
+  // Points never grow by going round.
+  const round = put(an, 'hat')
+  for (let i = 0; i < 3; i++) { for (let j = 0; j < 4; j++) fuse([round, ...[1, 2, 3].map(() => put(an, 'fishBone'))], high(round.grade)); assert.deepEqual([round.grade, round.plus], [1, 3]); split(round); assert.deepEqual([round.grade, round.star, round.plus], [0, undefined, undefined]) }
+  // The depot takes a jar for next to nothing, no shop sells it.
+  assert.equal(R.depotQuote({ k: 'fishBone', grade: 0 }, R.defaults).offer, 1)
+  assert.throws(() => an('buy', { key: 'fishBone', price: 0 }))
+  an.user().items = an.user().items.filter((o) => !['fishBone', 'keyBronze', 'bronze', 'eggGrass', 'daisy', 'cassette'].includes(o.k) && o !== round)
   // Super-rare things climb stars as well, three points each.
   const tape = put(an, 'cassette', 5)
   for (const n of [1, 2, 3]) {
@@ -94,7 +135,7 @@ try {
   // A pet stays itself: name, level, wins and buffs, only stronger.
   const pet = (level, name) => ({ pet: { name, level, xp: 5, hp: 100, stats: [level, 20, 99], wins: level, losses: 0, bonuses: [1, 0, 0, 0, 0], buffs: ['tamer', 'bargain'] } })
   const cam = put(an, 'fox', 2, pet(9, 'Cam')), stat = R.goods.fox[5], had = cam.pet.bonuses[stat]
-  for (let i = 0; i < 4; i++) fuse([cam, put(an, 'fox', 2, pet(1, '')), put(an, 'fox', 2, pet(3, 'Tí'))], fee * 4)
+  for (let i = 0; i < 4; i++) fuse([cam, i % 2 ? put(an, 'fishBone') : put(an, 'fox', 1, pet(1, ''))], fee * 4)
   assert.deepEqual([cam.grade, cam.star, cam.pet.level, cam.pet.name, cam.pet.wins, cam.pet.stats, cam.pet.bonuses[stat] - had], [3, undefined, 9, 'Cam', 9, [17, 28, 100], 4])
   assert.deepEqual([cam.pet.buffs.slice(0, 2), new Set(cam.pet.buffs).size], [['tamer', 'bargain'], 3])
 
@@ -102,7 +143,7 @@ try {
   never()
   let lost
   for (let i = 0; i < 9 && !lost; i++) {
-    const main = put(an, 'shirt', 1, { star: 2, plus: 2 }), rest = [put(an, 'shirt', 1), put(an, 'shirt', 1)], leaf = put(an, 'clover4'), coins = an.user().coins
+    const main = put(an, 'shirt', 1, { star: 2, plus: 2 }), rest = three('shirt', 0), leaf = put(an, 'clover4'), coins = an.user().coins
     const reply = an('wellFuse', { ids: [main, ...rest].map((o) => o.id), price: fee * 2, clover: 'clover4' })
     assert(!an.user().items.some((o) => rest.includes(o) || o === leaf))
     assert.equal(an.user().coins, coins - fee * 2)
@@ -114,7 +155,7 @@ try {
   }
   assert(lost)
   Object.assign(db.cfg, usual)
-  list = three('shirt', 0)
+  list = four('shirt', 0)
   assert.throws(() => an('wellFuse', { ids: list.map((o) => o.id), price: fee, clover: 'cloverUS' }), /chưa có/)
   assert.throws(() => an('wellFuse', { ids: list.map((o) => o.id), price: fee, clover: 'hat' }), /Không có/)
   assert(list.every((o) => an.user().items.includes(o)))
@@ -126,7 +167,7 @@ try {
   let wins = 0
   for (let i = 0; i < 400; i++) {
     an.user().items = []
-    wins += fuse([put(an, 'hat', 5, { star: 2 }), put(an, 'hat', 5), put(an, 'hat', 5)], fee * 32).wonder.won
+    wins += fuse([put(an, 'hat', 5, { star: 2 }), ...three('hat', 0)], high(5)).wonder.won
     an.user().coins = 1000000
   }
   assert(wins > 145 && wins < 255, 'about half of 400: ' + wins)
@@ -153,6 +194,15 @@ try {
     an.user().items = []
     assert(R.pets.includes(offer(three('cat', 5)).wonder.o.k))
   }
+  // Bones count as plain things. With a pet among them a pet comes back.
+  assert.deepEqual(W.offerOdds([{ k: 'hat', grade: 3 }, { k: 'fishBone' }, { k: 'fishBone' }]), W.offerOdds(g(1, 1, 1)))
+  for (let i = 0; i < 20; i++) {
+    an.user().items = []
+    assert(R.pets.includes(offer([put(an, 'cat'), put(an, 'fishBone'), put(an, 'fishBone')]).wonder.o.k))
+    an.user().items = []
+    assert(!R.pets.includes(W.pool([{ k: 'fishBone' }], 50)[0]) && R.goods[offer(three('fishBone', 0)).wonder.o.k][4])
+  }
+  an.user().items = []
   assert.throws(() => (an.user().coins = 0, offer(three('hat', 0))), /chưa đủ tem/)
   assert.equal(an.user().items.filter((o) => o.k === 'hat').length, 3, 'nothing is lost without the fee')
   an.user().coins = 1000000
@@ -173,17 +223,9 @@ try {
   assert(an.user().items.includes(spare))
   for (const e of Object.values(W.eggs)) assert.deepEqual([e.tiers, e.grades].map((v) => v.reduce((a, b) => a + b)), [100, 100])
 
-  // Shared works: nobody pays more than is missing, the level helps everybody and names stay.
-  const cost = R.defaults.workCost, fare = ba.user().coins, turns = an().turns.well
-  an('workGive', { key: 'playground', amount: 500 })
-  ba('workGive', { key: 'playground', amount: 999999 })
-  assert.equal(ba.user().coins, fare - (cost - 500))
-  assert.deepEqual([db.works.playground.level, db.works.playground.given, db.works.playground.honours], [1, 0, [['Ba', 'An']]])
-  assert.equal(an().turns.well, turns + 1)
-  ba('workGive', { key: 'shrine', amount: cost })
-  assert.equal(W.fuseFee({ k: 'hat', grade: 0 }, R.defaults, db.works), fee * 0.9)
-  assert.throws(() => an('workGive', { key: 'constructor', amount: 5 }), /Không có/)
-  assert.throws(() => an('workGive', { key: 'shrine', amount: -5 }))
+  // The landmark can take a part off the fees and help a fusion.
+  assert.equal(W.fuseFee({ k: 'hat', grade: 0 }, R.defaults, 10), fee * 0.9)
+  assert.equal(W.fuseOdds({ k: 'hat', grade: 2 }, 0, '', R.defaults, 5).total, W.fuseOdds({ k: 'hat', grade: 2 }, 0, '', R.defaults).total + 5)
 
   // Sunday's sure prize needs enough buyers.
   const buyers = R.defaults.lottoBuyers

@@ -83,7 +83,7 @@ const milestones = [
   ['Sao đỏ trực nhật', 'Số lần phân loại rác đúng ở thùng rác', [10, 40, 100, 200, 500]],
   ['Nhà khảo cổ hố cát', 'Số lần đào trúng đồ ở hố cát', [10, 40, 100, 200, 500]],
   ['Nhặt hoa ép vở', 'Số lượt hứng hoa phượng có điểm', [10, 40, 100, 200, 500]],
-  ['Một xu, một điều ước', 'Số lượt chơi ở giếng ước và các trò mùa giữa sân', [5, 20, 60, 120, 240]],
+  ['Một xu, một điều ước', 'Số lượt thả xu ở đài phun nước và các trò ngày hội giữa sân', [5, 20, 60, 120, 240]],
   ['Về đội của mình nhé', 'Số bé thú bắt được trong công viên', [1, 5, 15, 30, 60]],
   ['Sở thú tại gia', 'Số loài thú cưng khác nhau từng dắt đi dạo', [3, 6, 12, 20, 35]],
   ['Nhanh như chó chạy ngoài đồng', 'Số lần thú cưng của bạn thắng đua', [5, 20, 60, 120, 240]],
@@ -130,6 +130,17 @@ const mysteries = [
   'Cuối tháng ăn mì',
   'Vé tháng trại cải tạo',
 ]
+// The shelves of the title page. Whatever is not listed is hidden, or comes from relics, events and weekly races.
+const titleGroups = {
+  'Việc khu phố': ['Ghế này có chủ', 'Cả xóm gật đầu', 'Móc túi nuôi xóm', 'Đập heo vì xóm', 'Kế hoạch nhỏ', 'Con nhà người ta', 'Một cây làm chẳng nên non', 'Sao đỏ trực nhật', 'Đi họp có trà đá', 'Chuyên cần, có mặt!', 'Ông Tám / Bà Tám', 'Tiền án tiền sự'],
+  'Tình thân': ['Vợ chồng son', 'Đầu bạc răng long', 'Tình cũ không rủ cũng tới', 'Thay người yêu như thay áo', 'Có gì ngon chia nhau', 'Cổng nhà luôn mở', 'Ma cũ đón ma mới', 'Chuông báo thức chạy bằng cơm', 'Bưu tá xe đạp', 'Đôi bạn cùng tiến', 'Ăn cỗ đi trước', 'Thả tim mỏi tay', 'Quen hết cả xóm'],
+  'Buôn bán, nhà cửa': ['Mát tay mở hàng', 'Hết sạch từ sáng', 'Cô ơi, ghi sổ!', 'Chốt đơn phút 89', 'Trọ lâu thành người nhà', 'Treo biển hết phòng', 'Sổ đỏ trao tay', 'Ve chai, đồng nát đây!', 'Còn dùng tốt chán'],
+  'Vui chơi': ['Động tác vươn thở', 'Mười vạn câu hỏi vì sao', 'Cây văn nghệ tổ dân phố', 'Giáo sư đầu ngõ', 'Chân sút sân đất', 'Đôi dép làm khung thành', 'Vua phá lưới', 'Cuốn băng tua đi tua lại', 'Đố vui có thưởng', 'Sổ liên lạc toàn điểm 10', 'Đúng 5 giờ chiều', 'Mai là trúng', 'Ăn đòn thay cơm', 'Nhất quỷ nhì ma', 'Gương kia ngự ở trên tường', 'Đại chiến té nước', 'Nhặt hoa ép vở', 'Một xu, một điều ước', 'Ném vòng hội chợ', 'Tay lấm tuyết, miệng cười', 'Cột thu lôi khu phố'],
+  'Sưu tầm': ['Nhặt được của rơi', 'Huyền thoại 2K', 'Nhà khảo cổ hố cát', 'Về đội của mình nhé', 'Sở thú tại gia', 'Nhanh như chó chạy ngoài đồng', 'Dân chơi xế xịn', 'Hót boy hót girl đầu ngõ', 'Nick chat đổi màu', 'Ăn quà vặt cổng trường', 'Bóc tem xé túi'],
+}
+const rareGroup = 'Hiếm & sự kiện', hiddenGroup = 'Ẩn'
+const titleGroupKeys = [...Object.keys(titleGroups), rareGroup, hiddenGroup]
+const titleGroup = (title) => Object.keys(titleGroups).find((k) => titleGroups[k].includes(title)) || (mysteries.includes(title) ? hiddenGroup : rareGroup)
 // One clue each, in the same order. The rule itself stays secret.
 const mysteryHints = [
   'Quà cho cả xóm, đừng sót một ai.',
@@ -174,4 +185,4 @@ function medalRect(index, rank) {
   return [(index % 10) * 24, (Math.floor(index / 10) * 5 + rank - 1) * 24, 24, 24]
 }
 if (typeof module !== 'undefined')
-  module.exports = { milestones, mysteries, mysteryHints, medalTitles, medalRect }
+  module.exports = { milestones, mysteries, mysteryHints, titleGroups, titleGroupKeys, titleGroup, rareGroup, hiddenGroup, medalTitles, medalRect }

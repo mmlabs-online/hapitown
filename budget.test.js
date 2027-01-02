@@ -37,7 +37,7 @@ assert.equal(a().me.coins, balance)
 buy(a, 'teaSet')
 assert.equal(a().me.coins, balance - 18)
 assert.equal(a().tax, 160)
-const bench = { outside: true, items: [[a().outdoors[0].id, 8, 12, 0]] }
+const bench = { outside: true, items: [[a().outdoors[0].id, 60, 32, 0]] }
 a('arrange', bench)
 assert.throws(() => b('arrange', bench))
 const tea = { id: a().me.items.find((o) => o.k === 'teaSet').id }
@@ -75,8 +75,8 @@ a('townGift', { ...gift, gift: 'cake' })
 assert(c().me.items.some((o) => o.k === 'cake'))
 db.chief = b().me.id
 assert.throws(() => a('arrange', bench))
-b('arrange', { outside: true, items: [[a().outdoors[0].id, 9, 12, 1]] })
-assert.deepEqual(a().outdoors[0].placed, [9, 12, 1])
+b('arrange', { outside: true, items: [[a().outdoors[0].id, 62, 34, 1]] })
+assert.deepEqual(a().outdoors[0].placed, [62, 34, 1])
 const startBalance = a().me.coins
 const office = ['pcDesk', 'studyDesk', 'swivelChair', 'fileCabinet', 'printer', 'coffeeBar', 'waterCooler', 'washBasin', 'fan']
 const layout = office.map((key, i) => [buy(a, key).me.items.find((o) => o.k === key).id, (i % 5) * 2, i > 4 ? 3 : 0, 0])

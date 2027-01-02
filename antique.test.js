@@ -32,6 +32,30 @@ try {
   assert(seen.some((o) => o.k === 'boxNoel'))
   assert(seen.some((o) => R.keyKinds.includes(o.k)))
 
+  // The first attendance of a holiday is sure to bring its box, the later days follow the odds.
+  const noel = () => an.user().items.filter((o) => o.k === 'boxNoel').length
+  assert.equal(noel(), 1)
+  set({ festDaily: 0 })
+  now += 24 * 3600000
+  an('daily')
+  assert.equal(noel(), 1)
+  set({ festDaily: 100 })
+  now += 24 * 3600000
+  an('daily')
+  assert.equal(noel(), 2)
+  // Pets from these boxes follow the number of the GM.
+  for (const [festPet, all] of [[100, true], [0, false]]) {
+    set({ festPet, festSuit: 0, batch: 20, waves: 1 })
+    an('move', { area: 9, x: 600, y: 500 })
+    an('rain', { keys: ['boxNoel'], delay: 0 })
+    an()
+    const inside = db.drops.filter((d) => d.o.k === 'boxNoel').map((d) => db.secrets[d.o.id])
+    assert(inside.length)
+    assert(inside.every((o) => R.pets.includes(o.k) === all), String(festPet))
+    db.drops = []
+    for (const o of inside) delete db.secrets[o.id]
+  }
+
   // Keys are never sold, by the shop or by the depot.
   for (const k of [...R.keyKinds, 'platinum', 'diamond', ...Object.keys(R.festBoxes)]) assert.throws(() => an('buy', { key: k, price: 0, count: 1 }), k)
   assert.equal(R.depotQuote({ k: 'keyGold', grade: 0 }, db.cfg), null)
@@ -121,12 +145,14 @@ try {
 
   // An older save: four boxes in every table. Untouched fees move up, a GM's own numbers stay.
   const old = JSON.parse(JSON.stringify(db))
-  Object.assign(old.cfg, { fee: [2, 5, 10, 20], rare: [1, 2, 3, 4], high: [10, 20, 40, 65], cursed: [8, 6, 4, 2], dig: [33, 40, 12, 4, 1, 1.5, 0.5, 5, 2, 0.8, 0.2], search: [48, 28, 13, 4, 1, 0, 0, 4, 1.5, 0.4, 0.1] })
+  Object.assign(old.cfg, { fee: [2, 5, 10, 20], rare: [1, 2, 3, 4], high: [10, 20, 40, 65], cursed: [8, 6, 4, 2], keyDaily: 25, dig: [33, 40, 12, 4, 1, 1.5, 0.5, 5, 2, 0.8, 0.2], search: [48, 28, 13, 4, 1, 0, 0, 4, 1.5, 0.4, 0.1] })
+  delete old.cfg.boxGame
   api = live(old, (s) => (db = s), 'k')
   const cfg = an().cfg
   assert.deepEqual(cfg.fee, R.defaults.fee)
   assert.deepEqual(cfg.rare, [1, 2, 3, 4, 65, 85])
   assert.equal(cfg.dig.length, R.loot.length)
+  assert.deepEqual([cfg.keyDaily, cfg.boxGame], [R.defaults.keyDaily, R.defaults.boxGame])
   an('gmLogin', { key: 'k' })
   an('config', { cfg })
 } finally {

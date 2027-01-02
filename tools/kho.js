@@ -105,7 +105,47 @@ for (const group of folders(root))
     })
   }
 // Preserve original filenames in the archives. The lookup IDs are relative to the pack.
+const mart = {
+  aluminum_foil:'giấy bạc', american_cheese:'phô mai Mỹ', bacon:'thịt xông khói',
+  baking_powder:'bột nở', ball_pen:'bút bi', banana:'chuối', bandage_box:'hộp băng cá nhân',
+  barbeque_sauce:'sốt nướng', basket_metal:'giỏ kim loại', basket_yellow:'giỏ vàng',
+  bathroom_cleaner:'nước tẩy rửa', batteries:'pin', bell_pepper:'ớt chuông', body_lotion:'sữa dưỡng thể',
+  bowl:'bát tô', bubble_gum:'kẹo cao su', butter:'bơ', cabbage:'bắp cải', candy_bar:'thanh kẹo',
+  cereal:'ngũ cốc', chopping_board:'thớt', cleaning_brush:'bàn chải', cleaning_gloves:'găng tay',
+  coffee_bag:'túi cà phê', cookies:'bánh quy', cooking_oil:'dầu ăn', credit_card:'thẻ tín dụng',
+  detergent:'chất tẩy rửa', dry_dog_food:'thức ăn cho chó', egg_box:'hộp trứng', egg_brown:'trứng nâu',
+  egg_white:'trứng trắng', energy_bar:'thanh năng lượng', eraser:'cục tẩy gôm', fish:'cá', flour:'bột mì',
+  fruit_cocktail_can:'trái cây đóng hộp', frying_pan:'chảo', glue:'keo dán', glue_stick:'hồ khô',
+  grape_soda:'nước ngọt nho', green_apple:'táo xanh', green_grape:'nho xanh', hand_sanitiser:'nước rửa tay',
+  hot_cocoa_mix:'bột ca cao', jam_strawberry:'mứt dâu', ketchup:'tương cà', kitchen_knife_set:'bộ dao bếp',
+  kitchen_soap:'nước rửa chén', light_bulb:'bóng đèn', light_bulb_box:'hộp bóng đèn', marshmallows:'kẹo dẻo',
+  meat:'thịt', milk_bottle:'chai sữa', milk_chocolate:'sô cô la sữa', milk_gallon:'can sữa', milk_pack:'hộp sữa',
+  milk_plastic:'sữa', mushroom_white:'nấm trắng', mustard:'mù tạt', olive_oil:'dầu ô liu', orange_juice:'nước cam',
+  paper_bag:'túi giấy', peanut_butter:'bơ đậu phộng', pencil_box:'hộp bút', plain_yogurt:'sữa chua',
+  potato:'khoai tây', potatochip:'khoai tây chiên', power_strip:'ổ cắm điện', receipt:'hóa đơn',
+  red_apple:'táo đỏ', red_grape:'nho đỏ', rolling_pin:'cây cán bột', rubber_duck:'vịt cao su',
+  rubber_ducktopus:'vịt bạch tuộc', salmon:'cá hồi', salt:'muối', sausage:'xúc xích', scissors:'kéo',
+  scrub_brush:'bàn chải', scrub_sponge:'miếng rửa chén', shampoo:'dầu gội', sliced_bread:'bánh mì lát',
+  snack:'bánh ăn vặt', soap:'xà phòng', soap_box:'hộp xà phòng', soft_drink:'nước ngọt', spatula:'xẻng nấu ăn',
+  strawberry:'dâu tây', strawberry_ice_cream:'kem dâu', strawberry_jam:'mứt dâu', sugar:'đường',
+  sun_cream_tube:'kem chống nắng', teakettle:'ấm trà', toilet_paper:'giấy vệ sinh', toothbrush:'bàn chải đánh răng',
+  toothbrush_set:'bộ bàn chải đánh răng', toothpaste:'kem đánh răng', toothpaste_box:'hộp kem đánh răng',
+  tuna_can:'cá ngừ đóng hộp', vanilla_or_lemon_ice_cream:'kem vani chanh', water:'nước', watermelon:'dưa hấu',
+  wax:'sáp', wet_wipe:'khăn ướt', whisk:'phới đánh trứng', white_cheese:'phô mai trắng',
+  white_cheese_piece:'miếng phô mai trắng', wine_red:'rượu vang đỏ', wine_white:'rượu vang trắng',
+}
+function martItem(file) {
+  const key = path.parse(file).name.toLowerCase().replaceAll(' ', '_')
+    .replace(/_p$/, '').replace(/_?\d+$/, '').replace(/^(potatochip|power_strip|soft_drink)_.+$/, '$1')
+  return { label: mart[key] }
+}
 const synonyms = {
+  runing: 'chạy',
+  walking: 'đi bộ',
+  hurt: 'bị thương',
+  portraits: 'chân dung',
+  outlined: 'có viền',
+  resources: 'nguyên liệu chế tạo',
   'building-tiles': 'nhà phố công trình',
   'city-background': 'phông nền thành phố',
   sky: 'bầu trời',
@@ -161,7 +201,7 @@ for (const pack of packs) {
   for (const [index, file] of [...pack.images, ...pack.sources].entries()) {
     const size = pack.sizes[index]
     const stem = file.split('/').slice(2).join('/')
-    const meta = pack.pack === 'topdown-vehicles' ? transport(stem, size) : iconMeta(pack.pack, file)
+    const meta = pack.pack === 'topdown-vehicles' ? transport(stem, size) : pack.pack === 'pixel-mart' ? martItem(file) : iconMeta(pack.pack, file)
     if (meta?.sheet && !fs.existsSync(path.join(root, meta.sheet))) {
       delete meta.sheet
       delete meta.rect

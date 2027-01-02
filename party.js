@@ -1,13 +1,13 @@
 // Birthday party on the town stage. The server runs the rules, the browser draws the same layout.
 const birthdayParty = (() => {
-  const site = { id: 'party', label: 'Tiệc sinh nhật', x: 230, y: 138, w: 66, h: 32, atX: 230, atY: 206 }
+  const site = { id: 'party', label: 'Tiệc sinh nhật', x: 149, y: 184, w: 56, h: 30, atX: 256, atY: 242 }
   const COUNTDOWN = 5000,
     AFTER = 60000,
     ALBUM = 24,
-    REACH = 345
-  // Feet positions. The host stands behind the cake with four guests, the rest sit on the stools below the stage.
+    REACH = 365
+  // Feet positions. The host stands behind the cake with four guests along the stage, the rest sit on the stools before it.
   const stools = (typeof module !== 'undefined' ? require('./meeting') : townMeeting).seats
-  const seats = [...[0, -38, 38, -76, 76].map((x) => [site.x + x, site.y - 29]), ...stools]
+  const seats = [...[0, -1, 1, -2, 2].map((n) => [111 + n * 32, 182 - n * 16]), ...stools]
   function seat(i) {
     if (i < seats.length) return { x: seats[i][0], y: seats[i][1] }
     // Late arrivals squeeze in beside someone already on a stool.
@@ -84,68 +84,33 @@ const birthdayParty = (() => {
       g.fillStyle = color
       g.fillRect(Math.round(x), Math.round(y), w, h)
     }
-    const box = (color, x, y, w, h) => {
-      block(ink, x, y, w, h)
-      block(color, x + 1, y + 1, w - 2, h - 2)
-    }
-    const { x } = site
-    g.save()
-    // The drawing below was laid out for a table at y = 450.
-    g.translate(0, site.y - 450)
-    // A bunch of balloons at each side, tied to the floor between the curtain and the guests.
-    for (const side of [-1, 1]) {
-      const foot = x + side * 112
-      block('#49382e50', foot - 6, 428, 13, 3)
-      for (const [i, dx] of [-9, 9, 0].entries()) {
-        const sway = still ? 0 : Math.round(Math.sin(now / 700 + i + side) * 2)
-        const bx = foot + dx + sway,
-          by = 385 - (i === 2 ? 14 : 0)
-        for (let j = 0; j < 17; j++) block('#8d5a5a', foot + ((bx - foot) * (16 - j)) / 16, by + 10 + (j * (420 - by)) / 17, 1, 3)
-        const color = mix[(i + (side < 0 ? 0 : 2)) % mix.length]
-        block(ink, bx - 6, by - 9, 13, 17)
-        block(ink, bx - 8, by - 6, 17, 11)
-        block(color, bx - 5, by - 8, 11, 15)
-        block(color, bx - 7, by - 5, 15, 9)
-        block('#ffffffaa', bx - 4, by - 6, 3, 4)
-        block(ink, bx - 1, by + 8, 3, 2)
-      }
-    }
-    const left = x - 126
-    for (let i = 0; i <= 252; i++) {
-      const dip = Math.round(Math.sin((Math.PI * i) / 252) * 12)
-      block(ink, left + i, 338 + dip, 1, 2)
-      if (i % 14 !== 0 || i > 242) continue
-      for (let j = 0; j < 9; j++) block(mix[(i / 14) % mix.length], left + i + Math.floor(j / 2), 340 + dip + j, 9 - j, 1)
-    }
-    block('#49382e45', x - 60, 477, 122, 6)
-    for (const dx of [-54, 48]) box('#ae5f37', x + dx, 462, 6, 18)
-    box(cream, x - 60, 443, 120, 24)
-    block('#ffe1a5', x - 59, 456, 118, 10)
-    for (let i = 0; i < 10; i++) block(i % 2 ? red : cream, x - 59 + i * 12, 457, i === 9 ? 10 : 12, 8)
-    // Sweets, soft drinks and a two-tier cake.
-    for (const dx of [-44, 33]) {
-      box('#e9f5f5', x + dx, 449, 16, 6)
-      for (let i = 0; i < 4; i++) block(mix[i], x + dx + 2 + i * 3, 447, 3, 4)
-    }
-    for (const [i, dx] of [-52, -24, 22, 52].entries()) {
-      box(i % 2 ? gold : red, x + dx - 2, 441, 5, 11)
-      block(ink, x + dx - 1, 438, 3, 4)
-    }
-    box(pink, x - 15, 443, 31, 12)
-    block(cream, x - 14, 444, 29, 3)
-    for (let i = 0; i < 5; i++) block(cream, x - 12 + i * 6, 447, 3, 3)
-    box(cream, x - 10, 435, 21, 9)
-    block(red, x - 9, 440, 19, 2)
-    for (const [i, dx] of [-6, 0, 6].entries()) {
-      block(mix[i + 1], x + dx, 429, 2, 6)
+    const { x } = site, hall = typeof townMeeting === 'undefined' ? require('./meeting') : townMeeting
+    // The table stands on the boards along the front of the stage, the cake in its middle.
+    const table = hall.solid('party-table', 54, 52, (block, drum) => {
+      const face = (i, j) => (j > 7 ? 0 : j > 1 ? 0 : (i >> 2) % 2 ? red : gold)
+      block(14, 48, 36, 12, 9, ['#fffaf0', '#f3dfb4', '#d8bd8c'], face)
+      for (const [dx, colors] of [[-14, [gold, '#e89a2e', '#c97a1e']], [14, [mint, '#3a9a84', '#2c7a69']]]) drum(26 + dx, 27 - dx / 2, 3, 3, colors)
+      for (const [dx, colors] of [[-8, ['#ffffff', red, '#b73a36']], [9, ['#ffffff', '#6c8fe0', '#4f6fbe']]]) drum(26 + dx, 28 - dx / 2, 1, 5, colors)
+      drum(26, 27, 7, 5, [cream, pink, '#e0839c'], (i, j) => (j > 3 - (i & 1) ? cream : 0))
+      drum(26, 22, 4, 5, ['#ffffff', cream, '#ead7ae'], (i, j) => (j === 1 ? red : 0))
+    })
+    // (26, 17) of the picture is the middle of the top of the cake.
+    const X = 112, Y = 104
+    g.drawImage(table, X - 52, Y - 34, 108, 104)
+    for (const [i, dx] of [-5, 0, 5].entries()) {
+      const top = Y - 6 + (i === 1 ? 2 : 0)
+      block(mix[i + 1], X + dx - 1, top, 2, 6)
       if (party.blown) {
-        if (!still && now - party.blowAt < 4000) block('#ffffff99', x + dx + Math.round(Math.sin(now / 200 + i)), 422 - ((now / 120 + i) % 5), 2, 4)
+        if (!still && now - party.blowAt < 4000) block('#ffffff99', X + dx + Math.round(Math.sin(now / 200 + i)), top - 7 - ((now / 120 + i) % 5), 2, 4)
       } else {
         const flick = still ? 0 : Math.floor(now / 160 + i) % 2
-        block('#ff8b35', x + dx - 1, 424 - flick, 4, 5 + flick)
-        block('#fff2a0', x + dx, 425, 2, 3)
+        block('#ff8b35', X + dx - 2, top - 5 - flick, 4, 5 + flick)
+        block('#fff2a0', X + dx - 1, top - 4, 2, 3)
       }
     }
+    g.save()
+    // Confetti was laid out for a stage at y = 450.
+    g.translate(x, site.y); g.scale(.75, .75); g.translate(-x, -450)
     const age = now - party.blowAt
     if (party.blown && (still || age < 12000)) {
       for (let i = 0; i < 80; i++) {
@@ -156,20 +121,9 @@ const birthdayParty = (() => {
         block(mix[i % mix.length], x - 136 + ((i * 47) % 272) + drift, 338 + fall, i % 2 ? 4 : 3, i % 2 ? 2 : 4)
       }
     }
-    const title = 'Sinh nhật ' + name
-    g.font = 'bold 12px system-ui'
-    g.textAlign = 'center'
-    box(red, x - 74, 331, 148, 18)
-    g.fillStyle = '#fff8df'
-    g.fillText(title, x, 344, 140)
-    if (party.blowAt && !party.blown) {
-      const n = Math.max(1, Math.ceil((party.blowAt - now) / 1000))
-      box(gold, x + 78, 334, 28, 26)
-      g.font = 'bold 21px system-ui'
-      g.fillStyle = ink
-      g.fillText(String(n), x + 92, 355)
-    }
     g.restore()
+    hall.sign(g, 37, 93, 88, 19, red, ['Sinh nhật ' + name], 10, '#fff8df')
+    if (party.blowAt && !party.blown) hall.sign(g, 37, 115, 26, 26, gold, [String(Math.max(1, Math.ceil((party.blowAt - now) / 1000)))], 19, ink)
   }
   return { site, seat, near, joined, open, join, blow, settle, photograph, paint, COUNTDOWN }
 })()

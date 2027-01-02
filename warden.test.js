@@ -23,6 +23,8 @@ assert.throws(() => judge(boss, 'ban', { reason: 'x', minutes: 5 }), /chính mì
 act('Tuan', 'gmLogin', { key: 'key' })
 assert.throws(() => judge(tuan, 'ban', { reason: 'x', minutes: 5 }), /quyền GM/)
 act('Tuan', 'gmExit')
+assert.throws(() => judge(tuan, 'ban', { reason: 'x', minutes: 5 }), /quyền GM/, 'switched off is not given up')
+act('Boss', 'gmRole', { id: tuan.id, role: '' })
 assert.throws(() => judge(lan, 'toString'), /không hợp lệ/)
 assert.throws(() => judge(lan, 'mute', { minutes: 5 }), /lý do/)
 
@@ -87,7 +89,7 @@ assert.equal(lan.area, 9)
 
 // A recovery code hands the character to a new device, once.
 act('Minh', 'gmLogin', { key: 'key' })
-act('Minh', 'gmExit')
+act('Boss', 'gmRole', { id: minh.id, role: '' })
 judge(minh, 'recover')
 let { code } = db.recovery[minh.id]
 assert.match(code, /^[A-Z2-9]{8}$/)

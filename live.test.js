@@ -333,7 +333,7 @@ function testLimits() {
   const a = join('An'),
     b = join('Bình')
   adm(a)
-  config(a, { stuffLimit: 1, miniThread: 0, miniScissors: 0, flowerGame: 0 })
+  config(a, { stuffLimit: 1, miniThread: 0, miniScissors: 0, flowerGame: 0, keyGame: 0, boxGame: 0 })
   rent(a, 1)
   rent(b, 1)
   move(a)
@@ -1063,6 +1063,24 @@ function testGarage() {
   b('repair', { id: moto.id, price: 152 })
   assert.equal(b('equip', { id: moto.id }).me.vehicleGrade, 5)
   assert.equal(R.durability(find(a, 'bike')), 100)
+  // Several at once for the sum of their fees. Nothing happens when one of them needs no repair.
+  a('equip', { id: bike.id })
+  visit(a)
+  for (let i = 0; i < 4; i++) move(a, i % 2 ? 1200 : 60, 330)
+  visit(a)
+  order('bike', 0, 40)
+  const both = a().me.items.filter((o) => o.k === 'bike'), tired = both.find((o) => R.durability(o) < 100), fresh = both.find((o) => o !== tired)
+  const fee = R.repairFee(tired, a().cfg), purse = a().me.coins
+  assert.throws(() => a('repair', { ids: [tired.id, fresh.id], price: fee }))
+  assert.throws(() => a('repair', { ids: [], price: 0 }))
+  a('equip', { id: fresh.id })
+  for (let i = 0; i < 4; i++) move(a, i % 2 ? 1200 : 60, 330)
+  visit(a)
+  const two = a().me.items.filter((o) => o.k === 'bike'), sum = two.reduce((n, o) => n + R.repairFee(o, a().cfg), 0)
+  assert(two.every((o) => R.durability(o) < 100) && purse >= sum)
+  assert.throws(() => a('repair', { ids: two.map((o) => o.id), price: sum - 1 }))
+  assert.equal(a('repair', { ids: [...two, two[0]].map((o) => o.id), price: sum }).me.coins, purse - sum)
+  assert(a().me.items.filter((o) => o.k === 'bike').every((o) => R.durability(o) === 100))
 }
 function testExpiry() {
   reset()
@@ -1155,7 +1173,7 @@ function testPetals() {
   const a = join('Mai')
   rent(a, 1)
   const play = (hit) => {
-    move(a, 1424, 742)
+    move(a, 1440, 850)
     const { id, drops } = a('beginTask', { task: 'catch' }).job
     now += 12600
     const moves = drops.map((d) => [require('./square').yardGames.land(d) - 50, d.kind === 'worm' ? (d.lane + 1) % 5 : d.lane])

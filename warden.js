@@ -131,7 +131,7 @@ const townWarden = (() => {
       check(typeof act === 'string' && Object.hasOwn(labels, act) && act !== 'recovered', 'Thao tác không hợp lệ.')
       check(v && !v.gone, 'Không tìm thấy cư dân.')
       check(v !== by, 'Không thể tự xử lý chính mình.')
-      check(!t.isGM(v), v.name + ' đang có quyền GM. Người này cần thoát quyền GM trước.')
+      check(!t.isGM(v), v.name + ' đang có quyền GM. Chủ phố cần thu quyền trước.')
       check(b.reason === undefined || typeof b.reason === 'string')
       const reason = clean(b.reason || '', 120)
       check(reason || !needReason.includes(act), 'Hãy ghi lý do để người chơi biết.')

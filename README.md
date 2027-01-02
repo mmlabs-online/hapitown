@@ -8,9 +8,9 @@ Nút **Hướng dẫn** (dấu hỏi, cuối thanh nút; trên điện thoại g
 
 ## Hộp, chìa khoá và phong ấn
 
-- Sáu hạng hộp: gỗ, đồng, bạc, vàng, bạch kim, kim cương. Hộp gỗ không khoá. Từ hộp đồng trở lên, có chìa cùng hạng thì mở miễn phí ở bất cứ đâu, không có thì chú Sáu mở hộ có phí.
+- Sáu hạng hộp: gỗ, đồng, bạc, vàng, bạch kim, kim cương. Hộp gỗ không khoá. Thắng trò chơi có thể ra hộp đồng, bạc, vàng; dẫn đầu trò giữa sân cả tuần được hộp bạch kim, cả tháng được hộp kim cương. Từ hộp đồng trở lên, có chìa cùng hạng thì mở miễn phí ở bất cứ đâu, không có thì chú Sáu mở hộ có phí.
 - Chìa khoá trưng ở tạp hoá nhưng không bán, vựa đồ cũ cũng không thu. Có khi điểm danh, đào cát, bới rác, thắng trò chơi. Ba chìa giống nhau dung hợp thành chìa bậc trên.
-- Sáu loại hộp sự kiện (Giáng sinh, Tết, Trung thu, Halloween, Mùa hè, Lễ nước nhà): nhận khi điểm danh dịp lễ, chơi với khách mời hoặc đủ bộ sưu tập. Không cần chìa.
+- Sáu loại hộp sự kiện (Giáng sinh, Tết, Trung thu, Halloween, Mùa hè, Lễ nước nhà): lần điểm danh đầu của dịp lễ chắc chắn có, các ngày sau 30%, ngoài ra khi chơi với khách mời hoặc đủ bộ sưu tập. Không cần chìa.
 - Đồ mặc từ hộp, giếng và mưa có thể mang 1 đến 3 dòng bị phong ấn. Chú Sáu giám định để giải; thất bại chỉ mất phí.
 - Danh hiệu có thêm hạng thứ năm: Kim cương.
 
@@ -57,7 +57,9 @@ Từng có món nào trong túi thì nhận danh hiệu của món đó. Có 2, 
 
 GM có thể tạo mưa các món này.
 
-**Tên khu phố** do GM đặt trong trang GM, hiện trên bảng hiệu ở sân, bản đồ và đầu trang. **Biểu ngữ** do khu phố trưởng treo miễn phí tại Nhà thầu, tối đa 40 ký tự; GM cũng sửa được. Khu phố trưởng dùng ngân sách mua hiệu ứng chữ cho tên và biểu ngữ. Tên, biểu ngữ, hiệu ứng và ngoại thất ở lại khi đổi khu phố trưởng.
+**Tên khu phố** do GM đặt trong trang GM, hiện trên bảng hiệu ở sân, bản đồ và đầu trang. **Biểu ngữ** do khu phố trưởng treo miễn phí tại Kiến Trúc Sư, tối đa 40 ký tự; GM cũng sửa được. Khu phố trưởng dùng ngân sách mua hiệu ứng chữ cho tên và biểu ngữ. Tên, biểu ngữ, hiệu ứng và ngoại thất ở lại khi đổi khu phố trưởng.
+
+Quầy ngoại thất và màn trang trí sân xếp nhóm đang có sự kiện lên đầu. Khu phố trưởng có thể mua, cất và đặt cả 18 món Giáng sinh, Tết, mùa hè, Trung thu và Halloween quanh năm. Đồ vẫn ở sân hoặc trong kho khi hết hội.
 
 Bán lại hiệu ứng hoặc ngoại thất thu về theo tỷ lệ của vựa đồ cũ (mặc định 40%), tem vào ngân sách. Phải tắt hiệu ứng hoặc cất đồ trước.
 
@@ -76,12 +78,12 @@ Gặp trưởng khu phố, chọn **Quỹ & loa**, nhập nội dung và phát l
 
 ## Gặp hàng xóm ở sân chính
 
-Nhấp vào nhân vật hoặc bảng tên để tự chạy đến, hoặc đi bộ đến gần và nhấn **E**. Sao đỏ điểm danh ngay. Các quầy khác hiện ở cạnh sân, vẫn có thể chat. Nhấn **Esc** hoặc đi tiếp để rời quầy. Trong sân, **Sổ phố** cũng có thể dẫn đường đến NPC. Để chuyển vai ở bản cá nhân, về bản đồ trước khi mở Sổ phố.
+Nhấp vào nhân vật hoặc bảng tên để tự chạy đến, hoặc đi bộ đến gần và nhấn **E**. Trực Ban điểm danh ngay rồi mở bảng việc chung. Các quầy khác hiện ở cạnh sân, vẫn có thể chat. Nhấn **Esc** hoặc đi tiếp để rời quầy. Trong sân, **Sổ phố** cũng có thể dẫn đường đến NPC. Để chuyển vai ở bản cá nhân, về bản đồ trước khi mở Sổ phố.
 
-- **Biên trên**, từ trái sang phải: sân khấu, bục trao giải, khách mời sự kiện, biển tên phố và biểu ngữ, trưởng khu phố, bảng tin, quầy nhạc, quầy vé số, Khu vui chơi ở góc phải. Khi chưa có trưởng khu phố, Ủy ban tạm quản thay mặt tiếp dân.
-- **Biên trái**: cô Mây (hoá trang), chú An (công an), Hộ tịch, Bà Mơ (nhà đất), Cửa hàng vật tư.
-- **Biên dưới**: cô Hai, chú Sáu, bác Ba, Nhà thầu, chị Lụa (tiệm may), Sao đỏ cạnh cổng; bên phải cổng là Tiệm thú cưng, Sở thú, Bác sĩ thú y, hố cát, thùng rác.
-- **Biên phải**: bác Bưu (bưu điện), chú Tư (xe), cây phượng. Lòng sân để trống cho cư dân.
+- **Biên trên**, từ trái sang phải: sân khấu, bục trao giải, bảng tin, khách mời sự kiện, biển tên phố và biểu ngữ, trưởng khu phố, Hộ tịch, quầy nhạc, quầy vé số, Khu vui chơi ở góc phải. Khi chưa có trưởng khu phố, Ủy ban tạm quản thay mặt tiếp dân.
+- **Biên trái**, từ trên xuống: Công an, Bưu điện, Nhà đất, Tạp hóa, Đồ cổ, Vựa đồ cũ.
+- **Biên dưới**, từ trái sang phải: Cửa hàng vật tư, Tiệm may, Hoá trang, Kiến Trúc Sư, Trực Ban cạnh cổng.
+- **Biên phải**, từ trên xuống: Tiệm thú cưng, Sở thú, Bác sĩ thú y, Xe & thú cưỡi. **Sát hàng rào dưới, bên phải cổng** là Giếng Thần, thùng rác, hố cát và cây phượng. Lòng sân để trống cho cư dân.
 
 GM đổi tên NPC tại **Sổ phố → Điều hành khu phố → Tên NPC**. Tên mới dùng trên bảng tên, trong cửa sổ, lời nhắc và trên loa. Trên sân, nghề hiện dưới tên. Màn hình điện thoại chỉ hiện nghề của NPC ở gần. Tin nhắn cũ vẫn ghi tên lúc đó. Cư dân không đặt được tên trùng NPC, kể cả tên gốc và khi thêm dấu cách hay ký hiệu.
 
@@ -91,9 +93,10 @@ Mỗi việc chỉ có một người phụ trách:
 |---|---|
 | Cô Hai | Tạp hóa, thời trang, xí xọn, chợ cư dân |
 | Chú Sáu | Giám định, đấu giá vật phẩm |
-| Bà Mơ | Mua, thuê, đấu giá nhà, việc chung, tập thể dục |
+| Bà Mơ | Mua, thuê, đấu giá nhà |
+| Trực Ban | Điểm danh, việc chung, tập thể dục |
 | Cửa hàng vật tư | 28 món nội thất, thảm, đồ treo tường, giấy dán tường và sàn nhà, lọc theo từng góc phòng |
-| Nhà thầu | Biển hiệu, ngoại thất |
+| Kiến Trúc Sư | Biển hiệu, ngoại thất |
 | Hộ tịch | Giấy tờ, cưới hỏi |
 | Cô Mây · Hoá trang | Màu da, kiểu tóc, màu tóc, màu mắt, màu đồ bơi, dáng người, râu, hình vẽ trên má và trán, sẹo |
 | Bảng tin | Tin mới, chỉ số khu phố, album |
@@ -135,7 +138,7 @@ Hoa là vật phẩm: tặng, bán ở chợ, đấu giá hoặc bán cho bác B
 
 ### Bảng xếp hạng tuần
 
-Chị Lụa ở tiệm may bán mỗi mùa một bộ 7 món: mũ, áo, quần, giày, đeo lưng, cầm tay và phương tiện. Mùa xuân cầm quạt cưỡi lân, mùa hạ cầm đinh ba cưỡi cá heo, mùa thu xách đèn cá chép cưỡi thỏ ngọc, mùa đông cầm quyền trượng đi xe trượt tuyết. Đèn cá chép và quyền trượng phát sáng ban đêm. Mặc càng nhiều món cùng bộ thì buff càng lớn, đủ 7 món mở nút **Slay** (phím R): cả bộ hiện ra và toả sáng từ phía sau trong 3 giây. Đồ tiệm may mặc ở **ô phụ** nhỏ trong góc ô trang bị, chồng lên đồ chính: chỉ số và buff của cả hai cộng dồn. Bấm món đang mặc rồi chọn **Ẩn** hoặc **Hiển thị** để đổi dáng vẻ, buff vẫn giữ nguyên. Phương tiện theo bộ đi nhanh thêm 43%, hao độ bền và sửa ở chú Tư như xe khác. Nút **Hành động** (phím T) mở hàng nhảy, hát, cười, khóc, ngủ, thiền, vẫy tay, vỗ tay, thả tim, giận (nhảy trên thảm đỏ, hát trên thùng gỗ với đàn ghi-ta, micro đứng hoặc micro cầm tay ngẫu nhiên, đều có đèn sân khấu), và **Bay lượn** (phím H) khi đang đeo cánh. Bấm **Nhảy** để chọn một trong tám điệu: Quẩy, Moonwalk, Robot, Breakdance, Cha cha cha, Phi ngựa, Ba lê, Thỏ nhảy, hoặc để ngẫu nhiên. Khung chat có bảng biểu cảm. GM chỉnh giá và buff ở **Vật phẩm → Tiệm may**.
+Chị Lụa ở tiệm may bán mỗi mùa một bộ 7 món: mũ, áo, quần, giày, đeo lưng, cầm tay và phương tiện. Mùa xuân cầm quạt cưỡi lân, mùa hạ cầm đinh ba cưỡi cá heo, mùa thu xách đèn cá chép cưỡi thỏ ngọc, mùa đông cầm quyền trượng đi xe trượt tuyết. Đèn cá chép và quyền trượng phát sáng ban đêm. Mặc càng nhiều món cùng bộ thì buff càng lớn, đủ 7 món mở nút **Slay** (phím R): cả bộ hiện ra cùng một màn riêng dài 4,5 giây: mùa đông bông tuyết nở to rồi nổ, mùa xuân giăng liễn đỏ và bắn pháo hoa, mùa hạ dựng một cơn sóng lớn, mùa thu gọi mặt trăng lên. Đồ tiệm may mặc ở **ô phụ** nhỏ trong góc ô trang bị, chồng lên đồ chính: chỉ số và buff của cả hai cộng dồn. Bấm món đang mặc rồi chọn **Ẩn** hoặc **Hiển thị** để đổi dáng vẻ, buff vẫn giữ nguyên. Phương tiện theo bộ đi nhanh thêm 43%, hao độ bền và sửa ở chú Tư như xe khác. Nút **Hành động** (phím T) mở hàng nhảy, hát, selfie (phím C: tạo dáng chụp 3 kiểu, rồi ảnh hiện trong bong bóng trên đầu), cười, khóc, ngủ, thiền, vẫy tay, vỗ tay, thả tim, giận (nhảy trên thảm đỏ, hát trên thùng gỗ với đàn ghi-ta, micro đứng hoặc micro cầm tay ngẫu nhiên, đều có đèn sân khấu), và **Bay lượn** (phím H) khi đang đeo cánh. Bấm **Nhảy** để chọn một trong tám điệu: Quẩy, Moonwalk, Robot, Breakdance, Cha cha cha, Phi ngựa, Ba lê, Thỏ nhảy, hoặc để ngẫu nhiên. Khung chat có bảng biểu cảm. GM chỉnh giá và buff ở **Vật phẩm → Tiệm may**.
 
 Hoa Khôi tính bằng điểm trang phục đang mặc cộng điểm thú cưng đi cùng. Hoa được tặng chỉ hiện trong hồ sơ.
 
@@ -143,7 +146,7 @@ Bục trao giải có ba chiếc cúp nằm ở biên trên, cạnh sân khấu.
 
 ### Khu vui chơi
 
-Gian hàng chữ L nằm ở góc trên bên phải sân, ngay phía trên Bác Bưu. Vào mùa xuân (tháng 2–4), quầy đổi biển thành **Hội chợ Xuân** và treo đèn lồng, hoa mai. Khung chat mặc định chừa chỗ cho quầy.
+Gian hàng chữ L nằm ở góc trên bên phải sân, ngay phía trên Tiệm thú cưng. Vào mùa xuân (tháng 2–4), quầy đổi biển thành **Hội chợ Xuân** và treo đèn lồng, hoa mai. Khung chat mặc định chừa chỗ cho quầy.
 
 - **Ném vòng** — Chạm lần một để chọn hướng, chạm lần hai để ném. Chai thấp 1 tem, chai cao 2 tem, vịt vàng đang bơi 3 tem và có thể nhận thêm giải do trưởng khu phố tài trợ. Khéo léo cao thì vòng dễ trúng hơn một chút. Mặc định 10 lượt đầu mỗi ngày có thưởng, lượt trượt cũng tính. Sau đó vẫn ném chơi được.
 - **Nhớ nhanh** — Chọn lễ vật cưới muốn làm, nhìn nguyên liệu hiện lần lượt rồi chạm lại đúng thứ tự. Bắt đầu từ 3 món, mỗi vòng thêm một. Nhớ đủ 5 món là có lễ vật, nhớ tiếp tới 10 món để lập kỷ lục trong ngày.
@@ -159,27 +162,29 @@ Toàn bộ sân co giãn theo khung chơi, giữ tỷ lệ 16:9. Bấm vào vậ
 | Cây phượng | Đội nón lá chạy hứng hoa trong 12,6 giây bằng chuột, chạm, phím mũi tên hoặc A/D. Hoa đỏ +1, hoa vàng +3 nhưng rơi nhanh, sâu thả tơ xuống chậm −2 | Từ 10 điểm 1 tem, từ 16 điểm 2 tem. Mỗi ngày 3 lượt có quà, GM chỉnh được. Có kỷ lục trong ngày |
 | Thùng rác | (5 lượt có quà mỗi ngày) 8 món chạy trên băng chuyền, càng về sau càng nhanh. Bấm đúng thùng hoặc phím 1, 2, 3 trước khi món đó trôi mất | Đúng từ 6 món thì tìm được đồ theo bảng thưởng Bới |
 | Hố cát | (5 lượt có quà mỗi ngày) 5 nhát xẻng trên bàn vuông, mặc định 9 × 9. GM chọn 5 × 5, 7 × 7, 9 × 9 hoặc 11 × 11 ở **GM → Sự kiện**. Số ở hố vừa đào là khoảng cách tới món đồ, tính cả đường chéo. Cát chỉ xẹp trong tầm 2 ô quanh hố, xa hơn phải tự suy từ các con số; chỉ vào một con số để xem những ô cách nó đúng chừng đó. Tìm sớm được nhiều sao, hết xẻng thì lộ chỗ giấu | Đào trúng thì nhận đồ theo bảng thưởng Đào |
-| Giếng nước (ngày mùa thu) | (Chung lượt với các trò giữa sân) Thả 1 tem khi gáo dừa trôi ngang vòng sáng, chờ 3 giây | Tem, vật phẩm, lời chúc: giữa gáo 45/25/30%, vào gáo 35/20/45%, chạm mép 20/10/70% |
+| Đài phun nước (ngày thường) | (Chung lượt với các trò giữa sân) Thả 1 tem khi lá sen trôi ngang vòng sáng, chờ 3 giây | Tem, vật phẩm, lời chúc: giữa hoa sen 45/25/30%, vào lá sen 35/20/45%, rơi xuống nước 20/10/70% |
 
-Đóng cửa sổ giữa lượt ở giếng vẫn nhận quà. Khi túi đầy, quà vào mục đồ chờ nhận. Ở cây phượng còn có thể khắc chữ và trốn sau cây. Trò sút bóng nằm ở **Sân bóng** trên bản đồ.
+Đóng cửa sổ giữa lượt ở đài phun nước vẫn nhận quà. Khi túi đầy, quà vào mục đồ chờ nhận. Ở cây phượng còn có thể khắc chữ và trốn sau cây. Trò sút bóng nằm ở **Sân bóng** trên bản đồ.
 
 Tưới cây và chuyển bàn ghế tính chung 10 lượt mỗi ngày. Sút bóng có tem 10 lượt, Nhớ nhanh có lễ vật 5 lượt. GM chỉnh mọi giới hạn ở **Lượt mỗi ngày**.
 
 ### Giữa sân có gì hôm nay?
 
-![Cây mai, hồ bơi, giếng nước, lửa trại và cây thông Noel](seasons-preview.png)
+![Cảnh giữa sân trên bệ đá tròn: bí ngô, cây thông, cây mai, đèn ông sao, đài phun nước, đền thờ, cột cờ, đồng hồ năm mới](seasons-preview.png)
+
+Giữa sân là một bệ đá tròn. **Ngày thường** có đài phun nước với trò thả xu. Dịp lễ hoặc khi GM mở sự kiện, bệ đổi sang cảnh và trò của dịp đó.
 
 Bấm vào cảnh vật ở giữa sân để chạy đến, hoặc đứng cạnh rồi bấm **E**. Bốn trò miễn phí, mỗi lượt khoảng nửa phút và chấm tối đa 3 sao, mỗi sao mặc định 2 tem. Làm đúng liên tiếp 4 lần được thưởng thêm 1 điểm mỗi lần, từ 8 lần là 2 điểm. Bảng mở đầu ghi người dẫn đầu tuần, tháng, năm và điểm cao nhất năm nay của bạn. Sang tuần, tháng hoặc năm mới thì bảng đó làm lại từ đầu. Cả năm trò dùng chung 10 lượt mỗi ngày. Đổi từ ngày sang đêm không làm mới lượt. Mỗi lượt bắt đầu được tính ngay, kể cả khi đóng cửa sổ. Mở lại trong thời gian còn lại để chơi tiếp.
 
-| Mùa | Giữa sân | Cách chơi |
+| Khi nào | Giữa sân | Cách chơi |
 |---|---|---|
-| Xuân · tháng 2–4 | Cây mai | Hái lộc trong 27 giây. Chạm vào lộc đang treo trước khi lộc biến mất, món vàng 3 điểm, pháo nổ trừ 2. Phím 1–9. |
-| Hạ · tháng 5–7 | Hồ bơi | Bắn súng nước trong 27 giây vào vịt bơi trên ba làn. Vịt lấp lánh 3 điểm, trúng cua trừ 2. |
-| Thu · tháng 8–10, ban ngày | Giếng nước | Thả xu khi gáo đi qua vòng sáng. Tốn 1 tem, chờ 3 giây. |
-| Thu · ban đêm | Lửa trại | Trông năm chỗ nướng cùng lúc trong 30 giây. Lấy bánh khi kim vào vùng xanh được 3 điểm, để cháy trừ 2. Phím 1–5. |
-| Đông · tháng 11–1 | Cây thông Noel | Xếp tháp quà. Chạm hoặc nhấn Space để thả hộp, phần thò ra ngoài bị cắt. Thả thật khít được 2 điểm trở lên. |
+| Ngày thường | Đài phun nước | Thả xu khi lá sen đi qua vòng sáng. Tốn 1 tem, chờ 3 giây. |
+| Quanh Tết | Cây mai | Hái lộc trong 27 giây. Chạm vào lộc đang treo trước khi lộc biến mất, món vàng 3 điểm, pháo nổ trừ 2. Phím 1–9. |
+| Hội hè, Halloween | Hồ bơi, bí ngô | Bắn súng nước trong 27 giây vào mục tiêu trên ba làn. Con lấp lánh 3 điểm, bắn nhầm trừ 2. |
+| Trung thu, đêm lửa trại | Đèn ông sao, lửa trại | Trông năm chỗ nướng cùng lúc trong 30 giây. Lấy bánh khi kim vào vùng xanh được 3 điểm, để cháy trừ 2. Phím 1–5. |
+| Giáng sinh, Năm mới | Cây thông Noel, pháo hoa | Xếp tháp quà. Chạm hoặc nhấn Space để thả hộp, phần thò ra ngoài bị cắt. Thả thật khít được 2 điểm trở lên. |
 
-Ngày lễ dùng trò riêng suốt cả ngày, kể cả khi GM mở sự kiện: Tết hái lộc, Giỗ Tổ dâng lễ, 30/4–1/5 hái cờ hoa, Thiếu nhi bắn vịt, Trung thu trông lò bánh, Halloween xịt nước bắt ma, Giáng sinh và Năm mới xếp tháp quà. Quốc khánh vẫn thả xu ở giếng.
+Ngày lễ dùng trò riêng suốt cả ngày, kể cả khi GM mở sự kiện: Tết hái lộc, Giỗ Tổ dâng lễ, 30/4–1/5 hái cờ hoa, Thiếu nhi bắn vịt, Trung thu trông lò bánh, Halloween xịt nước bắt ma, Giáng sinh và Năm mới xếp tháp quà. Quốc khánh vẫn thả xu.
 
 **Bảng tin → Tin mới → Lịch hội khu phố** liệt kê ngày và quà của chín dịp sắp tới. Ghé điểm giữa sân, chọn hoạt động ngày lễ để nhận vật phẩm và 5 tem mặc định. Mỗi người nhận một lần mỗi dịp, kể cả khi lễ dài nhiều ngày. Nhận quà không trừ lượt chơi. Nếu túi đầy, vật phẩm chuyển vào đồ chờ nhận.
 
@@ -199,13 +204,13 @@ GM mở **Sổ phố → Điều hành khu phố → Thời gian · Ngày đêm 
 
 ### Thời tiết ở sân chính
 
-Trong **Điều hành khu phố → Sự kiện → Bầu trời ngay bây giờ**, bấm **Nắng**, **Mưa**, **Gió**, **Tuyết** hoặc một hiệu ứng mùa. Cả phố thấy ngay, không cần lưu cấu hình. **Trả về bình thường** đưa mọi thứ về tự động. Cả sân đổi theo mùa: xuân cây nở hoa, hạ phượng đỏ và hoa hướng dương, thu lá vàng, đông phủ tuyết và treo đèn. Mùa hè có **Chú Cà Rem** từ 1/6 đến 21/6. Cùng chỗ đó GM đổi được ngày, chiều tà, đêm, và mở ngay sự kiện Tết, Hội hè, Trung thu, Halloween hoặc Giáng sinh. Lựa chọn của GM áp dụng cho mọi cư dân cho đến khi được đổi lại.
+Trong **Điều hành khu phố → Sự kiện → Bầu trời ngay bây giờ**, bấm **Nắng**, **Mưa**, **Gió**, **Tuyết** hoặc một hiệu ứng mùa. Cả phố thấy ngay, không cần lưu cấu hình. **Trả về bình thường** đưa mọi thứ về tự động. Nền sân và cây phượng đổi theo mùa. Mùa xuân cây nở hoa, mùa hè phượng đỏ, mùa thu lá vàng và mùa đông sân phủ tuyết. Mùa hè có **Chú Cà Rem** từ 1/6 đến 21/6. Cùng chỗ đó GM đổi được ngày, chiều tà, đêm, và mở ngay sự kiện Tết, Hội hè, Trung thu, Halloween hoặc Giáng sinh. Lựa chọn của GM áp dụng cho mọi cư dân cho đến khi được đổi lại.
 
 Mặc định, trời nắng xen những đợt gió 10–20 phút và những cơn mưa 10–15 phút, quanh năm. Theo mùa, xuân có hoa mai rơi, hạ có hoa phượng ban ngày và đom đóm ban đêm, thu có lá vàng, đông có tuyết. Gió cuốn hoa lá bay ngang sân. Mưa có thể xuất hiện quanh năm, tuyết tự nhiên chỉ xuất hiện từ tháng 11 đến hết tháng 1. Khi mưa, mặt sân sẫm màu và nước đọng lăn tăn. Khi tuyết rơi, tuyết phủ sân, viền cây và mái nhà. Khi trời quang, mặt sân trở lại bình thường. Chế độ giảm chuyển động giữ lớp phủ tĩnh trên sân.
 
 ### Tập thể dục buổi sáng
 
-Ghé **Bà Mơ → Chỗ ở & việc chung → Tập thể dục** trước 12 giờ theo đồng hồ khu phố. Nhân vật nhảy dây trong 2 phút. Cư dân khác cũng thấy động tác và thanh tiến độ dưới chân. Bạn có thể đóng cửa sổ hoặc mở lại để xem thời gian còn lại.
+Ghé **Trực Ban → Tập thể dục** trước 12 giờ theo đồng hồ khu phố. Nhân vật nhảy dây trong 2 phút. Cư dân khác cũng thấy động tác và thanh tiến độ dưới chân. Bạn có thể đóng cửa sổ hoặc mở lại để xem thời gian còn lại.
 
 Điểm rèn luyện, lượt tập và thành tích của người nhắc chỉ được ghi khi buổi tập kết thúc. Mỗi ngày được bắt đầu một buổi. Buổi tập bắt đầu trước 12 giờ vẫn được tính nếu kết thúc sau 12 giờ.
 
@@ -239,7 +244,7 @@ Vào **Hộ tịch → Giấy tờ**, chọn **Công khai** ở mục Sinh nhậ
 
 ### Kết quả giám định
 
-Chọn hộp trong túi hoặc ghé chú Sáu. Sau khi giám định, cửa sổ kết quả cho biết tên món đồ, phẩm, chỉ số, giá, công dụng, lời nguyền nếu có, phí đã trả và túi nhận đồ. Nhấp hình hoặc **Xem vật phẩm** để mở đúng món vừa nhận. Chọn **Đã rõ** để xem túi chứa món đó.
+Chọn hộp trong túi rồi bấm **Giám định**, hoặc ghé tiệm Đồ cổ. Sau khi giám định, cửa sổ kết quả cho biết tên món đồ, phẩm, chỉ số, giá, công dụng, lời nguyền nếu có, phí đã trả và túi nhận đồ. Nhấp hình hoặc **Xem vật phẩm** để mở đúng món vừa nhận. Chọn **Đã rõ** để xem túi chứa món đó.
 
 ## Xe và thú cưỡi của chú Tư
 
@@ -268,7 +273,7 @@ Mỗi bậc phẩm cộng thêm 3 điểm phần trăm tốc độ. Xe mới có
 
 ## Vựa đồ cũ của bác Ba
 
-Ở mép dưới sân, bên phải cổng ra, bấm **Bác Ba · Vựa đồ cũ** hoặc chọn **Sổ phố → Vựa đồ cũ**. Bạn cũng có thể mở một món trong túi và chọn **Bán** để nhân vật tự đi tới bác Ba.
+Ở cuối biên trái sân, bấm **Bác Ba · Vựa đồ cũ** hoặc chọn **Sổ phố → Vựa đồ cũ**. Bạn cũng có thể mở một món trong túi và chọn **Bán** để nhân vật tự đi tới bác Ba.
 
 - **Bán cho vựa** trả tem ngay khi xác nhận. Tháo trang bị trước khi bán. Kỷ vật có bộ lọc riêng.
 - **Mua đồ cũ** hiển thị kệ chung. Mỗi món chỉ bán được một lần cho đến khi chủ mới mang nó trở lại. Kệ ban đầu trống. Chữ ký, ghi chú phá hủy, lời nguyền, hồ sơ thú cưng và phần thưởng trong hộp đều đi theo món.
@@ -327,6 +332,10 @@ Ghé **Bà Mơ · Nhà đất** hoặc chọn **Sổ phố → Văn phòng nhà 
 
 Mở **Nhân vật → Bất động sản** ở bất cứ đâu để xem nhà, phòng đang thuê và quyền kinh doanh khách sạn. Có ba cách bán nhà.
 
+**Đấu giá khách sạn:** người thắng được kinh doanh 7 ngày, hết hạn thì phiên mới tự mở. Phiên không ai trả giá mở lại sau 1 giờ. Loa phường gọi phiên đầu tiên trong ngày và khi khách sạn vừa trống, các phiên sau báo trong chat. Giờ mở phiên tới hiện trên bản đồ và ở **Nhà đang rao**. GM có nút **Mở phiên ngay** trong **Điều hành khu phố**.
+
+**Vào nhà từ bản đồ:** nhà riêng, biệt thự và khách sạn có chủ thì bấm là vào trong. Chưa có chủ thì hiện cửa sổ mua nhà hoặc giờ đấu giá. Nhà đang đóng cửa với bạn thì hiện lời báo.
+
 - **Bán lại cho bà Mơ** trả tem ngay sau khi xác nhận. Mặc định bà trả 70% giá cơ sở, làm tròn xuống. Phần chênh lệch vào ngân sách khu phố. Căn nhà trở lại kệ theo giá cơ sở.
 - **Bán ở chợ** theo giá bạn đặt.
 - **Đấu giá** với thời gian và bước giá bạn chọn.
@@ -343,7 +352,7 @@ Ngân sách chỉ nhận phần chênh lệch khi cư dân bán lại nhà cho b
 
 **Đổi nhà.** Đang có nhà mà muốn lên căn lớn hơn, bấm **Bù … tem** trên căn đó ở văn phòng nhà đất. Bạn trả phần chênh sau khi trừ tiền bà Mơ thu mua nhà cũ. Nội thất giữ nguyên chỗ, không phải về trung tâm bảo trợ.
 
-**Tự gia hạn phòng thuê.** Bật ở **Chỗ ở & việc chung** hoặc **Nhân vật → Bất động sản**. Phòng trả từng ngày khi hết hạn, không bao giờ cao hơn giá đang thuê, và tạm ngưng khi bạn vắng 3 ngày.
+**Tự gia hạn phòng thuê.** Bật ở **Chỗ ở** hoặc **Nhân vật → Bất động sản**. Phòng trả từng ngày khi hết hạn, không bao giờ cao hơn giá đang thuê, và tạm ngưng khi bạn vắng 3 ngày.
 
 **Xổ số chủ nhật** quay trong các vé đã bán nên chắc chắn có người trúng giải lớn, khi có từ 3 người mua trở lên. GM tắt được ở mục Vé số.
 
@@ -366,7 +375,7 @@ GM chỉnh số lượng, số phòng, giá cơ sở và tỷ lệ thu mua (1–
 
 Khi tạo cư dân, chọn **Nam** hoặc **Nữ**, 6 màu da, dáng người (vừa, mảnh, đậm), kiểu tóc (14 kiểu nam, 19 kiểu nữ), 11 màu tóc và màu sịp hoặc bikini. Nút **Ngẫu nhiên** phối sẵn một dáng. Bấm vào hình để xoay người. Quần bò và giày vải hiện trên người khi mặc. Ngày, tháng, năm sinh là bắt buộc, phải đủ 18 tuổi theo lịch của phố. Từ 18 đến hết 20 tuổi người nhỏ hơn (0,8), từ 21 tuổi thì cỡ bình thường. Cư dân có từ trước khai ngày sinh một lần ở hộ tịch; chưa khai thì giữ tuổi và cỡ cũ. Hàng xóm chỉ thấy ngày và tháng khi bạn chọn Công khai, không thấy năm. Màu mắt cũng có 8 màu.
 
-Muốn đổi về sau, ghé **cô Mây · Hoá trang** ở biên trái sân. Chọn bao nhiêu thứ cũng được để xem trước, ưng rồi bấm **Đổi** mới trả tem. Mỗi màu hoặc kiểu trả một lần, có dấu chấm xanh là của bạn và đổi lại miễn phí. Giá mặc định: màu da 15, kiểu tóc 12, màu tóc 8, màu mắt 8, màu đồ bơi 4, râu 8, màu râu 5, má 6, dấu trên trán 8, sẹo 8, dáng người 10 tem (dáng vừa miễn phí). Râu chỉ có cho nam; bỏ râu hay xoá hình vẽ luôn miễn phí; GM chỉnh ở **Hoá trang**. Cư dân cũ giữ hình cũ cho tới khi tạo dáng tự chọn, lần đầu miễn phí nhưng không quay lại hình cũ được.
+Muốn đổi về sau, ghé **cô Mây · Hoá trang** ở mép dưới sân. Chọn bao nhiêu thứ cũng được để xem trước, ưng rồi bấm **Đổi** mới trả tem. Mỗi màu hoặc kiểu trả một lần, có dấu chấm xanh là của bạn và đổi lại miễn phí. Giá mặc định: màu da 15, kiểu tóc 12, màu tóc 8, màu mắt 8, màu đồ bơi 4, râu 8, màu râu 5, má 6, dấu trên trán 8, sẹo 8, dáng người 10 tem (dáng vừa miễn phí). Râu chỉ có cho nam; bỏ râu hay xoá hình vẽ luôn miễn phí; GM chỉnh ở **Hoá trang**. Cư dân cũ giữ hình cũ cho tới khi tạo dáng tự chọn, lần đầu miễn phí nhưng không quay lại hình cũ được.
 
 Ở **Thời trang**, bấm vào món đồ để mặc thử lên hình lớn bên trái, thử được nhiều món cùng lúc. Bộ sưu tập Tết, Trung thu và Halloween dùng hình pixel ở quầy, trong các trò chơi và sổ sưu tập.
 
@@ -390,17 +399,27 @@ Mua **Dây thừng** ở tạp hóa, mặc định 3 tem. Mở bản đồ, ghé
 | Mùa hè | Bé kem ốc quế, Cua càng đỏ, Bé dưa hấu |
 | Giỗ Tổ, 30/4–1/5, Quốc khánh | Chim Lạc, Bồ câu hoà bình |
 
+Mỗi khách mời có một chuyến ba chặng riêng, chơi bằng chuột, ngón tay hoặc bàn phím:
+
+| Khách | Chặng 1 | Chặng 2 | Chặng 3 |
+| --- | --- | --- | --- |
+| Ông già Noel | Gói quà theo thư | Thả quà ống khói | Rung chuông |
+| Ông Đồ | Viết chữ đầu xuân | Du xuân hái lộc | Múa lân |
+| Chú Cà Rem | Bán đúng ý khách | Giao kem dọc đường | Thả diều |
+| Chú Cuội | Bày cỗ trông trăng | Leo cây đa | Trống rước đèn |
+| Phù Thủy Bí Ngô | Khắc bí ngô | Soi đèn tìm ma | Cưỡi chổi xin kẹo |
+
 Sưu tập đủ bộ của khách mời thì được tặng thêm một bé phẩm Sử thi. Dịp Tết luôn là con giáp của năm. Xem ở **Tiệm thú cưng → Sổ tay thú sự kiện**. GM có thêm sáu cơn **Mưa thú cưng** theo từng dịp.
 
 Mỗi tier tăng 9 điểm vào từng chỉ số thi đấu khi tạo thú. 24 loài hoang dã có từ 0 tới 5 buff theo phẩm từ Thường tới Thần thoại. Cáo lửa và Khủng long lá từ phẩm Tốt luôn có buff thu phục. Dẫn theo để cộng mặc định 10 điểm phần trăm vào tỉ lệ bắt, tối đa 100%.
 
-Gặp **Chú Bảy · Sở thú** ở mép dưới sân để xem xiếc. Ủng hộ sở thú sẽ góp vào ngân sách phố. Tặng riêng một bé sẽ chuyển toàn bộ tem cho chủ của bé. Thẻ **Ký gửi** nhận tối đa 2 thú đang nghỉ mỗi người, phí 1 tem mỗi 15 phút làm tròn lên, tối đa 24 giờ. Bé giữ một ô trong túi và tự về khi hết hạn. GM có thể chỉnh các mốc này trong phần luật chơi.
+Gặp **Chú Bảy · Sở thú** ở biên phải sân để xem xiếc. Ủng hộ sở thú sẽ góp vào ngân sách phố. Tặng riêng một bé sẽ chuyển toàn bộ tem cho chủ của bé. Thẻ **Ký gửi** nhận tối đa 2 thú đang nghỉ mỗi người, phí 1 tem mỗi 15 phút làm tròn lên, tối đa 24 giờ. Bé giữ một ô trong túi và tự về khi hết hạn. GM có thể chỉnh các mốc này trong phần luật chơi.
 
 ## Giếng Thần của Ông Bụt
 
-Giếng nằm ở mép dưới sân, bên phải cổng ra. Ông Bụt sống trong giếng và làm hai việc.
+Giếng nằm sát hàng rào dưới, bên phải cổng ra. Ông Bụt sống trong giếng và làm hai việc.
 
-- **Dung hợp** — Chọn một món chính và hai món kèm cùng loại, cùng phẩm, bao nhiêu sao cũng được. Thành công thì món chính lên một bậc: Thường → Thường ★ → ★★ → ★★★ → Tốt → Tốt ★, cứ thế tới Thần thoại ★★★. Thất bại thì mất hai món kèm, cỏ và phí, món chính vẫn còn nguyên.
+- **Dung hợp** — Chọn một món chính và các món kèm cùng loại, không cao hơn món chính (tính cả sao). Hũ xương cá thay được món kèm khi dung hợp đồ mặc, xe và thú cưng. Mỗi lần cần 4 món với đồ mặc, 2 món với thú cưng và xe, 3 món với vật phẩm siêu hiếm, hộp, chìa, trứng và hoa. GM chỉnh được hai số đầu. Thành công thì món chính lên một bậc: Thường → Thường ★ → ★★ → ★★★ → Tốt → Tốt ★, cứ thế tới Thần thoại ★★★. Thất bại thì mất các món kèm, cỏ và phí, món chính vẫn còn nguyên.
   - Áp dụng cho đồ mặc, xe và thú cưng ở mọi phẩm, cả vật phẩm siêu hiếm. Hộp, trứng và hoa không có sao nên thành công là lên loại kế tiếp.
   - Mỗi sao thêm 1 chỉ số (xe thêm 1% tốc độ) và giữ mãi khi lên phẩm. Vật phẩm siêu hiếm thêm 3 chỉ số và mạnh thêm một mức. Thú cưng giữ tên, cấp, thành tích và buff, mỗi bậc thêm 1 điểm cho chủ và 2 điểm cho ba chỉ số thi đấu.
   - Tỉ lệ gốc là 90% ở bậc Thường, giảm 5% mỗi sao và 8% mỗi phẩm. Mỗi 5 điểm May mắn cộng 1%. Cao nhất 95%.
@@ -414,30 +433,37 @@ Giếng nằm ở mép dưới sân, bên phải cổng ra. Ông Bụt sống tr
 | Cỏ 6 lá | 20% | 70 tem |
 | Cỏ Mỹ | 30% | 150 tem |
 
+- **Phân rã** — Đồ mặc hoặc xe từ phẩm Tốt trở lên hạ một phẩm, giữ số sao, và cho 3 hũ xương cá. Không mất phí. Chỉ số cộng thêm từ 3 sao cũng giảm theo. Không phân rã được phẩm Thường, thú cưng, vật phẩm siêu hiếm và kỷ vật.
+- **Hũ xương cá** — Không có chỉ số, bán ở vựa được 1 tem, chỉ có khi phân rã. Khi hiến tế, mỗi hũ tính như một món phẩm Thường.
 - **Hiến tế** — Ném 3 món bất kỳ và trả phí để nhận 1 món ngẫu nhiên. Tỉ lệ theo trung bình phẩm của 3 món và hiện rõ trước khi ném. Ba món Thường cho 90% Thường, 7% Tốt, 2% Hiếm, 0,7% Sử thi, 0,2% Huyền thoại, 0,1% Thần thoại. Ba bé thú thì nhận lại một bé thú.
 
-Phí bắt đầu từ 20 tem và gấp đôi sau mỗi bậc phẩm. Dung hợp siêu hiếm từ 1.000 tem. Đồ đang mặc, kỷ vật có chữ ký, huy chương và nhẫn cưới không ném xuống được.
+Phí bắt đầu từ 20 tem và gấp đôi sau mỗi bậc phẩm. Dung hợp đồ từ Sử thi trở lên nhân thêm 2 lần. Dung hợp siêu hiếm từ 1.000 tem. Đồ đang mặc, kỷ vật có chữ ký, huy chương và nhẫn cưới không ném xuống được.
 
 ## Đập trứng
 
 Trong **Tiệm thú cưng → Đập trứng**, mua trứng cỏ (40 tem), trứng mây (120) hoặc trứng rồng (350) rồi gõ búa ba lần. Tỉ lệ tier và phẩm ghi ngay trên từng quả. Dịp lễ, trứng có thể nở ra thú sự kiện.
 
-## Công trình phố
+## Landmark khu phố
 
-Tại **Ủy ban → Công trình**, cả phố góp tem cho bốn công trình, mỗi công trình ba cấp (1.500, 4.500 và 12.000 tem). Xong cấp nào, mọi cư dân được hưởng mãi và tên người góp nhiều nhất được ghi lại.
+Tại **Trưởng khu phố → Landmark** (hoặc ô đất giữa bản đồ), khu phố trưởng chọn một trong 23 landmark Việt Nam rồi cả phố cùng xây:
 
-| Công trình | Mỗi cấp |
-| --- | --- |
-| Khu trò chơi giữa sân | Thêm 1 lượt mỗi ngày |
-| Trạm thú y phường | Giảm 20% phí khám |
-| Vườn thú hoang | Bắt thú dễ hơn 3% |
-| Miếu Giếng Thần | Giảm 10% phí dung hợp và hiến tế |
+- **Góp tem** từ ví, hoặc khu phố trưởng chi ngân sách.
+- **Góp vật liệu** trong túi: vỏ lon, hoa, hộp gỗ, hộp đồng, hộp bạc, bi ngọc, tính thành tem.
+- **Góp công**: chơi Xếp gạch hoặc Trộn hồ 30 giây được 1–3 công, hoặc làm ca 10 phút được 1 công. Hai cách dùng chung 5 lượt mỗi ngày.
+
+Góp đủ 2%, 6% và 15% phần việc thì nhận hộp gỗ, hộp đồng và hộp bạc. Mỗi cấp mở một buff cho cả phố.
+
+**Buff đặc biệt** của mỗi landmark có hai cách mở, được cách nào trước cũng tính:
+
+- **Đổi landmark khi đang xây dở**: công trình đã góp từ 50% (trung bình của tem và công) thì phải xây xong mới được đổi, trừ khi 7 ngày liền không ai góp. Dưới 50% thì đổi được, phần đã góp và điểm đố vui được cất lại, đồng hồ dừng cho tới khi có khu phố trưởng chọn lại.
+- **Nhiệm vụ ẩn**: giải câu đố trên trang landmark rồi làm đúng trong một lần xây hoặc nâng cấp. Cư dân chỉ thấy câu đố, khu phố trưởng thấy thêm gợi ý. Sau hai lần chưa được, khu phố trưởng thấy luôn lời giải. Landmark 7 sao có thể trùng tu để thử lại.
+- **Đố vui**: mỗi landmark có 10 câu về lịch sử, kiến trúc, văn hóa của nơi thật. Mỗi người trả lời 1 câu mỗi ngày. Mỗi câu đúng góp 1 điểm và được 1 tem, câu sai không hiện đáp án và hôm sau trả lời lại. Mốc mở buff là 6 điểm cho mỗi cư dân có nhà và ghé phố trong 7 ngày qua, tính ít nhất 5 người.
 
 ## Nuôi thú cưng
 
 ![Sáu thú cưng và thức ăn](assets/retro/pet-preview.png)
 
-Ở mép dưới sân, **Tiệm thú cưng** và **Bác sĩ thú y** đứng gần nhau bên phải cổng ra. Bạn cũng có thể chọn hai địa điểm trong Sổ phố để tự đi tới.
+**Tiệm thú cưng** và **Bác sĩ thú y** đứng gần nhau ở biên phải sân. Bạn cũng có thể chọn hai địa điểm trong Sổ phố để tự đi tới.
 
 1. Đón một bé ở tiệm, chọn **Dẫn theo** và lưu tên. Nếu đã có chó hoặc mèo, mở **Nhân vật → Thú cưng → Mặc**. Mỗi lần chỉ một bé đi cùng. Bé chạy theo đường vừa đi với độ trễ khoảng 0,15 giây. Khi dừng, bé giữ khoảng cách xa hơn nếu bạn đang đi xe.
 2. Bấm vào bé khi đứng yên để xem hồ sơ và cho ăn. Hạt giòn, pa-tê và sữa nằm trong túi Vật dụng. Mỗi phần tăng kinh nghiệm và hồi sức khỏe tối đa đến 100. Lên cấp cộng một điểm tốc độ, sức bền và tập trung, tối đa 100 mỗi chỉ số.
@@ -492,7 +518,43 @@ Từ thư mục chứa file này, dùng Node.js 22. Máy chủ không cần cài
 node server.js
 ```
 
-Mở [Hapitown](http://127.0.0.1:3210) bằng hai hồ sơ trình duyệt khác nhau để thử hai cư dân. Mỗi hồ sơ giữ mã phiên riêng. Trong **Sổ phố → Điều hành khu phố**, nhập mã GM mặc định `GM9999`. Khi cho người khác vào chơi, hãy đặt mã riêng bằng biến môi trường `GM_KEY` trước khi khởi động. Nút **Thoát quyền GM** thu hồi quyền của nhân vật đang dùng.
+Mở [Hapitown](http://127.0.0.1:3210) bằng hai hồ sơ trình duyệt khác nhau để thử hai cư dân. Mỗi hồ sơ giữ mã phiên riêng.
+
+### Chủ phố và GM phụ
+
+Lần chạy đầu, máy chủ tự tạo mã chủ phố trong `.town.key.json`, cạnh tệp dữ liệu phố. Mở **Sổ phố → Điều hành khu phố**, nhập mã một lần, nhân vật đó thành **chủ phố** và giữ quyền qua các lần khởi động. Có thể tự đặt mã bằng biến môi trường `GM_KEY`. Cả phố nhập sai 5 lần thì khoá 15 phút.
+
+| Quyền | Làm được |
+| --- | --- |
+| Chủ phố | Mọi việc: thông số, sự kiện, tem và vật phẩm, landmark, mã khôi phục, xoá nhân vật, phong và thu quyền GM phụ |
+| GM phụ | Nhắc nhở, cấm chat, đưa đi cải tạo, khoá, đổi tên, đưa về sân, xoá tin nhắn, lập biên bản, trả lời khiếu nại, dọn cư dân test |
+
+Chủ phố phong GM phụ ở **Điều hành khu phố → Cư dân → Quyền GM**. **Nhật ký GM** nằm trong thẻ Sao lưu. **Tắt chế độ GM** chỉ ẩn trang GM, bật lại không cần mã.
+
+### Đăng nhập (SSO)
+
+Tạo tệp `.town.login.json` cạnh dữ liệu phố là bật đăng nhập. Không có tệp này, game nhận người chơi bằng mã phiên trong trình duyệt như trước.
+
+```json
+{
+  "urls": ["https://hapitown.example.com"],
+  "owners": ["chu@example.com"],
+  "days": 7,
+  "providers": [
+    { "id": "google", "name": "Google", "issuer": "https://accounts.google.com",
+      "clientId": "…", "clientSecret": "…", "domains": ["example.com"], "emails": ["ban@gmail.com"] }
+  ]
+}
+```
+
+- Mỗi nơi đăng nhập phải theo chuẩn OpenID Connect. Đăng ký địa chỉ quay về là `<url>/login/<id>/back`.
+- `domains` nhận cả công ty, `emails` nhận từng người. Để trống cả hai thì không ai vào được. Hai danh sách này và `owners` có hiệu lực ở lần đăng nhập kế tiếp, các mục khác cần khởi động lại.
+- Người đang chơi được hỏi có nối nhân vật cũ vào tài khoản không. Mỗi tài khoản một nhân vật. Hết `days` ngày phải đăng nhập lại.
+- Địa chỉ phải là https, trừ khi chạy trên chính máy này. Không đưa tệp này lên git hay gửi qua chat.
+
+Thử không cần tài khoản thật: chạy `node tools/fake-sso.js`, rồi dùng `issuer` `http://localhost:3215`, `clientId` `hapitown`, `clientSecret` `chi-de-thu`, `domains` `["thu.test"]`.
+
+Cần vài người chơi cùng: `node tools/testers.js` cho 3 người chơi thử (tối đa 6, thêm số vào cuối lệnh) đăng nhập, đi dạo trên sân và chat ở cổng 3211. Ctrl+C để họ ra về.
 
 ### Vật phẩm số lượng nhiều
 
@@ -518,7 +580,7 @@ Vào **Điều hành khu phố → Cư dân**, chọn một người rồi dùng
 | Đổi tên, Đưa về sân, Xoá tin nhắn | Xử lý tên xấu, người bị kẹt, tin rác |
 | Xoá nhân vật | Phải gõ đúng tên. Không khôi phục được |
 
-Thời gian tính theo giờ thật và vẫn chạy khi người chơi thoát game. Mọi thao tác được ghi vào **Sổ kỷ luật**. GM không xử lý được chính mình hoặc người đang có quyền GM. Người bị khoá vẫn có thể tạo nhân vật mới bằng trình duyệt khác, vì game không có tài khoản.
+Thời gian tính theo giờ thật và vẫn chạy khi người chơi thoát game. Mọi thao tác được ghi vào **Sổ kỷ luật**. GM không xử lý được chính mình hoặc người đang có quyền GM. Người bị khoá vẫn có thể tạo nhân vật mới bằng trình duyệt khác, nếu máy chủ chưa bật đăng nhập.
 
 ### Mã khôi phục nhân vật
 
@@ -553,7 +615,7 @@ Bấm **Vào nhà chơi** ở hồ sơ hoặc trang nhà để thấy nội th�
 
 ### Nhiệm vụ đôi
 
-Tưới cây hoặc chuyển bàn ghế cùng lúc với một người bạn (cách nhau không quá 90 giây) thì mỗi người được thêm 3 tem, đôi bạn thêm 2 tim. Mỗi người bạn tính một lần mỗi ngày, tối đa 3 người. Ở **Chỗ ở & việc chung** có nút rủ bạn đang online. GM chỉnh ở **Luật chơi → Bạn bè**.
+Tưới cây hoặc chuyển bàn ghế cùng lúc với một người bạn (cách nhau không quá 90 giây) thì mỗi người được thêm 3 tem, đôi bạn thêm 2 tim. Mỗi người bạn tính một lần mỗi ngày, tối đa 3 người. Ở **Trực Ban** có nút rủ bạn đang online. GM chỉnh ở **Luật chơi → Bạn bè**.
 
 ### Tem online
 
@@ -575,13 +637,15 @@ Nền đổi theo mùa trong phố, hoặc theo mùa GM chọn ở **Sự kiện
 | Dịp | Cảnh |
 |---|---|
 | Năm mới | Sân pháo hoa, pháo nổ trên trời |
-| Tết, mùa xuân | Cây mai, cây quất, bánh chưng, lì xì |
+| Ngày thường | Đài phun nước ba tầng |
+| Tết | Cây mai treo lì xì và đèn lồng |
 | Giỗ Tổ Hùng Vương | Đền thờ Tổ |
 | 30/4 – 1/5, Quốc khánh | Cột cờ |
 | Quốc tế Thiếu nhi | Nhà phao |
-| Trung thu | Đầu lân, trống, đèn ông sao, mâm cỗ |
+| Hội hè | Hồ bơi |
+| Trung thu | Đèn ông sao, thỏ ngọc, mâm cỗ |
 | Halloween | Bí ngô khổng lồ |
-| Giáng sinh, mùa đông | Cây thông Noel |
+| Giáng sinh | Cây thông Noel cao, đèn nhấp nháy, hộp quà |
 
 Trong **Điều hành khu phố → Sự kiện → Kích cỡ trên sân**, GM chọn cỡ x1 đến x3 cho nhân vật, thú cưng và vật phẩm rơi, x1 đến x2 cho NPC. Cả phố thấy ngay. Thú cưng và vật phẩm rơi mặc định x1,5, lớn thêm theo nhân vật khi ở sân. Thú cưng bị ném ra sân giữ nguyên cỡ như lúc đi theo chủ.
 
@@ -660,7 +724,7 @@ HOST=0.0.0.0 PORT=3210 node server.js
 
 Các máy cùng mạng mở `http://<IP nội bộ của máy chủ>:3210`. Dùng cùng địa chỉ qua các lần vào game. Địa chỉ localhost và IP nội bộ có kho lưu mã phiên riêng. Giữ cửa sổ terminal mở. Dừng bằng Ctrl+C.
 
-**Phạm vi thử nghiệm** — Máy chủ HTTP chỉ dành cho nhóm thử trong mạng tin cậy. Mã phiên được lưu trong trình duyệt, chưa có cơ chế phục hồi tài khoản, TLS hay đăng nhập công ty. Không công khai cổng này trên Internet. Chỉ dùng dữ liệu giả. Không dùng máy chủ tĩnh để phục vụ cả thư mục vì tệp trạng thái chứa mã phiên.
+**Phạm vi thử nghiệm** — Máy chủ HTTP chỉ dành cho nhóm thử trong mạng tin cậy. Mã phiên được lưu trong trình duyệt, máy chủ không tự có TLS. Khi mở cho nhiều người, đặt sau một địa chỉ https và bật đăng nhập. Không công khai cổng này trên Internet. Chỉ dùng dữ liệu giả. Không dùng máy chủ tĩnh để phục vụ cả thư mục vì tệp trạng thái chứa mã phiên.
 
 Trạng thái máy chủ nằm trong `.town.live.json`. Có thể chỉ định vị trí riêng bằng `TOWN_FILE`. Dừng máy chủ trước khi sao lưu hoặc khôi phục. Không chia sẻ tệp này. Dữ liệu demo cũ `.town.json` được giữ riêng. Máy chủ chạy giờ Việt Nam cho điểm danh, xổ số và bầu cử.
 

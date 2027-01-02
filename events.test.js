@@ -1,5 +1,6 @@
 const assert = require('node:assert/strict')
 const E = require('./events')
+const T = require('./trips')
 const R = require('./rules')
 const create = require('./live')
 const real = Date.now
@@ -16,33 +17,39 @@ for (const [date, key] of [
 assert.equal(E.host(time('2026-12-31')).id, E.host(time('2027-01-02')).id)
 for (const h of E.hosts) {
   assert(R.goods[h.prize] && h.pieces.length >= 6 && new Set(h.pieces.map((v) => v[0])).size === h.pieces.length)
-  for (const k of h.stages) assert(E.games[k] && E.game(h, k).name && E.game(h, k).goals.length === 3)
+  // Every trip has three games, and at least one that no other guest has or one in its own shape.
+  assert.equal(new Set(h.stages).size, 3)
+  for (const k of h.stages) assert(T.games[k] && E.game(h, k).name && E.game(h, k).tip)
 }
+assert.equal(new Set(E.hosts.map((h) => h.stages.join())).size, E.hosts.length)
+assert.deepEqual(Object.keys(T.games).filter((k) => !E.hosts.some((h) => h.stages.includes(k))), [])
 // Every game can be played to three stars, and doing nothing earns none.
-function perfect(kind, seed, count) {
-  if (kind === 'catch') {
-    const drops = E.deal(seed)
-    return drops.map((d) => [d.at + E.fall - 200, d.coal ? (d.x > 160 ? 18 : 302) : d.x])
-  }
-  if (kind === 'pairs') {
-    const table = E.cards(seed, count), log = []
-    table.forEach((k, i) => { const j = table.indexOf(k, i + 1); if (j > 0) log.push([log.length * 400, i], [log.length * 400 + 400, j]) })
-    return log
-  }
-  const log = [], filled = new Set()
-  for (let ms = 0; ms < E.dropTime && filled.size < 5; ms += 10) {
-    const i = E.chimneys.findIndex((c) => Math.abs(c - E.sleigh(ms).x) <= 6)
-    if (i >= 0 && !filled.has(i) && ms > (log.at(-1)?.[0] ?? -999) + 400) { filled.add(i); log.push([ms, 0]) }
-  }
-  return log
+for (const h of E.hosts)
+  for (const kind of h.stages)
+    for (let seed = 1; seed < 60; seed++) {
+      const log = T.ideal[kind](seed, h.key)
+      assert(T.valid(log), kind)
+      assert.equal(T.score(kind, seed, log, h.key), 3, kind + ' ' + seed)
+      const goals = T.goals(kind, seed, h.key)
+      assert(goals.length === 3 && goals[0] > 0 && goals[0] < goals[1] && goals[1] < goals[2], kind + goals)
+      if (kind !== 'kite') assert.equal(T.score(kind, seed, [], h.key), 0, kind)
+      // What was scored by a moment never depends on later moves.
+      if (kind !== 'deliver') { const half = log.filter((m) => m[0] <= 9000); assert.equal(T.play(kind, seed, log, 9000, h.key).points, T.play(kind, seed, half, 9000, h.key).points) }
+    }
+// Runners always have a free lane.
+for (let seed = 1; seed < 60; seed++) {
+  const bad = {}
+  for (const o of T.rows(seed)) if (o.kind === 'bad') bad[o.row] = (bad[o.row] || 0) + 1
+  assert(Object.values(bad).every((n) => n < 3))
 }
-for (let seed = 1; seed < 200; seed++) {
-  assert.equal(E.score('catch', seed, 16, perfect('catch', seed)), 3, 'catch ' + seed)
-  for (const n of [8, 16]) assert.equal(E.score('pairs', seed, n, perfect('pairs', seed, n)), 3)
-}
-assert.equal(E.score('drop', 1, 16, perfect('drop', 1)), 3)
-for (const k of ['pairs', 'drop']) assert.equal(E.score(k, 5, 16, []), 0)
-for (const bad of [null, {}, [[1]], [[1, -1]], [[5, 1], [4, 1]], [[1.5, 1]], Array(601).fill([1, 1])]) assert(!E.valid(bad))
+// Pressing everything at once is no way to win.
+const mash = (n, gap, top) => Array.from({ length: Math.min(600, Math.floor(30000 / gap)) }, (_, i) => [300 + i * gap, i % top])
+assert.equal(T.score('deliver', 7, mash(1, 330, 1)), 0)
+assert.equal(T.score('beat', 7, mash(4, 60, 4)), 0)
+assert.equal(T.score('order', 7, mash(6, 60, 6)), 0)
+assert.equal(T.play('bells', 7, mash(5, 200, 5)).wrong, 3)
+for (const k of Object.keys(T.games)) T.play(k, 3, [[5, 199999], [6, 77777], [7, 0]], Infinity, 'tet')
+for (const bad of [null, {}, [[1]], [[1, -1]], [[5, 1], [4, 1]], [[1.5, 1]], Array(601).fill([1, 1])]) assert(!T.valid(bad))
 try {
   Date.now = () => now
   now = time('2026-12-26')
@@ -72,10 +79,10 @@ try {
   coins = v.me.coins
   for (const [i, kind] of E.hosts[0].stages.entries()) {
     const round = a().me.event.round
-    const log = perfect(kind, E.seedOf(round), 16)
+    const log = T.ideal[kind](E.seedOf(round), 'noel')
     assert.throws(() => a('eventStage', { id: round.id, stage: i, log }), /chưa kết thúc/)
     assert.throws(() => a('eventStage', { id: round.id, stage: i + 1, log }), /đã kết thúc/)
-    now += 30000
+    now += 50000
     v = a('eventStage', { id: round.id, stage: i, log })
     assert.equal(v.eventResult.stars, 3)
   }

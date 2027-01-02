@@ -10,7 +10,8 @@ const homeDecor = (() => {
     if (kind.layer === 'rug') return ['rugs', turn % 2, kind.at, 96, 96, 96]
     if (k.startsWith('cup')) return ['c', kind.at, 8, 96, 128, 124]
     const view = [0, 1, 2, 1][turn]
-    if (kind.group === 'outdoor') return ['out', view, kind.at, 96, 128, 124]
+    // Pieces of the square are drawn for all four sides.
+    if (kind.group === 'outdoor') return ['out', turn, kind.at, 96, 144, 116]
     return [['a', 'b', 'c'][Math.floor(kind.at / 10)], view, kind.at % 10, 96, 128, 124]
   }
   const sheetOf = (k) => (D.kinds[k] ? art[cellOf(k)[0]] : undefined)
@@ -19,7 +20,7 @@ const homeDecor = (() => {
     if (!sheet?.naturalWidth) return
     const [, col, row, w, h, foot] = cell
     const top = Math.round(foot === undefined ? edge : edge - foot), left = Math.round(cx - w / 2)
-    if (turn === 3 && D.kinds[k].layer === 'floor') {
+    if (turn === 3 && D.kinds[k].layer === 'floor' && D.kinds[k].group !== 'outdoor') {
       g.save()
       g.translate(left + w, top)
       g.scale(-1, 1)
@@ -28,27 +29,56 @@ const homeDecor = (() => {
     } else g.drawImage(sheet, col * w, row * h, w, h, left, top, w, h)
   }
   // The cells of a piece in the pixels of the picture.
-  function area(o, outside) {
-    const plane = D.plane(o.k, outside), [w, h] = D.size(o.k, o.placed[2])
+  function area(o) {
+    const plane = D.plane(o.k, false), [w, h] = D.size(o.k, o.placed[2])
     return [plane.x + o.placed[0] * CELL, plane.y + o.placed[1] * CELL, w * CELL, h * CELL]
   }
-  function piece(g, o, outside) {
-    const [x, y, w, h] = area(o, outside)
+  // On the square a piece covers whole cells, four to a paving tile. Its corners, from the upper one round to the right.
+  function outline(o) {
+    const [x, y, turn] = o.placed, [w, h] = D.size(o.k, turn)
+    return [[x, y], [x + w, y], [x + w, y + h], [x, y + h]].map(([a, b]) => D.tile(a, b))
+  }
+  function diamond(g, points) {
+    g.beginPath()
+    points.forEach(({ x, y }, i) => (i ? g.lineTo(x, y) : g.moveTo(x, y)))
+    g.closePath()
+  }
+  function outdoorGroups() {
+    const first = townEvents.host(gameNow(), s.show)?.key
+    return Object.keys(D.seasons).sort((a, b) => Number(b === first) - Number(a === first))
+  }
+  const glints = { reindeerLight: 48, starLamp: 62, moonRabbit: 43, giftPile: 30, giftBig: 36 }
+  function sparkle(g, k, x, y) {
+    if (!glints[k] || motionPreference?.matches) return
+    const phase = (Date.now() / 4200 + x * .013 + y * .017) % 1
+    if (phase > .22) return
+    g.save()
+    g.globalAlpha *= .8 * Math.sin(phase * Math.PI / .22)
+    g.fillStyle = '#fffad6'
+    g.fillRect(x + 9, y - glints[k], 8, 2)
+    g.fillRect(x + 12, y - glints[k] - 3, 2, 8)
+    g.restore()
+  }
+  function piece(g, o, outside, live = false) {
+    if (outside) {
+      const at = D.middle(o.k, o.placed)
+      sprite(g, o.k, o.placed[2], at.x, at.y)
+      if (live) sparkle(g, o.k, at.x, at.y)
+      return
+    }
+    const [x, y, w, h] = area(o)
     sprite(g, o.k, o.placed[2], x + w / 2, D.kinds[o.k].layer === 'wall' ? y : y + h)
   }
   const rank = { rug: 0, wall: 1, floor: 2 }
-  const bottom = (o) => o.placed[1] + D.size(o.k, o.placed[2])[1]
+  const bottom = (o) => (D.kinds[o.k].group === 'outdoor' ? D.middle(o.k, o.placed).y : o.placed[1] + D.size(o.k, o.placed[2])[1])
   const ordered = (list) => (list || []).filter((o) => D.kinds[o.k] && Array.isArray(o.placed))
     .sort((a, b) => rank[D.kinds[a.k].layer] - rank[D.kinds[b.k].layer] || bottom(a) - bottom(b))
   // Where a piece of the yard touches the ground.
-  function foot(o) {
-    const { w, d } = D.kinds[o.k]
-    return { x: D.yard.x + (o.placed[0] + (o.placed[2] % 2 ? d : w) / 2) * CELL, y: D.yard.y + (o.placed[1] + (o.placed[2] % 2 ? w : d)) * CELL - 6 }
-  }
+  const foot = (o) => D.middle(o.k, o.placed)
   function pieces(g, list, outside) {
     const smooth = g.imageSmoothingEnabled
     g.imageSmoothingEnabled = false
-    for (const o of ordered(list)) piece(g, o, outside)
+    for (const o of ordered(list)) piece(g, o, outside, true)
     g.imageSmoothingEnabled = smooth
   }
   // Only the drawn part of a cell, so small things are not lost in an icon.
@@ -236,7 +266,7 @@ const homeDecor = (() => {
         const t = (o.placed[2] + i) % 4
         // Turned where it stands, or on the closest cells that have room.
         const spot = D.nearest(o.k, t, others(o), outside, next)
-        if (!spot || Math.hypot(spot[0] - next[0], spot[1] - next[1]) > 2.5) continue
+        if (!spot || Math.hypot(spot[0] - next[0], spot[1] - next[1]) > (outside ? 5 : 2.5)) continue
         remember()
         o.placed = spot
         return changed()
@@ -278,7 +308,11 @@ const homeDecor = (() => {
     function under(x, y) {
       const list = ordered(ed.list).reverse()
       const hit = (o, tall) => {
-        const [l, t, ww, hh] = area(o, outside)
+        if (outside) {
+          const [col, row] = D.tileAt(x, y), [a, b, turn] = o.placed, [cw, ch] = D.size(o.k, turn), at = D.middle(o.k, o.placed)
+          return tall ? Math.abs(x - at.x) < 26 && y > at.y - 70 && y < at.y : col >= a && col < a + cw && row >= b && row < b + ch
+        }
+        const [l, t, ww, hh] = area(o)
         const up = tall && D.kinds[o.k].layer === 'floor' ? 34 : 0
         return x >= l && x < l + ww && y >= t - up && y < t + hh
       }
@@ -289,6 +323,10 @@ const homeDecor = (() => {
     function snap(k, turnNow, x, y, grip) {
       const plane = D.plane(k, outside), [cw, ch] = D.size(k, turnNow)
       const clampTo = (n, max) => Math.max(0, Math.min(max, n))
+      if (outside) {
+        const [col, row] = D.tileAt(x, y)
+        return [clampTo(Math.round(col - grip[0]), plane.cols - cw), clampTo(Math.round(row - grip[1]), plane.rows - ch), turnNow]
+      }
       return [clampTo(Math.round((x - grip[0] - plane.x) / CELL), plane.cols - cw), clampTo(Math.round((y - grip[1] - plane.y) / CELL), plane.rows - ch), turnNow]
     }
     canvas.onpointerdown = (e) => {
@@ -298,8 +336,9 @@ const homeDecor = (() => {
       ed.sel = o?.id ?? null
       ed.said = ''
       if (o) {
-        const [l, t] = area(o, outside)
-        ed.drag = { o, from: [...o.placed], grip: [x - l, y - t], moved: false, before: copy(ed.list) }
+        // On the square the grip is counted in tiles, at home in pixels.
+        const [l, t] = outside ? o.placed : area(o), [px, py] = outside ? D.tileAt(x, y) : [x, y]
+        ed.drag = { o, from: [...o.placed], grip: [px - l, py - t], moved: false, before: copy(ed.list) }
       } else if (outside) ed.drag = { pan: [e.clientX, e.clientY], cam: { ...ed.cam } }
       canvas.setPointerCapture(e.pointerId)
       refresh()
@@ -349,12 +388,12 @@ const homeDecor = (() => {
         return refresh()
       }
       const { w: cw, d: ch, layer } = D.kinds[o.k]
-      const grip = [cw * CELL / 2, ch * CELL / 2], fresh = { ...o, placed: [0, 0, 0] }
+      const grip = outside ? [cw / 2, ch / 2] : [cw * CELL / 2, ch * CELL / 2], fresh = { ...o, placed: [0, 0, 0] }
       const before = copy(ed.list)
       const from = e && [e.clientX, e.clientY]
       let held = false
       const place = () => {
-        const wish = outside ? [(ed.cam.x + VIEW.w / 2) / CELL - cw / 2, (ed.cam.y + VIEW.h / 2) / CELL - ch / 2] : [12 - cw / 2, layer === 'rug' ? 2 : 0]
+        const wish = outside ? D.cellsFor(o.k, 0, ed.cam.x + VIEW.w / 2, ed.cam.y + VIEW.h / 2) : [12 - cw / 2, layer === 'rug' ? 2 : 0]
         const spot = D.nearest(o.k, 0, ed.list, outside, wish)
         if (!spot) {
           ed.said = 'Hết chỗ trống cho món này.'
@@ -472,7 +511,16 @@ const homeDecor = (() => {
           if (!stacks.has(key)) stacks.set(key, [])
           stacks.get(key).push(x)
         }
-        for (const [x, ...more] of stacks.values()) {
+        const groups = outside ? outdoorGroups() : []
+        const index = (k) => groups.indexOf(D.kinds[k].season || 'year')
+        const rows = [...stacks.values()]
+        if (outside) rows.sort(([a], [b]) => index(a.k) - index(b.k) || D.kinds[a.k].at - D.kinds[b.k].at)
+        let last
+        for (const [x, ...more] of rows) {
+          if (outside && last !== index(x.k)) {
+            last = index(x.k)
+            ui.el(grid, 'strong', D.seasons[groups[last]]).style.gridColumn = '1 / -1'
+          }
           const b = ui.button(grid, '', () => {})
           b.onpointerdown = (e) => e.pointerType === 'mouse' && e.button === 0 && take(x, e)
           // Touch and keyboard arrive as a plain click, a mouse has been dealt with already.
@@ -508,12 +556,18 @@ const homeDecor = (() => {
       else if (outside && o) grid(g, o)
       for (const x of ordered(ed.list)) if (x !== held) piece(g, x, outside)
       if (o) {
-        const [l, t, ww, hh] = area(o, outside), fine = good(o)
+        const fine = good(o)
         g.fillStyle = held?.id === o.id && ed.drag.out ? '#00000040' : fine ? '#7ee06a66' : '#ff4a3a77'
-        g.fillRect(l, t, ww, hh)
+        if (outside) diamond(g, outline(o))
+        else {
+          const [l, t, ww, hh] = area(o)
+          g.beginPath()
+          g.rect(l + 1, t + 1, ww - 2, hh - 2)
+        }
+        g.fill()
         g.lineWidth = 2
         g.strokeStyle = fine ? '#fff7c8' : '#ffb0a0'
-        g.strokeRect(l + 1, t + 1, ww - 2, hh - 2)
+        g.stroke()
         if (held) {
           g.globalAlpha = 0.85
           piece(g, o, outside)
@@ -525,8 +579,8 @@ const homeDecor = (() => {
         m.drawImage(ground(), 0, 0, 160, 90)
         m.fillStyle = '#ffcf53'
         for (const x of ed.list) {
-          const [l, t, ww, hh] = area(x, true)
-          m.fillRect(l / 10, t / 10, Math.max(3, ww / 10), Math.max(3, hh / 10))
+          const at = D.middle(x.k, x.placed)
+          m.fillRect(at.x / 10 - 2, at.y / 10 - 2, 4, 4)
         }
         m.strokeStyle = '#fff'
         m.strokeRect(cam.x / 10 + 0.5, cam.y / 10 + 0.5, VIEW.w / 10 - 1, VIEW.h / 10 - 1)
@@ -534,10 +588,20 @@ const homeDecor = (() => {
     }
     function grid(g, o) {
       const plane = D.plane(o.k, outside)
+      if (outside) {
+        for (let row = 0; row < plane.rows; row++)
+          for (let col = 0; col < plane.cols; col++) {
+            const { x, y } = D.tile(col, row)
+            if (x + 16 < ed.cam.x || x - 16 > ed.cam.x + VIEW.w || y + 16 < ed.cam.y || y > ed.cam.y + VIEW.h) continue
+            diamond(g, [[col, row], [col + 1, row], [col + 1, row + 1], [col, row + 1]].map(([a, b]) => D.tile(a, b)))
+            g.fillStyle = plane.blocked(col, row) ? '#c8322a55' : (col + row) % 2 ? '#ffffff30' : '#ffffff10'
+            g.fill()
+          }
+        return
+      }
       for (let y = 0; y < plane.rows; y++)
         for (let x = 0; x < plane.cols; x++) {
           const l = plane.x + x * CELL, t = plane.y + y * CELL
-          if (outside && (l + CELL < ed.cam.x || l > ed.cam.x + VIEW.w || t + CELL < ed.cam.y || t > ed.cam.y + VIEW.h)) continue
           const shut = plane.blocked?.(x, y)
           g.fillStyle = shut ? '#c8322a55' : (x + y) % 2 ? '#ffffff26' : '#ffffff0d'
           g.fillRect(l, t, CELL, CELL)
@@ -566,7 +630,7 @@ const homeDecor = (() => {
   // The square without residents. Kept, because it is drawn at every step of a drag.
   let plain = null
   function ground() {
-    const key = JSON.stringify([townSky.parts(gameNow()).month, !!courtyard?.naturalWidth])
+    const key = JSON.stringify([townSky.parts(gameNow()).month, skyNow().look, !!courtyard?.naturalWidth, propArt.ready()])
     if (plain?.key === key) return plain.page
     const page = document.createElement('canvas')
     page.width = 1600
@@ -577,8 +641,15 @@ const homeDecor = (() => {
     if (picture) g.drawImage(picture, 0, 0, 1600, 900)
     propArt.yard(g)
     townMeeting.paint(g, {}, 0)
+    // The other things that never move, so a piece can be lined up with them.
+    const { awards, board, genie } = townRules
+    propArt.iso(g, 'podium', awards.x, awards.y - 24)
+    propArt.board(g, board.x, board.y)
+    propArt.iso(g, 'genie', genie.x, genie.y)
+    propArt.fair(g, false, false)
+    propArt.fair(g, false, true)
     if (courtyard?.naturalWidth) plain = { key, page }
     return page
   }
-  return { sheetOf, icon, pieces, foot, home, shell, page, flush, swatch, lookOf }
+  return { outdoorGroups, sheetOf, icon, pieces, foot, home, shell, page, flush, swatch, lookOf }
 })()

@@ -1,13 +1,13 @@
 const fs=require('fs'),vm=require('vm')
 const html=fs.readFileSync('index.html','utf8')
-const el=()=>({classList:{toggle(){},remove(){},add(){}},children:[],getContext(){return {drawImage(){},fillRect(){},fillText(){},clearRect(){}}},getBoundingClientRect(){return {left:0,top:0,width:800,height:450}},animate(){},remove(){},querySelectorAll(){return []},set id(v){ctx[v]=this},style:{setProperty(){}},offsetWidth:120,offsetHeight:34,dataset:{},append(v){this.children.push(v)},set innerHTML(html){for(const [,id] of html.matchAll(/id="(\w+)"/g))ctx[id]=el()},replaceChildren(){},setAttribute(){},showModal(){this.open=true},close(){this.open=false}})
+const el=()=>({classList:{toggle(){},remove(){},add(){}},children:[],getContext(){return {save(){},restore(){},transform(){},drawImage(){},fillRect(){},fillText(){},clearRect(){},createRadialGradient(){return {addColorStop(){}}}}},getBoundingClientRect(){return {left:0,top:0,width:800,height:450}},animate(){},remove(){},querySelectorAll(){return []},set id(v){ctx[v]=this},style:{setProperty(){}},offsetWidth:120,offsetHeight:34,dataset:{},append(v){this.children.push(v)},set innerHTML(html){for(const [,id] of html.matchAll(/id="(\w+)"/g))ctx[id]=el()},replaceChildren(){},setAttribute(){},showModal(){this.open=true},close(){this.open=false}})
 class LocalImage{
  set src(path){const png=fs.readFileSync(path);this.naturalWidth=png.readUInt32BE(16);this.naturalHeight=png.readUInt32BE(20)}
  addEventListener(){}
 }
 const ctx={Image:LocalImage,location:{protocol:'file:'},document:{createElement:el,querySelectorAll:()=>[],querySelector:el,getElementById:id=>ctx[id],createElement:el},setInterval(){},console}
 for(const [,id] of html.matchAll(/ id=(\w+)/g))ctx[id]=el()
-ctx.map.getContext=()=>({setTransform(){},save(){},restore(){},translate(){},scale(){},rotate(){},drawImage(){},measureText:()=>({width:10}),fillRect(){if(++this.n>5000000)throw Error("loop")},n:0,fillText(){},strokeText(){},beginPath(){},rect(){},clip(){},ellipse(){},stroke(){},strokeRect(){}})
+ctx.map.getContext=()=>({setTransform(){},moveTo(){},quadraticCurveTo(){},stroke(){},save(){},restore(){},translate(){},scale(){},rotate(){},drawImage(){},measureText:()=>({width:10}),fillRect(){if(++this.n>5000000)throw Error("loop")},n:0,fillText(){},strokeText(){},beginPath(){},rect(){},clip(){},ellipse(){},stroke(){},strokeRect(){}})
 const frames=[],listeners={};let ms=0;ctx.window=ctx;ctx.matchMedia=()=>({matches:false});ctx.addEventListener=(k,fn)=>{const prev=listeners[k];listeners[k]=e=>{if(prev)prev(e);fn(e)}};ctx.performance={now:()=>ms};ctx.requestAnimationFrame=f=>frames.push(f);ctx.map.clientWidth=800;ctx.map.clientHeight=450;ctx.map.animate=()=>({finished:Promise.resolve()})
 vm.createContext(ctx)
 for(const [,src,code] of html.matchAll(/<script(?: src=([^>]+))?>(.*?)<\/script>/gs)){if(src==='controls.js'||src==='music.js')continue /* need a real DOM: popups and the radio */;console.log(src);vm.runInContext(src?fs.readFileSync(src,'utf8'):code,ctx,{timeout:1000})}
@@ -36,7 +36,7 @@ const advance=()=>{let n=0;while(frames.length){assert(++n<150);frames.shift()(m
  })()`)
  assert.deepEqual(JSON.parse(festivalDraws), Array.from({length:25},(_,i)=>[true,i%8*32,Math.floor(i/8)*32,32,32]))
  run("nick.value='Vic';go.onclick()")
- assert(run('s&&!district&&area===9'))
+ assert(run('s&&district&&area===-1'))
  for(const [ms,pose] of [[0,null],[1000,'rest'],[300000,'bored'],[600000,'sleep'],[615000,'stone']]){
    assert.equal(run('idlePose({id:1,idleSince:0},'+ms+')?.state??null'),pose)
  }
@@ -66,7 +66,7 @@ const advance=()=>{let n=0;while(frames.length){assert(++n<150);frames.shift()(m
 
  ctx.switchMap.onclick()
  assert(run('s&&district'))
- for(let i=0;i<=26;i++){
+ for(let i=0;i<=29;i++){
   const address=run('addresses['+i+']')
   click(address.x*800/1280,address.y*450/720)
   assert(run('zooming'))
@@ -80,7 +80,7 @@ const advance=()=>{let n=0;while(frames.length){assert(++n<150);frames.shift()(m
    assert.equal(run('s.online.filter(v=>v.area===9).length'),2)
    assert.equal(ctx.map.width,1600);ctx.map.clientWidth=1600;ctx.map.clientHeight=900
    const key=code=>listeners.keydown({key:code,code,target:{matches:()=>false},preventDefault(){}})
-   for(const [x,y,id] of [[1040,80,'post'],[300,92,'daily'],[780,90,'quiz'],[656,85,'police'],[1308,110,'lotto'],[1190,121,'music'],[530,390,'resident']]){
+   for(const [x,y,id] of [[470,108,'post'],[300,92,'daily'],[780,90,'quiz'],[656,85,'police'],[1256,118,'lotto'],[1120,104,'music'],[530,390,'resident']]){
     click(x,y)
     for(let n=0;n<120&&!ctx.box.open&&frames.length;n++)frames.shift()(ms+=32)
     assert(ctx.box.open,id)
@@ -89,7 +89,7 @@ const advance=()=>{let n=0;while(frames.length){assert(++n<150);frames.shift()(m
     assert(!ctx.box.open)
     advance()
    }
-   click(1040,151);advance();key('KeyE');assert.equal(run('mode'),'post');key('Escape')
+   click(470,152);advance();key('KeyE');assert.equal(run('mode'),'post');key('Escape')
    ctx.speech.clientWidth=960;ctx.speech.clientHeight=540
    run("api('chat',{msg:'Chào cả phố!'})")
    assert.equal(run('speechNodes.get(s.me.id).text.textContent'),'Chào cả phố!')
@@ -105,7 +105,7 @@ const advance=()=>{let n=0;while(frames.length){assert(++n<150);frames.shift()(m
    run('renderMap()')
    click(1040,655);advance()
    assert.equal(run('s.me.x'),1040);assert.equal(run('s.me.y'),655)
-   for(const [x,y] of [[1500,640],[1500,820],[1356,790],[800,440]]){
+   for(const [x,y] of [[1504,730],[1152,800],[1312,810],[800,440]]){
     click(x,y);advance();await new Promise(setImmediate)
     assert(ctx.box.open);assert.equal(run('mode'),'yard')
     key('Escape');advance()
@@ -137,14 +137,14 @@ const advance=()=>{let n=0;while(frames.length){assert(++n<150);frames.shift()(m
  await run('enterArea(9)')
  assert.equal(run('s.online.filter(v=>v.area===9).length'),200)
  assert.equal(run('new Set(s.online.map(v=>v.x+","+v.y)).size'),200)
- assert(run('s.online.every(v=>v.x>=42&&v.x<=1558&&v.y>=147&&v.y<=861)'))
- console.log('27 areas, exits and 200 actors OK')
+ assert(run('s.online.every(v=>v.x>=130&&v.x<=1440&&v.y>=200&&v.y<=861)'))
+ console.log('28 areas, exits and 200 actors OK')
  run("s.live=true;s.clock={real:Date.now(),game:Date.parse('2026-07-01T08:00:00+07:00'),speed:1};s.roster=[{id:1,name:'Lâm'}];s.chief=1;squareLife.draw()")
- for(const [x,y,page] of [[1420,92,'rings'],[1548,112,'challenge'],[1548,184,'quiz'],[1420,184,undefined]])
+ for(const [x,y,page] of [[1420,120,'rings'],[1400,170,'challenge'],[1480,200,'quiz'],[1360,240,undefined]])
   assert.equal(run('squareLife.fairHit('+x+','+y+')?.requested'),page)
  for(const [month,title] of [['02','Hội chợ Xuân'],['05','Khu vui chơi']]){
   run("s.clock={real:Date.now(),game:Date.parse('2026-"+month+"-01T08:00:00+07:00'),speed:1};squareLife.draw()")
-  assert.equal(run("squareLife.fairHit(1420,92).label"),title)
+  assert.equal(run("squareLife.fairHit(1420,120).label"),title)
  }
  run("s.clock={real:Date.now(),game:Date.parse('2026-07-01T08:00:00+07:00'),speed:1};squareLife.draw()")
  // The holiday guest comes and goes with the calendar.
@@ -183,7 +183,7 @@ const advance=()=>{let n=0;while(frames.length){assert(++n<150);frames.shift()(m
  run("pixelCell(pixel,{naturalWidth:96,naturalHeight:128},11,100,120,64,true)")
  assert.deepEqual(Array.from(pixel.draw),[72,64,24,32,76,56,48,64])
  assert(!pixel.blurred&&pixel.imageSmoothingEnabled)
- assert(run("new Set(retroLots.filter(id=>id>=0)).size===sites.length&&addresses.every(({x,y},id)=>destinationAt(x,y+30)===id)"))
+ assert(run("addresses.length===HOTEL2&&sites.length===HOTEL2+1&&counter.length===sites.length&&addresses.every(({x,y},id)=>destinationAt(x,y)===id)"))
  for(let dir=0;dir<4;dir++)for(let frame=0;frame<3;frame++){
   run('figure(pixel,{sprite:11,facing:'+dir+',stride:'+(frame-1)+'},100,120,40)')
   assert.deepEqual(Array.from(pixel.draw),[288+frame*32,256+dir*32,32,32,80,80,40,40])
@@ -194,5 +194,30 @@ const advance=()=>{let n=0;while(frames.length){assert(++n<150);frames.shift()(m
  run("figure(pixel,{gear:['shirt','hat'],stride:1,facing:2},100,120,40)")
  assert.deepEqual(Array.from(pixel.draw),[448,192,32,32,80,80,40,40])
  assert(run("outfits.every(k=>townRules.goods[k][4])&&shelfKeys.every(k=>townRules.goods[k])"))
+// The moon circles the town: in from the left, small behind it at midnight, out on the right. By day it is out of sight.
+{
+ const at=h=>JSON.parse(run('JSON.stringify(isoTown.moonAt('+h+'))')),m=at(0)
+ assert.equal(m.x,640);assert(at(18).x<250&&at(6).x>1030&&at(18).y===at(6).y&&m.y<at(6).y)
+ assert.equal(at(6).r,130)
+ for(let h=0;h<8.25;h+=.25){
+  const a=at(h),b=at(h+.25)||a
+  assert(b.x>=a.x&&b.r>=a.r&&b.y>=a.y,'hour '+h)
+  const c=at(24-h);assert.deepEqual([c.x,c.y,c.r],[1280-a.x,a.y,a.r])
+ }
+ // It leaves and enters beyond the edges, never in the middle of the sky.
+ assert(at(8).x-at(8).r*1.36>1280&&at(16).x+at(16).r*1.36<0)
+ for(const h of [9,12,15])assert.equal(at(h),null)
+ // Brightest at midnight, darker towards both edges.
+ const dim=[0,2,4,6,7].map(h=>run('isoTown.shade('+at(h).r+')'));assert.equal(dim[0],0);assert(dim.every((v,i)=>!i||v>dim[i-1])&&dim[4]<.7)
+ // Shooting stars: now and then, short, and always inside the picture.
+ const falls=JSON.parse(run('JSON.stringify(Array.from({length:12000},(_,i)=>isoTown.meteor(i/20)))'))
+ const starts=falls.filter((m,i)=>m&&!falls[i-1]).length
+ assert(starts>=12&&starts<=35,'meteors in ten minutes: '+starts)
+ assert(falls.every(m=>!m||m.x>0&&m.x<1280&&m.y>0&&m.y<360&&m.light>=0&&m.light<=1))
+ // The hour the GM gives the sky moves it too.
+ assert.deepEqual(JSON.parse(run('JSON.stringify([720,1080,0,1440].map(m=>townSky.view(0,0,1,0,m).shown))')),[12,18,0,0])
+ for(let h=18;h<30;h+=.25)assert(at((h+.25)%24).x>=at(h%24).x)
+ assert.deepEqual(at(24),at(0))
+}
  console.log('18 NPCs, chief succession, proximity and pixel rendering OK')
 })()

@@ -81,6 +81,14 @@ Chưa có. Các mục GT-05 đến GT-08 trong `gametrack.md` chưa làm.
 
 ## Đã xong
 
+- [x] **28/12/2026 · Hành động Selfie.** Ba kiểu tạo dáng có đèn flash, ảnh hiện trong bong bóng trên đầu (`play.js` → `shots`, `drawPhoto`; `scene.js` → `drawSpeech`).
+- [x] **28/12/2026 · Sao đỏ thành Trực Ban, nhận thêm việc chung và tập thể dục từ Bà Mơ.** (`neighbors.js`, `ui.js` → `jobsCard`).
+- [x] **28/12/2026 · Bản đồ khu phố chuyển động, hiệu ứng rê chuột và bảng thông tin mới.** (`townmap.js` → `highlight`; `neighborhood.js` → `mapCard`).
+- [x] **28/12/2026 · Đèn sân khấu dịu lại, thú cưng trên sân có bóng.** (`play.js` → `drawSpotBeam`, `district.js` → `gearLights`, `ui.js` → `drawCompanion`).
+- [x] **29/12/2026 · Bảng chọn số lượng và Giếng Thần hai cột.** `ui.js` → `askCount`, `buyCount`; `drop`, `suit`, `supplyBuy`, `depotBuy` nhận `count`. Giếng Thần: `wonder-ui.js` → `stage`, `bagShelf`.
+- [x] **29/12/2026 · Phân rã và hũ xương cá.** Dung hợp chặn nguyên liệu cao hơn món chính, hiến tế có cảnh báo (`wonder.js` → `goes`, `below`; `live.js` → `splitAction`).
+- [x] **29/12/2026 · Trò mới cho khách mời sự kiện.** Chín trò, năm chuyến khác nhau, mỗi chuyến ba chặng (`trips.js`, `trip-ui.js`, `trip-ui2.js`).
+- [x] **28/12/2026 · Cân bằng dung hợp, chìa, hộp và hộp sự kiện.** (`wonder.js` → `need`, `fuseFee`; `live.js` → `wonChest`, `festDay`, `rollTops`; các khóa `fuseWear`, `fusePets`, `fuseHigh`, `boxGame`, `festDaily`, `festPet`).
 - [x] **28/12/2026 · Hạng Kim cương, hộp bạch kim, kim cương, sự kiện, chìa khoá và dòng bị phong ấn.** (`antique.js`, `antique.test.js`).
 - [x] **28/12/2026 · Nút Hướng dẫn và cẩm nang có hình.** (`guide.js`, `guide.test.js`).
 - [x] **28/12/2026 · Dung hợp có tỉ lệ thất bại, 3 sao ở mọi phẩm, 5 loại cỏ may mắn.** (`wonder.js` → `above`, `fuseOdds`; `live.js` → `fuseAction`, `improve`).
@@ -95,6 +103,7 @@ Chưa có. Các mục GT-05 đến GT-08 trong `gametrack.md` chưa làm.
 - [x] **28/12/2026 · Cô Mây hoá trang và thử đồ ở Thời trang.** Màu da, tóc, mắt, đồ bơi mua một lần, xem trước cỡ lớn (`rules.js` → `makeupPrice`, `ui.js` → `salonPage`, `fittingStage`).
 - [x] **28/12/2026 · Dáng nhân vật tự chọn.** Nam và nữ, màu da, tóc, màu tóc, màu sịp hoặc bikini (`rules.js` → `body`, `tools/body-art.js`, `body.test.js`); quần bò và giày vải hiện trên người.
 - [x] **28/12/2026 · Thông báo cửa sổ nằm cố định** ở chân cửa sổ, nội dung không còn nhảy.
+- [x] **28/12/2026 · Mỗi bộ đồ mùa một màn Slay riêng.** Bông tuyết nổ, liễn đỏ và pháo hoa, sóng lớn, mặt trăng (`slay.js`).
 - [x] **28/12/2026 · Đồ tiệm may thành lớp skin.** Ô phụ trong ô trang bị, cộng dồn buff với đồ chính, nút Hiển thị/Ẩn (`rules.js` → `looks`, `live.js` → `look`); ánh sáng Slay nằm sau nhân vật.
 - [x] **28/12/2026 · Đồ bộ đủ 7 món.** Thêm đồ cầm tay và phương tiện cho bốn bộ của tiệm may; Slay cần đủ 7 món và sáng cả xe (`rules.js` → `suits`, `tools/suit-art.js`).
 - [x] **28/12/2026 · Tách Xưởng Pixel** sang repo riêng `px-factory`.

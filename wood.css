@@ -63,6 +63,7 @@ body :is(#join, #gameConfirm, #gmNote) button:not(.bodyPicker button),
 body:not(:has(.inSquare)) #dock button,
 .inSquare #dock :is(#send, #chatTabs button),
 body #switchMap,
+body #mapZoom,
 #streetTabs button {
   border: 1px solid transparent;
   border-radius: 0;
@@ -76,7 +77,7 @@ body #switchMap,
 :is(#box, #streetService) #content button:not(.bodyPicker button, .itemTile, .gearSlot, .flairSample, .characterTitle, .portraitPet, .deskWho, .kpBare, .deskJobs button, .deskFacts button, .deskTabs button, .lotWheel button, .lotBalls button, .lotoGrid button, .surveyStars button, .slots button, .kpNumbers button, .faceGrid button) { padding: 5px 11px 8px }
 :is(#box, #streetService) #content button:not(.bodyPicker button, .itemTile, .gearSlot, .flairSample, .characterTitle, .portraitPet, .deskWho, .kpBare, .deskJobs button, .deskFacts button, .deskTabs button, .lotWheel button, .lotBalls button, .lotoGrid button, .surveyStars button, .slots button, .kpNumbers button, .faceGrid button):hover,
 body :is(#join, #gameConfirm, #gmNote) button:not(.bodyPicker button):is(:hover, .active),
-body:not(:has(.inSquare)) #dock button:hover, body #switchMap:hover, #streetTabs button:hover { border-image: var(--wood-on) }
+body:not(:has(.inSquare)) #dock button:hover, body #switchMap:hover, body #mapZoom:hover, #streetTabs button:hover { border-image: var(--wood-on) }
 :is(#box, #streetService) #content button.kpMain:not(.itemTile, .bagCategories button),
 html body :is(#join #go, #gameConfirm #confirmAccept, #gmNote #gmNoteOk, #playfield #dock #send) { border-image: var(--go); color: #fff8e0; text-shadow: 0 1px #17392f }
 :is(#box, #streetService) #content button.kpMain:not(.itemTile, .bagCategories button):hover,
@@ -290,6 +291,7 @@ html body #rehab > div { border: 0 solid transparent; border-width: 8px 8px 12px
 @media (max-width: 1130px) { .inSquare #playBar { max-width: calc(100vw - 40px) } }
 /* Medals: one tile a title, grey until it is earned. */
 .medalAlbum { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 230px), 1fr)); gap: 6px; margin: 6px 0 }
+.medalAlbum h4 { grid-column: 1 / -1 }
 .medalAlbum article { display: flex; gap: 8px; align-items: center; padding: 6px 8px; border: 2px solid #d9bd86; background: #fffaf0 }
 .medalAlbum article:not(.found) .itemIcon { filter: grayscale(1); opacity: .55 }
 .medalAlbum article:not(.found) { background: #f6ead0 }
@@ -313,7 +315,7 @@ html body #rehab > div { border: 0 solid transparent; border-width: 8px 8px 12px
 .inSquare #dock #faceSheet button:is(:hover, :focus-visible) { background: #fff4d6 }
 body:not(:has(.inSquare)) #faceOpen { display: none }
 /* The second row of the action bar. */
-.actIcon { display: block; width: 24px; height: 24px; margin: 3px 0 1px; background: url(assets/retro/emote-icons.png) calc(var(--x) * -24px) 0 / 288px 24px; image-rendering: pixelated }
+.actIcon { display: block; width: 24px; height: 24px; margin: 3px 0 1px; background: url(assets/retro/emote-icons.png) calc(var(--x) * -24px) 0 / 312px 24px; image-rendering: pixelated }
 .inSquare #playBar .actRow { display: flex; flex: 0 0 100%; flex-wrap: wrap; gap: 2px }
 .inSquare #playBar .actRow button { width: 52px }
 .inSquare #playBar .actOpen[aria-expanded='true'] { border-image-source: url(assets/retro/hud-slot-on.png) }

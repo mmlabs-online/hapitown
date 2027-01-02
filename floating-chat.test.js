@@ -164,6 +164,17 @@ async function main() {
   panel.dataset = {}
   serviceWindow.enter(true, 'new')
   assert(!panel.classList.contains('wide') && !$('serviceMax').hidden)
+  // A dialog folded up lets go of the page behind it, and locks it again when it opens.
+  const box = $('box')
+  let modal = true
+  Object.assign(box, { open: true, matches: () => modal, close() { this.open = false }, show() { this.open = true; modal = false }, showModal() { this.open = true; modal = true } })
+  dialogWindow.enter(true, 'gm')
+  assert(modal)
+  $('dialogMin').onclick()
+  assert(box.open && !modal && box.classList.contains('mini'))
+  dialogWindow.expand()
+  assert(box.open && modal && !box.classList.contains('mini'))
+  dialogWindow.enter(false)
   const text = $('airText'),
     queue = []
   $('airTrack').clientWidth = 760

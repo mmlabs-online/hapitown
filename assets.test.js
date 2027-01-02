@@ -32,7 +32,9 @@ assert.deepEqual(iconMeta('item-icons', 'pack/item691.png'), {
 })
 assert.equal(iconMeta('item-icons', 'pack/items_sheet.png'), undefined)
 // Every vehicle has its own row, those of the seasonal sets in a sheet of their own.
-const rides = rows.filter((o) => o.id.startsWith('vehicle/'))
+const rides = rows.filter((o) => o.id.startsWith('vehicle/') && !o.key.startsWith('ride-'))
+// And once more from every side, in the order art.js reads them.
+assert.deepEqual(rows.filter((o) => o.file === 'assets/retro/rides-iso.png').map((o) => o.key.slice(5)), require('fs').readFileSync('art.js', 'utf8').match(/const rideSeats = \{([^}]+)\}/)[1].match(/\w+(?=: \[)/g))
 assert.deepEqual(rides.map((o) => o.key).sort(), [...R.vehicleKeys].sort())
 assert(rides.every((o) => o.file === 'assets/retro/' + (R.suitOf[o.key] ? 'suit-rides' : 'rides') + '.png'))
 for (const k of [...R.mounts, ...R.flyers]) assert(R.vehicleKeys.includes(k) && !R.pets.includes(k), k)

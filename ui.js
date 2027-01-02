@@ -1,6 +1,6 @@
 // Play back a short trail, using world units and elapsed time instead of frames.
 // big: how many times its own drawing the pet is shown.
-function followPet(f, owner, now, area, key, bounds, big = 1) {
+function followPet(f, owner, now, area, key, bounds, big = 1, slanted = false) {
   const gap = (owner.vehicleGrade != null ? 52 : 42) * Math.max(1, owner.size || 1) + 14 * (big - 1)
   const { x, y } = owner
   const last = f?.trail.at(-1)
@@ -18,7 +18,7 @@ function followPet(f, owner, now, area, key, bounds, big = 1) {
       active: false,
     }
   }
-  const dt = Math.min(0.05, (now - f.time) / 1000)
+  const dt = Math.min(0.1, (now - f.time) / 1000)
   f.time = now
   const path = f.trail
   if (x !== last.x || y !== last.y) {
@@ -52,7 +52,7 @@ function followPet(f, owner, now, area, key, bounds, big = 1) {
   if (distance > 0.45 && stride > 0) {
     f.x += (vx * stride) / distance
     f.y += (vy * stride) / distance
-    f.face = Math.abs(vx) > Math.abs(vy) ? (vx > 0 ? 2 : 1) : vy > 0 ? 0 : 3
+    f.face = facingOf(vx, vy, slanted)
     f.step += Math.min(stride, dt * 150)
     f.last = now
   }
@@ -64,7 +64,8 @@ const townUI = (() => {
   const titleText = (title, awards, rank = awards[title]) =>
     ladders[title]?.[rank] || title
   // The whole collection. Titles closest to their next rank come first, finished ones last.
-  function medalAlbum(parent) {
+  // only: one group of titles, or everything under a heading for each group.
+  function medalAlbum(parent, only) {
     const u = s.me
     const album = el(parent, 'div', undefined, 'medalAlbum')
     const tile = (title, rank, name) => {
@@ -79,7 +80,11 @@ const townUI = (() => {
       const next = steps.find((n) => n > count)
       return { title, rule, steps, count, next, near: next ? count / next : -1 }
     })
-    for (const { title, rule, steps, count, next } of rows.sort((a, b) => b.near - a.near)) {
+    let shelf
+    const place = (title) => titleGroupKeys.indexOf(titleGroup(title))
+    for (const { title, rule, steps, count, next } of rows.filter((v) => !only || titleGroup(v.title) === only).sort((a, b) => place(a.title) - place(b.title) || b.near - a.near)) {
+      const group = titleGroup(title)
+      if (!only && group !== shelf) el(album, 'h4', (shelf = group) + ' · ' + titleGroups[group].filter((t) => u.awards[t]).length + ' / ' + titleGroups[group].length)
       const rank = u.awards[title] || 0
       const info = tile(title, rank, title)
       el(info, 'small', rule)
@@ -121,7 +126,8 @@ const townUI = (() => {
       eggs: 'Đập trứng',
       fuse: 'Giếng Thần · Dung hợp',
       offer: 'Giếng Thần · Hiến tế',
-      works: 'Công trình phố',
+      split: 'Giếng Thần · Phân rã',
+      landmarks: 'Landmark khu phố',
       guide: 'Hướng dẫn chơi',
       petRace: 'Đường đua thú cưng',
       vet: 'Bác sĩ thú y',
@@ -138,7 +144,7 @@ const townUI = (() => {
       honours: 'Người đạt giải các tuần trước',
       diplomas: 'Bằng khen của tôi',
       desk: 'Sổ khu phố',
-      home: 'Chỗ ở & việc chung',
+      home: 'Chỗ ở',
       bag: 'Nhân vật',
       toss: 'Chọn đồ để ném',
       detail: 'Thông tin vật phẩm',
@@ -153,7 +159,6 @@ const townUI = (() => {
       antique: 'Mở hộp',
       unseal: 'Giám định phong ấn',
       appraisal: 'Mở hộp',
-      quantity: 'Chọn số lượng',
       lottery: 'Quầy vé số',
       people: 'Danh bạ cư dân',
       person: 'Hồ sơ cư dân',
@@ -175,8 +180,11 @@ const townUI = (() => {
       film: 'Sân chiếu phim',
       play: 'Nhà hát',
       kick: 'Sút bóng',
-      temple: 'Đình làng',
+      temple: 'Chùa',
+      festival: 'Quảng trường lễ hội',
+      garden: 'Vườn chung',
       park: 'Công viên',
+      beach: 'Bãi biển',
       jobs: 'Việc chung',
       social: 'Nhà ở xã hội',
       terms: 'Các nhiệm kỳ',
@@ -233,11 +241,11 @@ const townUI = (() => {
   }
   // Opens a page in the current window. Only the town book leads the resident to its keeper.
   // Tools for the pages in places.js.
-  const kit = () => ({ el, button, buyButton, card, line, row, link, select, send, show, askGame, visitNPC, errand, exactTem, name, bust, itemTile, buyMany, bagRoom, showing: (key) => panelOpen() && page === key && mode === 'live' && !s.forced, note: (text) => (note.textContent = text) })
+  const kit = () => ({ el, button, buyButton, card, line, row, link, select, send, show, askGame, visitNPC, errand, exactTem, name, bust, itemTile, buyMany, buyCount, askCount, countBadge, bagRoom, showing: (key) => panelOpen() && page === key && mode === 'live' && !s.forced, note: (text) => (note.textContent = text) })
   const link = (parent, key, id, label) =>
     button(parent, label || titles[key], () => {
       if (page !== 'desk' && page !== 'guide') return show(key, id)
-      if (['rings', 'garage', 'repair', 'depot', 'tailor', 'salon', 'secondhand', 'petShop', 'eggs', 'antique', 'unseal', 'fuse', 'offer', 'zoo', 'boarding', 'event', 'eventSet', 'vet', 'indoor', 'outdoor', 'party', 'meeting', 'ranking'].includes(key))
+      if (['rings', 'garage', 'repair', 'depot', 'tailor', 'salon', 'secondhand', 'petShop', 'eggs', 'antique', 'unseal', 'fuse', 'offer', 'split', 'zoo', 'boarding', 'event', 'eventSet', 'vet', 'indoor', 'outdoor', 'party', 'meeting', 'ranking'].includes(key))
         return visitNPC(key, id)
       if (!squareLife.route(key)) show(key, id)
     })
@@ -250,6 +258,13 @@ const townUI = (() => {
     const b = button(parent, label, () => visitNPC(key, id))
     b.title = 'Đến gặp ' + keeper
     return b
+  }
+  function smashButton(parent, k) {
+    return button(parent, 'Đập trứng', () => {
+      wonderUI.lay(k)
+      if (squareLife.owns('eggs')) show('eggs')
+      else visitNPC('eggs')
+    }, 'kpMain')
   }
   function input(parent, label, value = '', type = 'text', min = 0, max = 1000000) {
     const row = el(parent, 'label', label, 'kpField')
@@ -365,7 +380,7 @@ const townUI = (() => {
           ' ' +
           hp +
           '/100' +
-          (hp < 100 ? ' · Phí ' + rideWords(o.k)[1].toLowerCase() + ' ' + R.compactTem(R.repairFee(o, c)) + ' tem' : ''),
+          (hp < 100 ? ' · Phí ' + rideWords(o.k)[1].toLowerCase() + ' ' + R.compactTem(townLandmark.off(R.repairFee(o, c), s.landmarks, 'repair')) + ' tem' : ''),
       )
     }
     line(
@@ -395,16 +410,21 @@ const townUI = (() => {
       )
 
     if (R.clovers[o.k]) line(a, 'Ném kèm khi dung hợp ở Giếng Thần: +' + R.clovers[o.k] + '% tỉ lệ thành công. Mỗi lần dùng một ngọn.')
-    if (o.id && townWonder.graded(o.k) && townWonder.fusable({ ...o, worn: false })) line(a, 'Dung hợp cùng 2 món cùng loại, cùng phẩm để lên ' + wonderUI.nextWord(o) + '.')
+    if (o.id && townWonder.graded(o.k) && townWonder.fusable({ ...o, worn: false })) line(a, 'Dung hợp cùng ' + (townWonder.need(o, c) - 1) + ' món cùng loại để lên ' + wonderUI.nextWord(o) + '.')
+    if (R.eggs.includes(o.k)) {
+      const tiers = townWonder.eggs[o.k].tiers.map((n, i) => n && 'T' + (i + 1) + ' ' + n + '%').filter(Boolean).join(' · ')
+      line(a, 'Đập ở Tiệm thú cưng để nở ra một thú cưng ngẫu nhiên: ' + tiers + '.')
+    }
+    if (o.k === 'fishBone') line(a, 'Nguyên liệu ở Giếng Thần: thay một món kèm khi dung hợp đồ mặc, xe, thú cưng, hoặc ném vào khi hiến tế. Có khi phân rã đồ.')
     const stat = R.tonics.indexOf(o.k)
     if (stat >= 0) line(a, R.stats[stat] + ' +' + c.tonicBonus + ' · ' + c.tonicMinutes + ' phút')
     if (R.snacks[o.k]) line(a, 'Thưởng online ×2 · ' + R.snacks[o.k] + ' phút')
     const meal = R.petFood[o.k]
     if (meal) line(a, 'Thức ăn thú cưng · +' + meal.hp + ' sức khỏe · +' + meal.xp + ' KN')
-    if (o.seal) el(a, 'p', '🔒 ' + o.seal + ' dòng bị phong ấn · Chưa có hiệu lực. Nhờ chú Sáu giải để biết là gì.', 'sealNote')
+    if (o.seal) el(a, 'p', '🔒 ' + o.seal + ' dòng bị phong ấn · Chưa có hiệu lực. Giải phong ấn ở tiệm Đồ cổ để biết là gì.', 'sealNote')
     for (const v of o.lines ? townAntique.lines(o) : []) el(a, 'p', '✦ ' + v, 'sealLine')
     if (o.lines?.some((l) => l.buff)) line(a, 'Có hiệu lực khi mặc. Dòng trùng với thú cưng hoặc món khác chỉ tính một lần.')
-    if (R.boxKeys[o.k]) line(a, 'Mở bằng ' + R.goods[R.boxKeys[o.k]][0].toLowerCase() + ', hoặc nhờ chú Sáu mở hộ: ' + exactTem(R.openFee(o.k, u.perks, c)) + '.')
+    if (R.boxKeys[o.k]) line(a, 'Mở bằng ' + R.goods[R.boxKeys[o.k]][0].toLowerCase() + ', hoặc giám định ở tiệm Đồ cổ: ' + exactTem(R.openFee(o.k, u.perks, c)) + '.')
     if (R.festBoxes[o.k]) line(a, 'Không cần chìa. Có thú cưng và đồ ' + R.festiveNames[R.festBoxes[o.k]] + ', đôi khi có trang phục mùa.')
     if (R.keyKinds.includes(o.k)) line(a, 'Mở ' + R.goods[Object.keys(R.boxKeys).find((k) => R.boxKeys[k] === o.k)][0].toLowerCase() + ' miễn phí. ' + 'Cách kiếm: ' + R.keySources)
     if (R.vows.includes(o.k)) line(a, 'Lễ vật dùng một lần khi đăng ký kết hôn.')
@@ -636,9 +656,8 @@ const townUI = (() => {
     el(tile, 'b', '×' + count, 'itemCount')
     if (tile.tagName === 'BUTTON') tile.setAttribute('aria-label', tile.getAttribute('aria-label') + ' · ' + count + ' món')
   }
-  // A whole number between 1 and the limit, whatever was typed.
-  const whole = (field, max) => Math.max(1, Math.min(max, Math.floor(+field.value) || 1))
-  function shelf(grid, key, { groups, priced, rows = true } = {}) {
+  // first: the name of the order the tiles come in. more: further orders, [key, name, compare]. after(tiles) gets what is shown.
+  function shelf(grid, key, { groups, priced, rows = true, first = 'Thứ tự gốc', more = [], after } = {}) {
     const state = (finds[key] ||= { term: '', group: '', sort: '' })
     if (!groups?.includes(state.group)) state.group = ''
     const bar = document.createElement('div')
@@ -661,7 +680,8 @@ const townUI = (() => {
     }
     if (groups) pick('Lọc theo loại', 'group', [['', 'Tất cả loại'], ...groups.map((g) => [g, g])])
     pick('Sắp xếp', 'sort', [
-      ['', 'Thứ tự gốc'],
+      ['', first],
+      ...more,
       ['name', 'Tên A–Z'],
       ...(priced ? [['cheap', 'Giá thấp trước'], ['dear', 'Giá cao trước']] : []),
     ])
@@ -680,12 +700,13 @@ const townUI = (() => {
         name: (a, b) => title(a).localeCompare(title(b), 'vi'),
         cheap: (a, b) => (a.price ?? 0) - (b.price ?? 0),
         dear: (a, b) => (b.price ?? 0) - (a.price ?? 0),
+        ...Object.fromEntries(more.map(([key, , compare]) => [key, compare])),
       }
       const words = (tile) => plain([...tile.querySelectorAll('.itemType,.itemGrade:not(.common),small')].map((v) => v.textContent).join(' '))
       const term = plain(state.term.trim())
       let seen = 0
       for (const tile of tiles.sort((a, b) => sorts[state.sort]?.(a, b) || a.order - b.order)) {
-        tile.hidden = !!(term && !words(tile).includes(term)) || !!(state.group && tile.group !== state.group)
+        tile.hidden = !!(term && !words(tile).includes(term)) || !!(state.group && ![tile.group].flat().includes(state.group))
         if (!tile.hidden) seen += tile.count || 1
         grid.append(tile)
       }
@@ -697,6 +718,7 @@ const townUI = (() => {
       total.textContent = (seen < all ? seen + '/' : '') + all + ' món'
       none.hidden = seen > 0 || !tiles.length
       bar.hidden = !tiles.length
+      after?.(tiles.filter((tile) => !tile.hidden))
     }
     query.oninput = () => {
       state.term = query.value
@@ -714,24 +736,17 @@ const townUI = (() => {
     gauge.max = u.bagLimits[i]
     gauge.value = u.usage[i]
     gauge.classList.toggle('isFull', full >= 0.9)
-    if (level >= R.bagSteps) return
+    const more = R.bagMore(level, i, s.cfg)
+    if (!more) return
     const cost = R.bagPrice(level, s.cfg)
     const grow = button(bar, 'Nới túi', () =>
-      askGame('Nới túi', 'Nới ngăn ' + R.bags[i] + ' thêm ' + R.bagStep[i] + ' chỗ với giá ' + exactTem(cost) + '? Chỗ mới giữ mãi mãi.', () => send('bagGrow', { bag: i, price: cost })))
+      askGame('Nới túi', 'Nới ngăn ' + R.bags[i] + ' thêm ' + more + ' chỗ với giá ' + exactTem(cost) + '? Chỗ mới giữ mãi mãi.', () => send('bagGrow', { bag: i, price: cost })))
     grow.disabled = u.coins < cost
-    grow.title = 'Thêm ' + R.bagStep[i] + ' ô · ' + exactTem(cost)
+    grow.title = 'Thêm ' + more + ' ô · ' + exactTem(cost)
   }
-  // Things people use up are bought several at a time.
+  // Whatever can be bought again and again asks how many.
   function buyMany(tile, k, price) {
-    const bar = row(tile)
-    bar.classList.add('buyMany')
-    const field = el(bar, 'input')
-    field.type = 'number'
-    field.min = field.step = field.value = 1
-    field.max = 100
-    field.setAttribute('aria-label', 'Số lượng ' + R.goods[k][0])
-    const buy = buyButton(bar, price, () => send('buy', { key: k, price, count: whole(field, 100) }))
-    field.oninput = () => setPrice(buy, price * whole(field, 100))
+    return buyButton(row(tile), price, () => buyCount({ k, grade: 0 }, price, (count) => send('buy', { key: k, price, count })))
   }
   function choose(p, label = 'Cư dân', filter = () => true) {
     return select(
@@ -746,10 +761,8 @@ const townUI = (() => {
     const previous = page
     const result = await api(a, data)
     busy = false
-    if (a === 'open' && result?.appraisal && !s.forced) {
-      squareLife.clear()
-      return show('appraisal', result.appraisal)
-    }
+    // Shown in the same window, so the back button returns to where the box was opened.
+    if (a === 'open' && result?.appraisal && !s.forced) return show('appraisal', result.appraisal)
     if (!result || !panelOpen() || page !== previous || mode !== 'live') return
     if (result.forced) return
     show(next, id)
@@ -759,6 +772,9 @@ const townUI = (() => {
   function cancelConfirmation() {
     $('confirmAccept').onclick = null
     if (confirmation.open) confirmation.close()
+    $('confirmCount').hidden = true
+    $('confirmCount').replaceChildren()
+    $('confirmAccept').disabled = false
   }
   $('confirmCancel').onclick = cancelConfirmation
   confirmation.oncancel = (e) => {
@@ -773,6 +789,11 @@ const townUI = (() => {
       if (e.key === 'Escape') {
         e.preventDefault()
         cancelConfirmation()
+      }
+      // The field itself never hears the key, see above.
+      if (e.key === 'Enter' && e.target.tagName === 'INPUT') {
+        e.preventDefault()
+        if (!$('confirmAccept').disabled) $('confirmAccept').click()
       }
     },
     true,
@@ -791,9 +812,71 @@ const townUI = (() => {
     confirmation.showModal()
     $('confirmCancel').focus()
   }
+  // The same small window, asking how many. total(n) says what that many costs or does.
+  function askCount(action, o, { most, line: about, total = () => '', start = 1 }, accept) {
+    if (busy || confirmation.open) return
+    let n = Math.min(start, most)
+    askGame(action, '', () => accept(n))
+    const box = $('confirmCount'), go = $('confirmAccept')
+    box.hidden = false
+    const head = el(box, 'div', undefined, 'countHead')
+    if (items.includes(o.k) || R.tonics.includes(o.k) || R.supplies[o.k]) head.append(itemIcon(o.k, 44, o.grade, o.title))
+    else el(head, 'span', R.goods[o.k][1], 'kpIcon')
+    const words = el(head, 'div')
+    el(words, 'strong', (o.title || R.supplies[o.k]?.[0] || R.goods[o.k][0]) + (R.goods[o.k]?.[4] ? ' · ' + R.gradeName(o) : ''))
+    if (about) el(words, 'small', about)
+    const bar = el(box, 'div', undefined, 'countBar')
+    const less = button(bar, '−', () => set(n - 1))
+    less.setAttribute('aria-label', 'Bớt một')
+    const field = el(bar, 'input')
+    field.type = 'number'
+    field.inputMode = 'numeric'
+    field.min = field.step = 1
+    field.max = most
+    field.setAttribute('aria-label', 'Số lượng')
+    const more = button(bar, '+', () => set(n + 1))
+    more.setAttribute('aria-label', 'Thêm một')
+    const quick = el(box, 'div', undefined, 'countQuick')
+    const picks = [...[1, 5, 10, 20, 50].filter((v) => v < most), most].map((v) => [v, button(quick, v === most ? 'Tối đa ' + v : v, () => set(v))])
+    if (most < 2) quick.hidden = true
+    function set(v, typing) {
+      const ok = Number.isInteger(v) && v >= 1 && v <= most
+      n = ok ? v : Math.max(1, Math.min(most, Math.floor(v) || 1))
+      if (!typing) field.value = n
+      go.disabled = typing && !ok
+      less.disabled = n <= 1
+      more.disabled = n >= most
+      for (const [value, b] of picks) b.setAttribute('aria-pressed', String(value === n && !go.disabled))
+      $('confirmMessage').textContent = go.disabled ? 'Chọn từ 1 đến ' + most + '.' : total(n)
+    }
+    field.oninput = () => set(field.value === '' ? NaN : +field.value, true)
+    field.onblur = () => set(n)
+    set(n)
+    // A phone would cover the window with its keyboard.
+    if (matchMedia('(pointer: fine)').matches) { field.focus(); field.select() }
+    else go.focus()
+  }
+  // How many more of a thing the bag can take.
+  function bagSpace(o) {
+    const i = R.goods[o.k][3] || 0, free = Math.max(0, s.me.bagLimits[i] - s.me.usage[i])
+    if (R.stockKey(o)[0] === '#') return free
+    const n = alikeCount(o)
+    return free * R.pileMax + (Math.ceil(n / R.pileMax) * R.pileMax - n)
+  }
+  // Asks how many to buy, up to what the purse and the bag allow.
+  function buyCount(o, price, accept, { most = 100, action = 'Mua', purse = s.me.coins, room = bagSpace(o), have = s.me.items.filter((x) => x.k === o.k).length } = {}) {
+    const afford = Math.floor(purse / price)
+    if (afford < 1) return void (note.textContent = 'Còn thiếu ' + exactTem(price - purse) + '.')
+    if (room < 1) return void (note.textContent = 'Ngăn ' + R.bags[R.goods[o.k][3] || 0] + ' đã đầy.')
+    askCount(action, o, {
+      most: Math.min(most, afford, room),
+      line: 'Giá ' + exactTem(price) + ' mỗi món' + (have ? ' · Đang có ' + have : ''),
+      total: (n) => 'Tổng ' + exactTem(price * n) + ' · Còn lại ' + exactTem(purse - price * n) + '.',
+    }, accept)
+  }
   // Animals are looked after, machines are repaired.
   const rideWords = (k) => (R.mounts.includes(k) ? ['Sức', 'Chăm sóc'] : ['Độ bền', 'Sửa'])
-  const wearWord = (o) => (R.vehicleKeys.includes(o.k) ? (o.worn ? 'Cất' : R.mounts.includes(o.k) ? 'Cưỡi' : 'Đi') : o.worn ? 'Tháo' : 'Mặc')
+  const wearWord = (o) => (R.vehicleKeys.includes(o.k) ? (o.worn ? 'Cất' : 'Dùng') : o.worn ? 'Tháo' : 'Mặc')
   function canWear(o) {
     return R.goods[o.k][4] && !o.broken && (!R.vehicleKeys.includes(o.k) || R.durability(o) > 0)
   }
@@ -823,10 +906,12 @@ const townUI = (() => {
     const more = desc(o).split(' · ').slice(1).join(' · ')
     if (more) line(label, more)
     const most = o.worn || o.placed != null ? 1 : alikeCount(o)
-    const amount = most > 1 ? num(a, 'Số lượng · Đang có ' + most, 1, 1, most) : null
-    if (amount) amount.step = 1
-    const count = () => (amount ? whole(amount, most) : 1)
-    const many = () => (count() > 1 ? count() + ' × ' : '') + avatar(o)
+    if (most > 1) line(label, 'Đang có ' + most)
+    // One of a kind is only confirmed, a pile asks how many.
+    const several = (action, total, accept, limit = most) =>
+      most > 1
+        ? askCount(action, o, { most: Math.min(most, limit), line: 'Đang có ' + most, total: (n) => total((n > 1 ? n + ' × ' : '') + avatar(o), n) }, accept)
+        : askGame(action, total(avatar(o), 1), () => accept(1))
     const act=row(a)
     const facts = el(a, 'div', undefined, 'itemFacts')
     itemDetails(facts, o)
@@ -849,27 +934,27 @@ const townUI = (() => {
     if (quote) errand(act, 'depot', id, 'Bán')
     if (R.snacks[o.k])
     {
-      button(act, 'Ăn', () => send('eat', { id, count: count() }, 'bag'))
+      const eat = (count) => send('eat', { id, count }, 'bag')
+      button(act, 'Ăn', () => (most > 1 ? several('Ăn', (_, n) => 'Thưởng online ×2 trong ' + n * R.snacks[o.k] + ' phút.', eat) : eat(1)))
     }
     if (R.tonics.includes(o.k))
       button(act, 'Uống', () =>
         send('eat', { id }, 'bag'),
       )
     if (R.boxes.includes(o.k) || R.festBoxes[o.k]) townAntique.openers(act, kit(), o, true)
+    if (R.eggs.includes(o.k)) smashButton(act, o.k)
     if (o.seal) errand(act, 'unseal', null, 'Giải phong ấn')
-    const alike = alikeCount(o)
-    if (area === 9) button(act, (R.pranks.includes(o.k) ? 'Thả xuống sân' : 'Ném') + (alike > 1 ? ' 1 món' : ''), () => toss(o, 'ground'))
+    if (townWonder.below(o)) errand(act, 'split', o.id, 'Phân rã')
+    if (area === 9) button(act, R.pranks.includes(o.k) ? 'Thả xuống sân' : 'Ném', () => toss(o, 'ground'))
     if (!o.broken)
       button(
         act,
         R.isSouvenir(o) ? 'Vô hiệu hoá kỷ vật' : 'Bỏ',
         () =>
-          askGame(
+          several(
             R.isSouvenir(o) ? 'Vô hiệu hoá kỷ vật' : 'Bỏ vật phẩm',
-            R.isSouvenir(o)
-              ? 'Kỷ vật sẽ mất vĩnh viễn mọi hiệu ứng và ghi tên bạn.'
-              : 'Bỏ ' + many() + '? Món đồ sẽ bị xoá vĩnh viễn.',
-            () => send('destroy', { id, confirm: true, count: count() }, 'bag'),
+            (what) => (R.isSouvenir(o) ? 'Kỷ vật sẽ mất vĩnh viễn mọi hiệu ứng và ghi tên bạn.' : 'Bỏ ' + what + '? Món đồ sẽ bị xoá vĩnh viễn.'),
+            (count) => send('destroy', { id, confirm: true, count }, 'bag'),
           ),
         'kpDanger',
       )
@@ -892,11 +977,11 @@ const townUI = (() => {
     const dest = choose(tr),
       gift = num(tr, 'Tem gửi kèm', 0)
     button(tr, 'Chuyển vật phẩm', () => {
-      const data = { id, to: +dest.value, amount: +gift.value, count: count() }
-      askGame(
+      const data = { id, to: +dest.value, amount: +gift.value }
+      several(
         'Chuyển vật phẩm',
-        'Gửi ' + many() + ' và ' + exactTem(data.amount) + ' cho ' + name(data.to) + '?',
-        () => send('send', data, 'bag'),
+        (what) => 'Gửi ' + what + (data.amount ? ' và ' + exactTem(data.amount) : '') + ' cho ' + name(data.to) + '?',
+        (count) => send('send', { ...data, count }, 'bag'),
       )
     }).disabled = !dest.value
     const selling = el(p, 'details', undefined, 'kpCard')
@@ -977,7 +1062,7 @@ const townUI = (() => {
       friend.title = (pet.pet.name || R.goods[pet.k][0]) + ' · Cấp ' + pet.pet.level
       friend.setAttribute('aria-label', friend.title)
     }
-    el(portrait, 'small', '↻ Bấm để xoay')
+    el(portrait, 'small', '↻').setAttribute('aria-hidden', 'true')
     const worn = new Map(u.items.filter((o) => o.worn && !R.suitOf[o.k]).map((o) => [R.goods[o.k][4], o]))
     // The tailor's pieces have a small place of their own in the corner of the main one.
     const skins = new Map(u.items.filter((o) => o.worn && R.suitOf[o.k]).map((o) => [R.goods[o.k][4], o]))
@@ -1111,21 +1196,40 @@ const townUI = (() => {
     }
     if (view === 'titles') {
       body.classList.add('titlesPage')
-      const awards = Object.entries(u.awards).flatMap(([label, rank]) =>
-        ladders[label] ? Array.from({ length: rank }, (_, i) => [label, rank - i]) : [[label, rank]],
-      )
-      el(body, 'h3', 'Danh hiệu đã đạt · ' + awards.length)
-      if (!awards.length)
-        line(body, 'Bạn chưa có danh hiệu. Hoàn thành 5 lượt công ích để nhận huy chương Kế hoạch nhỏ.')
-      for (const [label, rank] of awards) {
+      const owned = Object.keys(u.awards), state = (finds.titles ||= { group: '', sort: '' })
+      const sizes = { ...Object.fromEntries(Object.entries(titleGroups).map(([k, list]) => [k, list.length])), [hiddenGroup]: mysteries.length }
+      el(body, 'h3', 'Danh hiệu đã đạt · ' + owned.length)
+      const filters = el(body, 'div', undefined, 'titleGroups')
+      const bar = el(body, 'div', undefined, 'shelfBar')
+      const sort = el(bar, 'select')
+      sort.setAttribute('aria-label', 'Sắp xếp')
+      for (const [value, text] of [['', 'Hạng cao trước'], ['low', 'Hạng thấp trước'], ['name', 'Tên A–Z']]) el(sort, 'option', text).value = value
+      sort.value = state.sort
+      sort.onchange = () => {
+        state.sort = sort.value
+        paint()
+      }
+      const page = el(body, 'div', undefined, 'titleShelves')
+      const chips = ['', ...titleGroupKeys].map((key) => {
+        const got = owned.filter((t) => !key || titleGroup(t) === key).length
+        const chip = button(filters, (key || 'Tất cả') + ' · ' + got + (sizes[key] ? '/' + sizes[key] : ''), () => {
+          state.group = key
+          paint()
+        })
+        chip.key = key
+        return chip
+      })
+      const byRank = (a, b) => u.awards[b] - u.awards[a], byName = (a, b) => a.localeCompare(b, 'vi')
+      const order = (a, b) => (state.sort === 'name' ? 0 : state.sort ? byRank(b, a) : byRank(a, b)) || byName(a, b)
+      function entry(list, label, rank) {
         const active = u.title === label && rank === (u.titleRank || u.awards[label])
-        const entry = el(body, 'div', undefined, 'titleEntry')
-        entry.append(itemIcon('medal', 36, rank - 1, label))
-        const info = el(entry, 'div')
+        const row = el(list, 'div', undefined, 'titleEntry' + (active ? ' isWorn' : ''))
+        row.append(itemIcon('medal', 36, rank - 1, label))
+        const info = el(row, 'div')
         el(info, 'strong', titleText(label, u.awards, rank))
         el(info, 'small', (ladders[label] ? label + ' · ' : '') + rankName(label, rank))
         button(
-          entry,
+          row,
           active ? 'Gỡ' : 'Đeo',
           () =>
             send('title', {
@@ -1135,14 +1239,38 @@ const townUI = (() => {
           active ? '' : 'kpMain',
         )
       }
-      relicCollection(body)
-      const details = el(body, 'details')
-      details.open = !awards.length
-      el(details, 'summary', 'Bộ sưu tập huy chương · ' + milestones.filter(([t]) => u.awards[t]).length + ' / ' + milestones.length)
-      medalAlbum(details)
-      const secret = el(body, 'details')
-      el(secret, 'summary', 'Danh hiệu ẩn · ' + mysteries.filter((t) => u.awards[t]).length + ' / ' + mysteries.length)
-      mysteryList(secret)
+      function paint() {
+        page.replaceChildren()
+        for (const chip of chips) {
+          chip.classList.toggle('kpMain', chip.key === state.group)
+          chip.setAttribute('aria-pressed', chip.key === state.group)
+        }
+        const shelf = (name, labels) => {
+          if (!labels.length) return
+          if (name) el(page, 'h4', name)
+          const list = el(page, 'div', undefined, 'titleList')
+          // Some titles read differently at every rank, and any rank reached can be worn.
+          for (const label of labels) for (let rank = u.awards[label], last = ladders[label] ? 1 : rank; rank >= last; rank--) entry(list, label, rank)
+        }
+        if (!owned.length) line(page, 'Bạn chưa có danh hiệu. Hoàn thành 5 lượt công ích để nhận huy chương Kế hoạch nhỏ.')
+        for (const key of state.group ? [state.group] : titleGroupKeys) shelf(state.group ? '' : key, owned.filter((t) => titleGroup(t) === key).sort(order))
+        if (state.group && owned.length && !owned.some((t) => titleGroup(t) === state.group)) line(page, 'Bạn chưa có danh hiệu nào trong nhóm này.')
+        if (!state.group || state.group === rareGroup) relicCollection(page)
+        if (!state.group || titleGroups[state.group]) {
+          const own = state.group ? titleGroups[state.group] : milestones.map(([t]) => t)
+          const details = el(page, 'details')
+          details.open = !owned.length || !!state.group
+          el(details, 'summary', 'Bộ sưu tập huy chương · ' + own.filter((t) => u.awards[t]).length + ' / ' + own.length)
+          medalAlbum(details, state.group)
+        }
+        if (!state.group || state.group === hiddenGroup) {
+          const secret = el(page, 'details')
+          secret.open = state.group === hiddenGroup
+          el(secret, 'summary', 'Danh hiệu ẩn · ' + mysteries.filter((t) => u.awards[t]).length + ' / ' + mysteries.length)
+          mysteryList(secret)
+        }
+      }
+      paint()
       return
     }
     // The chosen item opens beside the grid, so the next one is a single click away.
@@ -1164,7 +1292,7 @@ const townUI = (() => {
   }
   // Pages visited inside the open window, for the back button in its header.
   const trail = []
-  const transient = ['quantity', 'appraisal', 'detail', 'toss']
+  const transient = ['appraisal', 'detail', 'toss']
   let retracing = false
   function back() {
     const last = trail.pop()
@@ -1216,7 +1344,7 @@ const townUI = (() => {
     const u = s.me, c = s.cfg
     const jobs = card(
       p,
-      R.npcName(s.npc, 'homes') + ' · Việc chung',
+      R.npcName(s.npc, 'daily') + ' · Việc chung',
       'Tưới cây ' +
         c.seconds +
         ' giây nhận ' +
@@ -1260,6 +1388,8 @@ const townUI = (() => {
     if (s.forced) key = 'board'
     box.classList.toggle('mandatory', !!s.forced)
     const wasOpen = panelOpen() && mode === 'live'
+    // Another page in a folded window opens it again, a refresh of the same page leaves it folded.
+    if (box.open && box.classList.contains('mini') && (s.forced || key !== page || id !== arg)) dialogWindow.expand()
     if (s.forced) squareLife.clear()
     else if (
       (squareLife.enabled() || squareLife.indoors()) &&
@@ -1283,9 +1413,11 @@ const townUI = (() => {
     if (key !== 'fashion') fitting = []
     const sameView = page === key && arg === id && mode === 'live'
     if (key !== 'inbox' || !sameView || !wasOpen) inboxPage.open = key === 'inbox' && sameView && wasOpen
-    const top = sameView ? content.scrollTop : 0
-    // Picking another item keeps the grid where it was, changing the category starts from the top.
-    const innerTop = page === 'bag' && key === 'bag' && mode === 'live' && show.tab === tab ? content.querySelector('.characterBody')?.scrollTop : 0
+    // Picking another item keeps the window and the grid where they were, changing the category starts the grid from the top.
+    const sameBag = page === 'bag' && key === 'bag' && mode === 'live'
+    const top = sameView || sameBag ? content.scrollTop : 0
+    const bagScroll = ['.characterBody', '.characterBody .kpItems']
+    const innerTops = sameBag && show.tab === tab ? bagScroll.map((q) => content.querySelector(q)?.scrollTop) : []
     show.tab = tab
     page = key
     arg = id
@@ -1299,7 +1431,7 @@ const townUI = (() => {
     const u = s.me,
       c = s.cfg
     if (squareLife.isOpen() && key === 'detail') link(p, 'bag', null, '‹ Nhân vật')
-    if (!squareLife.isOpen() && !s.forced && !['desk', 'appraisal', 'quantity'].includes(key)) {
+    if (!squareLife.isOpen() && !s.forced && !['desk', 'appraisal'].includes(key)) {
       const nav = row(p)
       link(nav, 'desk', null, 'Sổ phố')
       if (key !== 'home') link(nav, 'home')
@@ -1361,7 +1493,7 @@ const townUI = (() => {
             send('social'),
           ).disabled = u.coins >= c.social
         }
-        if (!squareLife.owns('jobs')) jobsCard(p)
+        if (!squareLife.atNPC()) link(row(welcome), 'jobs')
         if (place?.stay && place.rates[place.stay.room]) {
           const renew = row(welcome)
           renew.classList.add('renewRow')
@@ -1436,15 +1568,16 @@ const townUI = (() => {
           gauge.max = most
           gauge.value = u.usage[tab]
           gauge.classList.toggle('isFull', u.usage[tab] >= most * 0.9)
-          if (u.bagLevels[tab] < R.bagSteps) {
+          const more = R.bagMore(u.bagLevels[tab], tab, c)
+          if (more) {
             const cost = R.bagPrice(u.bagLevels[tab], c)
             const grow = button(bar, 'Nới túi', () =>
-              askGame('Nới túi', 'Nới ngăn ' + R.bags[tab] + ' thêm ' + R.bagStep[tab] + ' chỗ với giá ' + exactTem(cost) + '? Chỗ mới giữ mãi mãi.', () =>
+              askGame('Nới túi', 'Nới ngăn ' + R.bags[tab] + ' thêm ' + more + ' chỗ với giá ' + exactTem(cost) + '? Chỗ mới giữ mãi mãi.', () =>
                 send('bagGrow', { bag: tab, price: cost }, 'bag'),
               ),
             )
             grow.disabled = u.coins < cost
-            grow.title = 'Thêm ' + R.bagStep[tab] + ' ô · ' + exactTem(cost) + (grow.disabled ? ' · còn thiếu ' + exactTem(cost - u.coins) : '')
+            grow.title = 'Thêm ' + more + ' ô · ' + exactTem(cost) + (grow.disabled ? ' · còn thiếu ' + exactTem(cost - u.coins) : '')
           }
           if (id?.slot) button(bar, id.slot + (id.skin ? ' tiệm may' : '') + ' ×', () => show('bag'))
           grip = [1, 3, 4].includes(tab) ? 'Kéo vào ô sáng để mặc, lên món khác để đổi chỗ.' : 'Kéo hai món lên nhau để đổi chỗ.'
@@ -1520,58 +1653,16 @@ const townUI = (() => {
         itemDetails(facts, o)
         line(result, 'Đã cất vào Nhân vật → ' + R.bags[tab])
         const bar = row(result)
-        button(bar, 'Đã rõ', () => show('bag'))
-        button(bar, 'Xem vật phẩm', () => show('detail', o.id), 'kpMain').focus()
+        const from = trail.length > 0
+        button(bar, from ? 'Quay lại' : 'Đã rõ', () => (from ? back() : show('bag')))
+        const egg = R.eggs.includes(o.k) && smashButton(bar, o.k)
+        const see = button(bar, 'Xem vật phẩm', () => show('detail', o.id), egg ? '' : 'kpMain')
+        ;(egg || see).focus()
         break
       }
       case 'detail':
         itemDetail(p, id)
         break
-      case 'quantity': {
-        const listing = s.listings.find((e) => e.id === id)
-        const available = listing
-          ? s.listings.filter((e) => R.marketKey(e) === R.marketKey(listing)).length
-          : 0
-        if (!available) {
-          line(p, 'Món đồ đã bán hết.')
-          button(p, 'Về chợ', () => show('market'))
-          break
-        }
-        const a = card(
-          p,
-          avatar(listing.o),
-          name(listing.seller) +
-            ' · ' +
-            R.gradeName(listing.o) +
-            ' · ' +
-            R.compactTem(listing.price) +
-            ' tem/món · Còn ' +
-            available,
-        )
-        const amount = num(a, 'Số lượng', 1, 1, available)
-        amount.step = 1
-        a.classList.add('purchaseQuantity')
-        const bar = row(a)
-        button(bar, 'Quay lại', () => show('market'))
-        const total = document.createElement('small')
-        bar.before(total)
-        const buy = button(
-          bar,
-          'Mua',
-          () => send('trade', { id, action: 'buy', count: +amount.value, price: listing.price }, 'market'),
-          'kpMain',
-        )
-        amount.oninput = () => {
-          const n = +amount.value
-          const valid = Number.isInteger(n) && n >= 1 && n <= available
-          buy.disabled = !valid
-          total.textContent = valid ? 'Tổng ' + exactTem(n * listing.price) : 'Chọn từ 1 đến ' + available + '.'
-        }
-        amount.oninput()
-        amount.focus()
-        amount.select()
-        break
-      }
       case 'market':
       case 'auction':
       case 'homes': {
@@ -1583,6 +1674,7 @@ const townUI = (() => {
           key === 'homes' ? e.lot : !e.lot && (key === 'market' ? !e.end : e.end),
         )
         if (!entries.length) line(p, key === 'homes' ? 'Chưa có nhà nào được rao hoặc đấu giá.' : 'Chưa có tin. Chọn món trong túi để đăng bán.')
+        if (key === 'homes') for (const l of s.lots) if (l.kind === 'hotel' && !l.listing) line(p, '🏨 ' + l.name + ' · Phiên tới: ' + (l.owner ? fmt(l.end) : l.retry ? fmt(l.retry) : 'sắp mở'))
         const grid = el(p, 'div', undefined, 'itemGrid tradingGrid')
         const groups = new Map()
         for (const entry of entries) {
@@ -1617,9 +1709,9 @@ const townUI = (() => {
             ).disabled = e.bidder === u.id
           } else
             button(a, 'Mua', () => {
-              if (count === 1) return send('trade', { id: e.id, action: 'buy', price: e.price })
-              squareLife.clear()
-              show('quantity', e.id)
+              const buy = (n) => send('trade', { id: e.id, action: 'buy', price: e.price, count: n })
+              if (count === 1) return buy(1)
+              buyCount(e.o, e.price, buy, { most: Math.min(count, 500) })
             })
         }
         if (key !== 'homes') shelf(grid, key, { groups: R.bags.slice(0, 6), priced: true })
@@ -1684,8 +1776,7 @@ const townUI = (() => {
           const a = itemTile(el(grid, 'article'), { k, grade: 0 }, true)
           a.group = group
           a.price = price
-          if (cost && !category) buyMany(a, k, price)
-          else if (cost) buyButton(a, price, () => send('buy', { key: k, price }))
+          if (cost) buyMany(a, k, price)
           else {
             if (keyed) el(a, 'small', 'Có ' + u.items.filter((o) => o.k === k).length + ' chìa', 'keyOwned')
             button(a, keyed ? 'Không bán' : 'Ngưng bán').disabled = true
@@ -1704,8 +1795,11 @@ const townUI = (() => {
         community(p, key, id)
     }
     content.scrollTop = top
-    if (innerTop) content.querySelector('.characterBody').scrollTop = innerTop
-    if (key === 'bag' && !sameView && id && content.clientWidth < 680) {
+    innerTops.forEach((n, i) => {
+      const part = n && content.querySelector(bagScroll[i])
+      if (part) part.scrollTop = n
+    })
+    if (key === 'bag' && !sameView && !sameBag && id && content.clientWidth < 680) {
       const right = content.querySelector('.characterRight')
       content.scrollTop += right.getBoundingClientRect().top - content.getBoundingClientRect().top
     }
@@ -2257,7 +2351,7 @@ const townUI = (() => {
     const side = el(room, 'div', undefined, 'flairSide')
     const shelf = el(room, 'div', undefined, 'flairShelf')
     const stage = board(side, 200, 200, (g) => {
-      figure(g, { ...u, hat: false, snack: false, facing: 0 }, 100, 188, 112)
+      figure(g, { ...u, hat: false, snack: false, facing: 5 }, 100, 188, 96)
       const look = looks()
       floatText(g, u.name, 100, 64, { size: 18, look: look.name, max: 184 })
       if (label || flairTarget === 'title') {
@@ -2339,14 +2433,14 @@ const townUI = (() => {
     const { board, repaint } = boards()
     const room = el(el(p, 'div', undefined, 'flairRoom'), 'div', undefined, 'flairLayout')
     const side = el(room, 'div', undefined, 'flairSide'), shelf = el(room, 'div', undefined, 'flairShelf')
-    let facing = 0
-    const stage = board(side, 200, 200, (g) => figure(g, { ...s.me, hat: false, snack: false, ...dressed(), facing }, 100, 184, 168), 'flairStage canTurn')
+    let facing = 5
+    const stage = board(side, 200, 200, (g) => figure(g, { ...s.me, hat: false, snack: false, ...dressed(), facing }, 100, 184, 144), 'flairStage canTurn')
     stage.tabIndex = 0
     stage.title = 'Bấm để xoay người'
     stage.setAttribute('role', 'button')
     stage.setAttribute('aria-label', 'Xem trước nhân vật. Bấm để xoay người')
     const face = (n) => { facing = n; repaint() }
-    stage.onclick = () => face([2, 0, 3, 1][facing])
+    stage.onclick = () => face(turned.next[facing])
     stage.onkeydown = (e) => {
       if (!['Enter', ' '].includes(e.key)) return
       e.preventDefault()
@@ -2383,7 +2477,7 @@ const townUI = (() => {
       const on = !fitting.includes(k)
       fitting = fitting.filter((v) => R.goods[v][4] !== R.goods[k][4])
       if (on) fitting.push(k)
-      trial.face(on && R.goods[k][4] === 'Sau lưng' ? 3 : 0)
+      trial.face(on && R.goods[k][4] === 'Sau lưng' ? 7 : 5)
       trial.refresh()
     }
     const spot = doll || tile
@@ -2443,6 +2537,8 @@ const townUI = (() => {
     refresh()
   }
   let garageGrade = 0
+  const rideKinds = ['Xe', 'Thú cưỡi', 'Biết bay']
+  const rideKind = (k) => rideKinds[R.flyers.includes(k) ? 2 : R.mounts.includes(k) ? 1 : 0]
   function garageState() {
     return JSON.stringify([
       s.me.coins,
@@ -2475,9 +2571,10 @@ const townUI = (() => {
         const a = itemTile(el(grid, 'article'), o)
         const price = R.discounted(R.vehicleValue(o), u.perks, 'bargain', s.cfg)
         a.price = price
-        buyButton(a, price, () => send('buy', { key: k, grade: o.grade, price })).disabled = u.coins < price
+        a.group = rideKind(k)
+        buyButton(a, price, () => buyCount(o, price, (count) => send('buy', { key: k, grade: o.grade, price, count }))).disabled = u.coins < price
       }
-      shelf(grid, 'garage', { priced: true })
+      shelf(grid, 'garage', { priced: true, groups: rideKinds })
       return
     }
     const rides = u.items
@@ -2485,11 +2582,16 @@ const townUI = (() => {
       .sort((a, b) => Number(b.id === focus) - Number(a.id === focus) || R.durability(a) - R.durability(b))
     if (!rides.length) return line(p, 'Bạn chưa có phương tiện nào. Ghé mục Mua để chọn.')
     line(p, 'Xe hỏng hoặc thú mệt sẽ tự cất vào túi. Sửa hoặc chăm sóc xong là đi tiếp được.')
+    const worn = rides.filter((o) => R.durability(o) < 100).length
+    const all = worn && button(row(p), 'Sửa toàn bộ', () => {
+      const { ids, price } = all
+      askGame('Sửa toàn bộ', 'Sửa và chăm sóc ' + ids.length + ' phương tiện với giá ' + exactTem(price) + '?', () => send('repair', { ids, price }))
+    }, 'kpMain')
     const grid = el(p, 'div', undefined, 'itemGrid repairGrid')
     for (const o of rides) {
       const a = itemTile(el(grid, 'article'), o)
       const hp = R.durability(o),
-        price = R.repairFee(o, s.cfg)
+        price = townLandmark.off(R.repairFee(o, s.cfg), s.landmarks, 'repair')
       el(a, 'small', rideWords(o.k)[0] + ' ' + hp + '/100')
       const bar = el(a, 'progress')
       bar.max = 100
@@ -2499,8 +2601,25 @@ const townUI = (() => {
         el(a, 'small', 'Phí ' + R.compactTem(price) + ' tem')
         button(a, rideWords(o.k)[1], () => send('repair', { id: o.id, price })).disabled = u.coins < price
       } else button(a, wearWord(o), () => send('equip', { id: o.id }))
-      layTile(a)
+      Object.assign(a, { price, hp, ride: o, group: [rideKind(o.k), ...(price ? ['Cần sửa'] : []), ...(o.worn ? ['Đang dùng'] : [])] })
     }
+    const has = (group) => [...grid.children].some((a) => a.group.includes(group))
+    shelf(grid, 'repair', {
+      groups: ['Cần sửa', 'Đang dùng', ...rideKinds].filter(has),
+      first: 'Hỏng nặng trước',
+      more: [['strong', 'Còn bền trước', (a, b) => b.hp - a.hp], ['grade', 'Phẩm cao trước', (a, b) => (b.ride.grade || 0) - (a.ride.grade || 0)]],
+      priced: true,
+      // The button takes care of what the filter shows.
+      after(tiles) {
+        if (!all) return
+        const broken = tiles.filter((a) => a.price)
+        all.ids = broken.map((a) => a.ride.id)
+        all.price = broken.reduce((n, a) => n + a.price, 0)
+        all.textContent = 'Sửa toàn bộ' + (broken.length ? ' · ' + broken.length + ' món · ' + exactTem(all.price) : '')
+        all.disabled = !broken.length || u.coins < all.price
+        all.title = u.coins < all.price ? 'Thiếu ' + exactTem(all.price - u.coins) : ''
+      },
+    })
   }
   // What the set gives, one line a step. The steps already reached are marked.
   function suitLines(parent, season, count) {
@@ -2522,17 +2641,17 @@ const townUI = (() => {
     // The whole outfit on the resident, turning by itself.
     const doll = document.createElement('canvas')
     doll.className = 'suitDoll'
-    doll.width = 192; doll.height = 192
+    doll.width = 288; doll.height = 288
     top.prepend(doll)
     const g = doll.getContext('2d')
     const paint = () => {
       if (!doll.isConnected) return clearInterval(timer)
-      const turn = motionPreference?.matches ? 0 : Math.floor(Date.now() / 900) % 6, facing = [0, 1, 3, 2][turn], ride = tryAll && turn > 3 && pieces.find((k) => R.vehicleKeys.includes(k))
-      g.clearRect(0, 0, 192, 192)
+      const turn = motionPreference?.matches ? 0 : Math.floor(Date.now() / 900) % 6, facing = [5, 1, 7, 2][turn], ride = tryAll && turn > 3 && pieces.find((k) => R.vehicleKeys.includes(k))
+      g.clearRect(0, 0, 288, 288)
       const gear = tryAll ? (u.gear || []).filter((k) => !R.suitSlots.includes(R.goods[k][4]) && !R.vehicleKeys.includes(k)).concat(pieces) : (u.gear || []).filter((k) => !R.vehicleKeys.includes(k))
       // On foot all the way round, then on the ride to both sides.
-      if (ride) drawRider(g, { ...u, gear, stride: 0 }, ride, 96, 180, 112, turn === 5, Math.floor(Date.now() / 300) % 2 + 1)
-      else figure(g, { ...u, gear, facing: facing ?? 0, stride: 0 }, 96, 176, 128)
+      if (ride) drawRider(g, { ...u, gear, stride: 0 }, ride, 144, 250, 160, turn === 5 ? 4 : 5, Math.floor(Date.now() / 300) % 2 + 1)
+      else figure(g, { ...u, gear, facing: facing ?? 5, stride: 0 }, 144, 264, 192)
     }
     const timer = setInterval(paint, 300)
     setTimeout(paint)
@@ -2547,7 +2666,7 @@ const townUI = (() => {
       const a = itemTile(el(grid, 'article'), { k, grade: 0 }, true), g = R.goods[k]
       const price = R.discounted(R.suitPrice(k, s.cfg), u.perks, 'bargain', s.cfg)
       el(a, 'small', (R.vehicleKeys.includes(k) ? 'Tốc độ +' + R.vehicleSpeed({ k, grade: 0 }) + '%' : R.stats[g[5]] + ' +' + g[6]) + (u.items.some((o) => o.k === k) ? ' · Đã có' : ''))
-      buyButton(a, price, () => send('suit', { key: k, price })).disabled = u.coins < price
+      buyButton(a, price, () => buyCount({ k, grade: 0 }, price, (count) => send('suit', { key: k, price, count }))).disabled = u.coins < price
     }
     const { dress, pet } = R.beauty(u.items)
     line(p, 'Điểm Hoa Khôi của bạn: ' + (dress + pet) + ' (trang phục ' + dress + ', thú cưng ' + pet + ').')
@@ -2635,7 +2754,10 @@ const townUI = (() => {
           continue
         }
         if (buying) {
-          const action = buyButton(actions, amount, () => send('depotBuy', { id: entry.id, price: amount }))
+          const action = buyButton(actions, amount, () => {
+            const buy = (n) => send('depotBuy', { id: entry.id, price: amount, count: n })
+            return count > 1 ? buyCount(o, amount, buy, { most: Math.min(count, 500) }) : buy(1)
+          })
           if (u.coins < amount) {
             action.disabled = true
             el(a, 'small', 'Thiếu ' + R.compactTem(amount - u.coins) + ' tem')
@@ -2643,20 +2765,10 @@ const townUI = (() => {
           continue
         }
         button(actions, 'Bán', () => {
-          actions.replaceChildren()
-          const field = count > 1 ? num(actions, 'SL', count, 1, count) : null
-          // Room to type how many, on a line of its own.
-          a.classList.toggle('tileForm', !!field)
-          button(
-            actions,
-            'Xác nhận bán',
-            () => send('depotSell', { id: entry.id, price: amount, confirm: true, count: field ? whole(field, count) : 1 }),
-            'kpMain',
-          )
-          const total = () => (earn.textContent = 'Bạn nhận ' + exactTem((field ? whole(field, count) : 1) * amount))
-          if (field) field.oninput = total
-          total()
-          button(actions, 'Hủy', render)
+          const sell = (n) => send('depotSell', { id: entry.id, price: amount, confirm: true, count: n })
+          const total = (n) => 'Bán ' + (n > 1 ? n + ' × ' : '') + avatar(o) + ', bạn nhận ' + exactTem(n * amount) + '.'
+          if (count < 2) return askGame('Bán', total(1), () => sell(1))
+          askCount('Bán', o, { most: Math.min(count, 500), start: count, line: 'Thu mua ' + exactTem(amount) + ' mỗi món · Đang có ' + count, total }, sell)
         })
       }
       if (!list.children.length)
@@ -2681,7 +2793,7 @@ const townUI = (() => {
   function capturePage(p, id) {
     const a = s.park?.animals.find((a) => a.id === id)
     if (!a) return line(p, 'Bé đã rời đi. Hãy quay lại công viên để tìm bé khác.')
-    const odds = R.catchOdds(a.k, s.me.perks, s.cfg, s.me.stats[4], townWonder.perk(s.works, 'reserve'))
+    const odds = R.catchOdds(a.k, s.me.perks, s.cfg, s.me.stats[4], townLandmark.bonus(s.landmarks, 'tamer'))
     const ropes = s.me.items.filter((o) => o.k === 'lasso' && !o.broken).length
     const box = card(p, R.goods[a.k][0] + ' · T' + R.tierOf(a.k) + ' · ' + R.grades[a.grade])
     const bar = row(box)
@@ -2697,7 +2809,7 @@ const townUI = (() => {
     if (!ropes) {
       const price = R.discounted(s.cfg.lassoPrice, s.me.perks, 'bargain', s.cfg)
       line(box, 'Bạn chưa có dây thừng.')
-      buyButton(box, price, () => send('buy', { key: 'lasso', price, count: 1 }), 'kpMain', 'Mua 1 dây')
+      buyButton(box, price, () => buyCount({ k: 'lasso', grade: 0 }, price, (count) => send('buy', { key: 'lasso', price, count })), 'kpMain')
     }
     const countdown = el(box, 'small')
     const go = button(
@@ -2886,39 +2998,65 @@ const townUI = (() => {
     const trip = card(p, host.trip, 'Chơi ' + host.stages.length + ' chặng liên tiếp. Mỗi sao ' + exactTem(c.eventStar) + ', từ ' + Math.ceil(max * 0.45) + ' sao tặng 1 món, từ ' + Math.ceil(max * 0.75) + ' sao tặng 2 món.')
     const steps = el(trip, 'ol', undefined, 'eventSteps')
     host.stages.forEach((k, i) => {
-      const li = el(steps, 'li', undefined, round && i === round.stage ? 'now' : round && i < round.stage ? 'past' : '')
-      el(li, 'strong', townEvents.game(host, k).name)
-      el(li, 'small', round && i < round.stage ? starText(round.stars[i]) : townEvents.game(host, k).tip)
+      const past = round && i < round.stage, game = townEvents.game(host, k)
+      const li = el(steps, 'li', undefined, round && i === round.stage ? 'now' : past ? 'past' : '')
+      li.append(tripArt.preview(host, k))
+      el(li, 'strong', i + 1 + '. ' + game.name)
+      if (past) el(li, 'span', starText(round.stars[i]), 'eventStars')
+      el(li, 'small', game.tip)
     })
+    // The whole trip runs in one picture: a stage, its stars, then the next stage.
+    const here = () => page === 'event' && panelOpen()
     const go = async () => {
       if (!mine.round) {
         const reply = await api('eventStart')
-        if (!reply || page !== 'event' || !panelOpen()) return
+        if (!reply || !here()) return
       }
-      const now = s.me.event?.round
-      if (!now) return
-      const stage = now.stage
       p.replaceChildren()
       note.textContent = ''
-      const kind = host.stages[stage]
-      el(p, 'h3', 'Chặng ' + (stage + 1) + '/' + host.stages.length + ' · ' + townEvents.game(host, kind).name)
-      const bar = el(p, 'div', undefined, 'eventHud')
-      const cells = [0, 1, 2].map(() => el(bar, 'span'))
-      const canvas = el(p, 'canvas', undefined, 'eventStage')
-      canvas.setAttribute('aria-label', townEvents.game(host, kind).tip)
-      line(p, townEvents.game(host, kind).tip)
-      content.scrollTop = 0
-      const log = await eventArt.play(canvas, host, now, (...text) => text.forEach((v, i) => cells[i].textContent !== v && (cells[i].textContent = v)))
-      if (log && page === 'event' && panelOpen()) await act('eventStage', { id: now.id, stage, log })
+      const title = el(p, 'h3'), canvas = el(p, 'canvas', undefined, 'eventStage'), tip = line(p, ''), foot = row(p)
+      const mute = button(foot, '', () => { localStorage.kpTripSound = tripArt.loud() ? '0' : '1'; hush() })
+      const hush = () => { mute.textContent = tripArt.loud() ? 'Tắt âm trò chơi' : 'Bật âm trò chơi' }
+      hush()
+      for (;;) {
+        const now = s.me.event?.round
+        if (!now) return show('event')
+        const { stage } = now, game = townEvents.game(host, host.stages[stage])
+        title.textContent = 'Chặng ' + (stage + 1) + '/' + host.stages.length + ' · ' + game.name
+        canvas.setAttribute('aria-label', game.tip)
+        canvas.dataset.round = ''
+        note.textContent = ''
+        tip.textContent = game.tip
+        content.scrollTop = 0
+        const log = await tripArt.play(canvas, host, now)
+        if (!log || !here()) return
+        let reply
+        // A dropped connection should not cost the stage, so the same moves are sent again.
+        for (let n = 0; n < 3 && !reply; n++) {
+          if (n) await new Promise((next) => window.setTimeout(next, 900))
+          reply = await api('eventStage', { id: now.id, stage, log })
+        }
+        if (!here()) return
+        if (!reply) return show('event')
+        const { stars, sum } = reply.eventResult, next = host.stages[stage + 1]
+        tripArt.finish(canvas, host, now, log, {
+          stars,
+          title: next ? game.name : host.trip + ' · Về đích!',
+          words: next ? ['Chặng sau gỡ lại nhé!', 'Khởi đầu tốt!', 'Giỏi quá!', 'Tuyệt đỉnh!'][stars] : 'Cả chuyến ' + sum + '/' + max + ' sao',
+        })
+        tip.textContent = ''
+        await new Promise((ready) => {
+          const on = button(foot, next ? 'Chặng ' + (stage + 2) + ' · ' + townEvents.game(host, next).name : 'Xem quà', () => { on.remove(); ready() }, 'kpMain')
+          foot.prepend(on)
+          on.focus({ preventScroll: true })
+        })
+        if (!here() || !canvas.isConnected) return
+        if (!next) return show('event')
+      }
     }
     const left = s.turns.event
     if (!round) line(trip, left ? 'Còn ' + left + ' chuyến hôm nay.' : 'Hết chuyến hôm nay. Mai quay lại nhé!')
-    const start = button(
-      row(trip),
-      round ? 'Chơi chặng ' + (round.stage + 1) : 'Bắt đầu',
-      go,
-      'kpMain',
-    )
+    const start = button(row(trip), round ? 'Chơi tiếp chặng ' + (round.stage + 1) : 'Bắt đầu chuyến', go, 'kpMain')
     start.disabled = !round && !left
   }
   function zooPage(p, key) {
@@ -3044,7 +3182,7 @@ const townUI = (() => {
         if (R.wildlife[k] || R.festive[k]) continue
         const price = R.discounted(R.goods[k][2], u.perks, 'bargain', s.cfg)
         const a = itemTile(el(grid, 'article'), { k, grade: 0 })
-        buyButton(a, price, () => send('buy', { key: k, price }, 'petCare'), undefined, 'Đón')
+        buyButton(a, price, () => buyCount({ k, grade: 0 }, price, (count) => send('buy', { key: k, price, count }, 'petCare'), { action: 'Đón' }), undefined, 'Đón')
         a.price = price
       }
       shelf(grid, 'petShop', { priced: true })
@@ -3055,7 +3193,7 @@ const townUI = (() => {
         const cell = el(guide, 'article', undefined, 'itemTile kpCard')
         cell.append(itemIcon(k, 32))
         el(cell, 'span', R.goods[k][0], 'itemType')
-        el(cell, 'small', 'T' + R.tierOf(k) + ' · Bắt ' + R.catchOdds(k, u.perks, s.cfg, u.stats[4], townWonder.perk(s.works, 'reserve')) + '%')
+        el(cell, 'small', 'T' + R.tierOf(k) + ' · Bắt ' + R.catchOdds(k, u.perks, s.cfg, u.stats[4], townLandmark.bonus(s.landmarks, 'tamer')) + '%')
         layTile(cell)
       }
       el(p, 'h3', 'Sổ tay thú sự kiện').prepend(parkIcon('paw'))
@@ -3069,7 +3207,7 @@ const townUI = (() => {
           const cell = el(box, 'article', undefined, 'itemTile kpCard')
           cell.append(itemIcon(k, 40))
           el(cell, 'span', R.goods[k][0], 'itemType')
-          el(cell, 'small', 'T' + R.tierOf(k) + ' · Bắt ' + R.catchOdds(k, u.perks, s.cfg, u.stats[4], townWonder.perk(s.works, 'reserve')) + '%' + (mine.includes(k) ? ' · Đã có' : k === years[townEvents.zodiac(gameNow())] ? ' · Con giáp năm nay' : ''))
+          el(cell, 'small', 'T' + R.tierOf(k) + ' · Bắt ' + R.catchOdds(k, u.perks, s.cfg, u.stats[4], townLandmark.bonus(s.landmarks, 'tamer')) + '%' + (mine.includes(k) ? ' · Đã có' : k === years[townEvents.zodiac(gameNow())] ? ' · Con giáp năm nay' : ''))
           layTile(cell)
         }
       }
@@ -3113,11 +3251,11 @@ const townUI = (() => {
     if (weak) el(box, 'p', 'Bé đang yếu, cần khám thú y trước khi ăn hoặc thi đấu.', 'petWarning')
     if (!o.worn) return
     if (key === 'vet') {
-      line(box, 'Khám và hồi đầy 100 sức khỏe. Phí ' + exactTem(townWonder.vetFee(c, s.works)) + '.')
+      line(box, 'Khám và hồi đầy 100 sức khỏe. Phí ' + exactTem(townLandmark.off(c.vetFee, s.landmarks, 'vet')) + '.')
       button(
         box,
         'Chữa trị',
-        () => send('petHeal', { id, fee: townWonder.vetFee(c, s.works) }),
+        () => send('petHeal', { id, fee: townLandmark.off(c.vetFee, s.landmarks, 'vet') }),
         'kpMain',
       ).disabled = p.hp === 100
       return
@@ -3196,10 +3334,17 @@ const townUI = (() => {
     }
   }
   function toss(o, place) {
-    const drop = () =>
-      send('drop', { id: o.id, place, confirm: true }, place === 'ground' ? 'bag' : 'toss', place)
+    const drop = (count = 1) =>
+      send('drop', { id: o.id, place, confirm: true, count }, place === 'ground' ? 'bag' : 'toss', place)
+    const have = alikeCount(o)
+    if (have > 1)
+      return askCount('Ném', o, {
+        most: Math.min(have, R.throwMax),
+        line: 'Đang có ' + have + ' · Mỗi lần ném tối đa ' + R.throwMax,
+        total: (n) => 'Ném ' + (n > 1 ? n + ' × ' : '') + avatar(o) + '? Người khác có thể nhặt được.',
+      }, drop)
     if (o.grade + 1 >= s.cfg.rainConfirm)
-      return askGame('Ném vật phẩm', 'Ném ' + avatar(o) + '? Người khác có thể nhặt được.', drop)
+      return askGame('Ném vật phẩm', 'Ném ' + avatar(o) + '? Người khác có thể nhặt được.', () => drop())
     return drop()
   }
   function saleForm(p, id, home, version) {
@@ -3210,28 +3355,28 @@ const townUI = (() => {
     const minutes = select(a,'Hình thức',[
       [0,home?'Rao bán giá cố định':'Bán ở chợ'],[5,'Đấu giá 5 phút'],[15,'Đấu giá 15 phút'],[30,'Đấu giá 30 phút'],[60,'Đấu giá 1 giờ'],[1440,'Đấu giá 24 giờ'],[-1,'Đấu giá · Tự nhập thời gian'],
     ])
-    const quantity = available > 1 ? num(a,'Số lượng bán (tối đa '+available+')',1,1,available):null
     const custom=num(a,'Thời gian (phút)',5,1,1440)
     const step=num(a,'Bước giá (tem)',s.cfg.bidStep,s.cfg.bidStep)
-    for(const field of [step,custom,quantity,price]) if(field)field.step=1
+    for(const field of [step,custom,price]) field.step=1
     const quote=el(a,'p',undefined,'auctionCost')
     const duration=()=> +minutes.value===-1 ? +custom.value : +minutes.value
     const submit=button(a,'Đăng tin',()=>{
       const time=duration()
-      send(home?'listHome':'sell',{ id,version,price:+price.value, minutes:time,fee:R.listingFee(time,s.cfg),
-        step:time?+step.value:undefined,count:quantity&&!time?+quantity.value:1 },
+      const post=count=>send(home?'listHome':'sell',{ id,version,price:+price.value, minutes:time,fee:townLandmark.listingFee(R.listingFee(time,s.cfg),s.landmarks),
+        step:time?+step.value:undefined,count },
         home&&page==='bag'?'bag':home?'homes':time?'auction':'market',home&&page==='bag'?null:undefined)
+      if(available<2||time||!(+price.value>=1)) return post(1)
+      askCount('Đăng tin',source,{ most:Math.min(available,500), line:'Giá '+exactTem(+price.value)+' mỗi món · Đang có '+available, total:n=>'Bán hết nhận '+exactTem(+price.value*n)+'.' },post)
     },'kpMain')
     function refresh(){
       const auction=+minutes.value!==0,time=duration()
-      if(quantity)quantity.parentElement.hidden=auction
       custom.parentElement.hidden=+minutes.value!==-1
       step.parentElement.hidden=!auction
-      const cost=R.listingFee(time,s.cfg)
+      const cost=townLandmark.listingFee(R.listingFee(time,s.cfg),s.landmarks)
       const valid=Number.isInteger(time)&&time>=1&&time<=1440
       const stepOK=Number.isInteger(+step.value)&&+step.value>=s.cfg.bidStep&&+step.value<=1000000
       quote.textContent=!auction?(home?'Rao bán miễn phí.':'Đăng bán ở chợ miễn phí.'):!valid?'Chọn từ 1 đến 1.440 phút.':!stepOK?'Bước giá tối thiểu '+exactTem(s.cfg.bidStep)+'.':
-        'Phí đăng '+exactTem(cost)+' · '+exactTem(s.cfg.auctionFee)+'/15 phút, làm tròn lên. Không hoàn phí khi rút tin.'+(cost>s.me.coins?' Không đủ tem.':'')
+        'Phí đăng '+exactTem(cost)+' · '+exactTem(s.cfg.auctionFee)+'/15 phút, làm tròn lên'+(townLandmark.bonus(s.landmarks,'listing')?', đã giảm nhờ landmark.':'.')+' Không hoàn phí khi rút tin.'+(cost>s.me.coins?' Không đủ tem.':'')
       submit.disabled=auction&&(!valid||!stepOK||cost>s.me.coins)
     }
     minutes.onchange=custom.oninput=step.oninput=refresh
@@ -3485,7 +3630,31 @@ const townUI = (() => {
     g.translate(20 - Math.sin(e.roll ? 0 : e.tilt || 0) * 14, cy)
     g.rotate(e.tilt || 0)
     g.translate(0, -cy)
-    figure(g, { ...s.me, gear: squarePlay.danceGear(s.me.gear || [], style), facing: e.facing, stride: e.stride }, 0, y, 32)
+    figure(g, { ...s.me, gear: squarePlay.danceGear(s.me.gear || [], style), facing: e.facing, stride: e.stride, act: e.act }, 0, y, 32)
+    return view
+  }
+  // The resident doing one of the other actions, with a small mark beside the head where the pose alone says too little.
+  const emoteMoments = { dance: 260, sing: 300, selfie: 300, laugh: 1010, cry: 400, sleep: 300, zen: 900, wave: 200, clap: 200, love: 300, angry: 600 }
+  const heart = ['r.r', 'rrr', '.r.'], zed = ['zzz', '.z.', 'zzz']
+  const emoteMarks = {
+    sing: [[32, 1, ['.pp', '.p.', 'pp.', 'pp.'], 2]], love: [[33, 2, heart, 2], [30, 10, heart]], sleep: [[33, 1, zed, 2], [30, 9, zed]],
+    cry: [[10, 20, ['b', 'b']], [29, 21, ['b', 'b']], [8, 25, ['b']], [31, 26, ['b']]], angry: [[33, 2, ['r.r', '...', 'r.r'], 2]],
+    zen: [[9, 33, ['..kk..kkkk..kkkk..kk..', '.kppkkppppkkppppkkppk.', 'kppppkpwwpkkpwwpkppppk', '.kkppppkppppppkppppkk.', '...kkkkkkkkkkkkkkkk...']]],
+  }
+  const markInk = { r: '#ef4058', p: '#ff6fa8', w: '#ffd0e4', k: '#8c2454', b: '#3f9fe8', z: '#3b4f93' }
+  function emoteIcon(what) {
+    const view = document.createElement('canvas'), e = { kind: 'emote', what, at: 0, id: 1 }
+    view.width = view.height = 40
+    view.className = 'danceIcon'
+    view.setAttribute('aria-hidden', 'true')
+    const g = view.getContext('2d'), pose = squarePlay.emotePose(e, emoteMoments[what], false), y = 38 - (what === 'zen' ? 2 : 0)
+    const free = pose.act?.arms, gear = squarePlay.danceGear(s.me.gear || []).filter((k) => !free || (R.goods[k]?.[4] !== 'Cầm tay' && R.suitOf[k]?.[1] !== 5))
+    figure(g, { ...s.me, gear, facing: pose.facing, stride: pose.stride, act: pose.act, sitting: pose.sitting }, 20, y, 32)
+    const body = { x: 20, y, size: 0.8, skin: s.me.skin }
+    if (what === 'selfie') squarePlay.drawPhone(g, e, body, emoteMoments[what])
+    if (what === 'sing') squarePlay.drawInstrument(g, e, body, 0, true)
+    for (const [x, top, rows, k = 1] of emoteMarks[what] || [])
+      rows.forEach((row, j) => [...row].forEach((p, i) => { if (markInk[p]) { g.fillStyle = markInk[p]; g.fillRect(x + i * k, top + j * k, k, k) } }))
     return view
   }
   async function act(what, style) {
@@ -3540,9 +3709,8 @@ const townUI = (() => {
       b.dataset.key = key
     }
     if (!acting) return
-    const line = el(bar, 'div', undefined, 'actRow')
+    const line = el(bar, 'div', undefined, 'actRow dances')
     if (dancing) {
-      line.classList.add('dances')
       const add = (label, key, icon, run) => {
         const b = button(line, '', run)
         b.append(icon)
@@ -3560,13 +3728,15 @@ const townUI = (() => {
       add('Quay lại', 0, actIcon(0), () => { dancing = false; syncPlay() })
       return
     }
-    acts.forEach((what, i) => {
-      const [label, , icon] = squarePlay.emotes[what]
+    let number = 0
+    acts.forEach((what) => {
+      const [label] = squarePlay.emotes[what]
       const b = button(line, '', () => { if (what !== 'dance') return act(what); dancing = true; syncPlay() })
-      b.append(actIcon(icon))
+      b.append(emoteIcon(what))
       el(b, 'span', label)
-      b.dataset.key = (i + 1) % 10
-      b.title = label + ' · Phím ' + b.dataset.key + (what === 'dance' ? ' · Chọn điệu nhảy' : ' · Bấm lần nữa hoặc bước đi để dừng')
+      // Ten digits for ten actions, the camera has its own letter.
+      b.dataset.key = what === 'selfie' ? 'C' : ++number % 10
+      b.title = label + ' · Phím ' + b.dataset.key + (what === 'dance' ? ' · Chọn điệu nhảy' : what === 'selfie' ? ' · Chụp 3 kiểu, ảnh hiện trên đầu bạn' : ' · Bấm lần nữa hoặc bước đi để dừng')
       b.setAttribute('aria-label', label)
     })
     if (wings) {
@@ -3956,7 +4126,7 @@ const townUI = (() => {
     const done = s.me.duoWork?.date === s.date ? s.me.duoWork.ids : []
     const near = s.friends.list.map((f) => s.roster.find((v) => v.id === f.id)).filter((v) => v?.online && !done.includes(v.id))
     if (!s.cfg.duoWork || !s.friends.list.length || duoLeft() <= 0) return
-    line(p, 'Làm cùng lúc với một người bạn, mỗi người được thêm ' + exactTem(s.cfg.duoWork) + ' và đôi bạn thêm tim. Hôm nay còn ' + duoLeft() + ' lượt.')
+    line(p, 'Làm cùng lúc với một người bạn, mỗi người được thêm ' + exactTem(s.cfg.duoWork + townLandmark.bonus(s.landmarks, 'duo')) + ' và đôi bạn thêm tim. Hôm nay còn ' + duoLeft() + ' lượt.')
     if (!near.length) return
     const r = row(p)
     const called = s.me.workCalls?.date === s.date ? s.me.workCalls.ids : []
@@ -3991,12 +4161,11 @@ const townUI = (() => {
       visiting.item = o.id
       for (const b of grid.children) b.setAttribute('aria-pressed', b === tile)
       foot.replaceChildren()
-      const many = count > 1 ? num(foot, 'Số lượng', 1, 1, count) : null
-      if (many) many.step = 1
       button(foot, 'Tặng ' + R.goods[o.k][0], () => {
-        const n = many ? whole(many, count) : 1
-        askGame('Tặng quà', 'Tặng ' + (n > 1 ? n + ' × ' : '') + avatar(o) + ' cho ' + v.name + '? Quà đã tặng không lấy lại được.', () =>
-          send('send', { id: o.id, to: id, amount: 0, count: n }, 'person', id))
+        const give = (n) => send('send', { id: o.id, to: id, amount: 0, count: n }, 'person', id)
+        const total = (n) => 'Tặng ' + (n > 1 ? n + ' × ' : '') + avatar(o) + ' cho ' + v.name + '? Quà đã tặng không lấy lại được.'
+        if (count < 2) return askGame('Tặng quà', total(1), () => give(1))
+        askCount('Tặng quà', o, { most: Math.min(count, 500), line: 'Đang có ' + count, total }, give)
       }, 'kpMain')
     }
     for (const g of goods) {
@@ -4098,13 +4267,13 @@ const townUI = (() => {
   }
   // Everyday words for a page, for the search field.
   const deskWords = {
-    estate: 'mua nhà thuê phòng khách sạn căn hộ', homes: 'mua nhà bán nhà', home: 'gia hạn trả phòng tưới cây công ích thể dục việc làm',
+    estate: 'mua nhà thuê phòng khách sạn căn hộ', homes: 'mua nhà bán nhà', home: 'gia hạn trả phòng', jobs: 'điểm danh tưới cây trồng hoa công ích tập thể dục việc làm',
     profile: 'căn cước sinh nhật khôi phục nhân vật', family: 'kết hôn cầu hôn ly hôn tiệc cưới', flair: 'đổi màu tên danh hiệu màu chữ',
     shop: 'mua bán đồ ăn nước uống', fashion: 'quần áo mũ kính', salon: 'ngoại hình màu da kiểu tóc nhuộm tóc màu mắt bikini sịp trang điểm', tailor: 'quần áo trang phục mùa', market: 'mua bán đồ cũ rao bán', antique: 'bi ngọc bán đồ cổ', auction: 'trả giá',
     money: 'quyên góp ủng hộ loa phát thanh', police: 'tố cáo phạt bắt', mail: 'gửi thư gửi quà', people: 'cư dân tìm người', friends: 'kết bạn thả tim',
     ranking: 'thi đua xếp hạng giải thưởng cúp', honours: 'giải thưởng tuần trước', diplomas: 'bằng khen cúp',
-    lottery: 'mua vé trúng thưởng', loto: 'mua vé trúng thưởng', zoo: 'xiếc biểu diễn', boarding: 'gửi thú', petCare: 'cho ăn', vet: 'chữa bệnh', eggs: 'trứng búa nở thú', fuse: 'giếng thần ông bụt nâng cấp ghép đồ nâng phẩm', offer: 'giếng thần ông bụt đổi đồ ngẫu nhiên', works: 'góp tem xây dựng công trình', garage: 'xe máy ngựa heo gà chó trâu máy bay giấy thú cưỡi', repair: 'xe hỏng',
-    indoor: 'bàn ghế trang trí nhà', outdoor: 'trang trí sân cây ghế đá', board: 'bỏ phiếu trưởng khu phố', paper: 'tin tức trong tuần báo chí', record: 'huy chương lịch sử kỷ lục', gm: 'gm quản trị', badges: 'danh hiệu',
+    lottery: 'mua vé trúng thưởng', loto: 'mua vé trúng thưởng', zoo: 'xiếc biểu diễn', boarding: 'gửi thú', petCare: 'cho ăn', vet: 'chữa bệnh', eggs: 'trứng búa nở thú', split: 'giếng thần ông bụt phân rã tách đồ hũ xương cá', fuse: 'giếng thần ông bụt nâng cấp ghép đồ nâng phẩm', offer: 'giếng thần ông bụt đổi đồ ngẫu nhiên', garage: 'xe máy ngựa heo gà chó trâu máy bay giấy thú cưỡi', repair: 'xe hỏng',
+    indoor: 'bàn ghế trang trí nhà', outdoor: 'trang trí sân cây ghế đá', landmarks: 'landmark nâng cấp bitexco chùa một cột nhà thờ đức bà chợ bến thành khuê văn các góp công công trình', board: 'bỏ phiếu trưởng khu phố', paper: 'tin tức trong tuần báo chí', record: 'huy chương lịch sử kỷ lục', gm: 'gm quản trị', badges: 'danh hiệu',
   }
   // Head and shoulders of a neighbour at twice the size of the sheet.
   function bust(u, host) {
@@ -4118,7 +4287,7 @@ const townUI = (() => {
     node.className = 'deskFace'
     const g = node.getContext('2d')
     g.imageSmoothingEnabled = false
-    figure(g, { ...u, hat: false, snack: false, name: '' }, 22, 63, 64)
+    figure(g, { ...u, hat: false, snack: false, name: '' }, 22, 71, 64)
     return node
   }
   const deskState = () =>
@@ -4215,7 +4384,7 @@ const townUI = (() => {
     const chief = s.roster.find((v) => v.id === s.chief)
     for (const t of squareLife.roles) {
       const keys = t.pages.filter((k) => t.role !== 'quiz' || s.level === 'resident' || k === 'quiz')
-      if (!keys.length && (t.role !== 'daily' || !here)) continue
+      if (!keys.length) continue
       const label = t.role === 'event' ? host.name + ' · ' + host.job : t.role === 'chief' && chief ? chief.name + ' · Khu phố trưởng' : t.role === 'quiz' ? t.label : R.npcLabel(s.npc, t.role)
       const face = t.role === 'chief' && chief ? { ...chief, sprite: undefined } : t.role === 'zoo' ? { skin: 4 } : t.role === 'salon' ? squareLife.artist : t.role === 'event' ? { skin: host.skin } : { sprite: t.sprite }
       const note = t.role === 'daily' ? (s.claimed ? 'Hôm nay đã xong' : 'Nhận ' + exactTem(c.daily)) : t.role === 'chief' && s.election ? 'Đang bầu cử' : ''
@@ -4275,7 +4444,7 @@ const townUI = (() => {
     // Games count as done after the first go. The rest of the turns stay visible.
     const game = (key, icon, label, go) => {
       if (t[key] === undefined) return
-      const max = c[key + 'Turns'] + watch
+      const max = c[key + 'Turns'] + watch + townLandmark.bonus(s.landmarks, key)
       if (max) add(icon, label, t[key] < max, t[key] ? 'Còn ' + t[key] + '/' + max + ' lượt có quà' : 'Đã hết lượt có quà', go)
     }
     const npc = (page) => () => squareLife.route(page)
@@ -4284,7 +4453,7 @@ const townUI = (() => {
       squareLife.clear()
       approach(site)
     }
-    add('daily', 'Điểm danh', s.claimed, npcIn('daily') + ' tặng ' + exactTem(c.daily), npc('daily'))
+    add('daily', 'Điểm danh', s.claimed, npcIn('daily') + ' tặng ' + exactTem(c.daily + townLandmark.bonus(s.landmarks, 'daily')), npc('daily'))
     const pay = payday()
     if (pay?.goal) {
       const met = pay.got >= pay.goal
@@ -4294,14 +4463,14 @@ const townUI = (() => {
     if (!pay && s.level !== 'resident' && !u.rehab) add('house', 'Tìm chỗ ở', false, 'Có chỗ ở thì mỗi ' + c.onlineMinutes + ' phút online được 1 tem', npc('estate'))
     if (s.level !== 'shelter') {
       const morning = townSky.parts(gameNow()).hour < 12
-      add('exercise', 'Tập thể dục', s.exercised, s.exercised || morning ? 'Nhảy dây buổi sáng' : 'Chỉ mở trước 12 giờ', s.exercised || morning ? npc('home') : null)
+      add('exercise', 'Tập thể dục', s.exercised, s.exercised || morning ? 'Nhảy dây buổi sáng' : 'Chỉ mở trước 12 giờ', s.exercised || morning ? npc('jobs') : null)
     }
-    game('work', 'work', 'Làm công ích', npc('home'))
+    game('work', 'work', 'Làm công ích', npc('jobs'))
     const pals = s.friends.list, left = pals.filter((f) => !f.sent).length
     add('heart', pals.length ? 'Thả tim cho bạn bè' : 'Kết bạn với hàng xóm', pals.length && !left, pals.length ? (left ? 'Còn ' + left + ' người bạn' : 'Đã thả đủ') : 'Có bạn mới thả tim được', () => show('friends'))
     if (pals.length && c.duoWork && c.duoWorkMost && t.work !== undefined) {
       const did = u.duoWork?.date === s.date ? u.duoWork.ids.length : 0
-      add('friends', 'Nhiệm vụ đôi', did, did ? 'Đã làm cùng ' + did + ' người bạn' : 'Làm công ích cùng lúc với bạn, thêm ' + exactTem(c.duoWork), npc('home'))
+      add('friends', 'Nhiệm vụ đôi', did, did ? 'Đã làm cùng ' + did + ' người bạn' : 'Làm công ích cùng lúc với bạn, thêm ' + exactTem(c.duoWork + townLandmark.bonus(s.landmarks, 'duo')), npc('jobs'))
     }
     const host = townEvents.host(gameNow(), s.show)
     if (host) {
@@ -4309,7 +4478,18 @@ const townUI = (() => {
       add('gift', 'Nhận quà của ' + host.name, mine.gift === s.date, 'Mỗi ngày một món sưu tập', npc('event'))
       game('event', 'game', host.trip, npc('event'))
     }
+    if (s.level !== 'shelter') {
+      const { festival, garden } = commonsUI.quests(), go = (site) => () => { box.close(); if (!district) leaveArea(); enterArea(site) }
+      if (c.festivalTurns) add('gift', 'Góp cho quảng trường', ...festival, go(28))
+      add('plant', 'Chăm vườn chung', ...garden, go(29))
+    }
     game('well', 'target', centerLabel(), spot('well'))
+    if (s.level === 'resident' && townLandmark.site(s.landmarks)) game('landmark', 'work', 'Góp xây landmark', npc('landmarks'))
+    const place = s.level === 'resident' && s.landmarks?.spot
+    if (place && (s.landmarks.quiz?.[place]?.[u.id]?.right.length || 0) < townLandmark.QUESTIONS) {
+      const left = townLandmark.open(s.landmarks, place, u.id, s.date, s.cfg.landmarkQuizDaily).length
+      add('memory', 'Đố vui về ' + townLandmark.kinds[place].name, !left, left ? 'Còn ' + left + ' câu hôm nay, góp điểm mở buff đặc biệt' : 'Hết câu hôm nay, mai trả lời tiếp', npc('landmarks'))
+    }
     game('dig', 'dig', 'Đào cát', spot('sand'))
     game('search', 'recycle', 'Phân loại rác', spot('bin'))
     if (s.level === 'resident') {
@@ -4502,7 +4682,7 @@ const townUI = (() => {
       const empty = el(p, 'div', undefined, 'deedEmpty')
       el(empty, 'strong', stay || u.social ? 'Bạn chưa sở hữu nhà' : 'Bạn chưa có chỗ ở')
       line(empty, homeBlock() || 'Bạn có thể mua căn hộ, nhà riêng hoặc biệt thự.')
-      button(empty, 'Tìm nhà ở văn phòng ' + npcIn('homes'), () => {
+      button(empty, 'Tìm nhà', () => {
         estateFilter = stay || u.social ? 'sale' : undefined
         show('estate', null)
       }, 'kpMain')
@@ -4704,6 +4884,7 @@ const townUI = (() => {
       link(a, 'homes', null, 'Xem tin rao')
       return
     }
+    if (l.kind === 'hotel') line(a, l.owner ? 'Phiên đấu giá tới: ' + fmt(l.end) + '.' : 'Phiên đấu giá tới: ' + (l.retry ? fmt(l.retry) : 'sắp mở') + '. Giá mở ' + exactTem(s.cfg.hotelBid) + ', kéo dài ' + s.cfg.minutes + ' phút.')
     const quote = l.owner === s.me.id && R.homeQuote(l.kind, s.cfg)
     if (l.owner === s.me.id) {
       if (l.purchased) line(a, 'Giá mua · ' + R.compactTem(l.purchased) + ' tem')
@@ -4719,7 +4900,7 @@ const townUI = (() => {
         el(a, 'small', 'Tối đa ' + R.homeNameMax + ' ký tự. Để trống để lấy tên theo chủ nhà.')
         const sell = card(
           a,
-          'Bán lại cho ' + npcIn('homes'),
+          'Bán lại nhà',
           'Giá cơ sở ' + exactTem(quote.base) + ' · Bạn nhận ' + exactTem(quote.offer) + ' · Ngân sách khu phố nhận ' + exactTem(quote.margin),
         )
         button(sell, 'Bán', () => sellToOffice(l), 'kpMain')
@@ -4850,18 +5031,19 @@ const townUI = (() => {
     const head = row(p)
     el(head, 'strong', (outside ? 'Ngân sách khu phố' : 'Ví cá nhân') + ' · ' + exactTem(balance))
     button(head, outside ? 'Trang trí sân' : 'Trang trí nhà', () => show('decor', { outside }))
-    line(p, outside ? 'Ngoại thất thuộc khu phố. Chỉ trưởng khu phố đương nhiệm được mua và sắp xếp.' : 'Nội thất mua bằng tem riêng, kể cả khi bạn là trưởng khu phố.')
+    line(p, outside ? 'Ngoại thất mua và đặt được quanh năm, khu phố giữ mãi. Chỉ trưởng khu phố đương nhiệm được mua và sắp xếp.' : 'Nội thất mua bằng tem riêng, kể cả khi bạn là trưởng khu phố.')
     const grid = el(p, 'div', undefined, 'itemGrid')
     const have = {}
     for (const o of outside ? s.outdoors : s.me.items) have[o.k] = (have[o.k] || 0) + 1
     for (const [k, [, price, shared]] of Object.entries(R.supplies)) {
       if (!!shared !== outside) continue
       const tile = supplyTile(grid, k)
-      tile.group = townDecor.groups[townDecor.kinds[k].group]
+      const kind = townDecor.kinds[k]
+      tile.group = outside ? townDecor.seasons[kind.season || 'year'] : townDecor.groups[kind.group]
       const [wide, deep] = townDecor.size(k)
       el(tile, 'small', wide + '×' + deep + ' ô' + (have[k] ? ' · đã có ' + have[k] : ''))
       tile.price = price
-      buyButton(tile, price, () => send('supplyBuy', { key: k, price })).disabled = !allowed || balance < price
+      buyButton(tile, price, () => buyCount({ k, grade: 0 }, price, (count) => send('supplyBuy', { key: k, price, count }), { purse: balance, have: have[k], ...(outside && { room: 100 }) })).disabled = !allowed || balance < price
     }
     // Wallpaper and floors are bought once and never take room in the bag.
     if (!outside)
@@ -4877,20 +5059,45 @@ const townUI = (() => {
           else buyButton(tile, price, () => send('finishBuy', { key: side + i, price })).disabled = balance < price
         })
     const { outdoor, honour, ...groups } = townDecor.groups
-    shelf(grid, key, { priced: true, groups: outside ? undefined : [...Object.values(groups), 'Giấy dán tường', 'Sàn nhà'] })
-    if (!outside) return
+    if (!outside) return shelf(grid, key, { priced: true, groups: [...Object.values(groups), 'Giấy dán tường', 'Sàn nhà'] })
+    const labels = homeDecor.outdoorGroups().map((k) => townDecor.seasons[k])
+    shelf(grid, key, { priced: true, groups: labels })
+    // Keep the shelf's sort order within each visible section.
+    const headings = labels.map((label) => {
+      const title = el(grid, 'h3', label)
+      title.style.gridColumn = '1 / -1'
+      return title
+    })
+    function sections() {
+      const tiles = [...grid.children].filter((tile) => tile.group)
+      labels.forEach((label, i) => {
+        const rows = tiles.filter((tile) => tile.group === label)
+        headings[i].hidden = !rows.some((tile) => !tile.hidden)
+        grid.append(headings[i], ...rows)
+      })
+    }
+    const bar = grid.previousElementSibling
+    bar.addEventListener('input', sections)
+    bar.addEventListener('change', sections)
+    sections()
     el(p, 'h3', 'Kho của khu phố · ' + s.outdoors.length + ' món')
     if (allowed) line(p, 'Bán lại thu ' + s.cfg.depotRate + '% giá gốc vào ngân sách. Đồ đang bày cần cất trước khi bán.')
     const mine = el(p, 'div', undefined, 'itemGrid')
-    for (const o of s.outdoors) {
-      const [label, price] = R.supplies[o.k],
-        offer = R.townResale(price, s.cfg)
-      const tile = supplyTile(mine, o.k)
-      if (o.placed != null) el(tile, 'small', 'Đang bày trên sân')
-      else if (allowed) {
-        el(tile, 'small', 'Bán lại ' + exactTem(offer))
-        button(tile, 'Bán', sellTown(label, offer, 'townSell', { id: o.id }))
-      } else el(tile, 'small', 'Trong kho')
+    // One tile for each kind, however many the town owns.
+    const piles = new Map()
+    for (const o of s.outdoors) piles.set(o.k, [...(piles.get(o.k) || []), o])
+    for (const [k, pile] of [...piles].sort(([a], [b]) => townDecor.kinds[a].at - townDecor.kinds[b].at)) {
+      const [label, price] = R.supplies[k], offer = R.townResale(price, s.cfg)
+      const spare = pile.filter((o) => o.placed == null), out = pile.length - spare.length
+      const tile = supplyTile(mine, k)
+      countBadge(tile, pile.length)
+      el(tile, 'small', [out && 'Đang bày ' + out, spare.length && 'Trong kho ' + spare.length].filter(Boolean).join(' · '))
+      if (allowed && spare.length) {
+        el(tile, 'small', 'Bán lại ' + exactTem(offer) + (spare.length > 1 ? ' mỗi món' : ''))
+        const { id } = spare[0]
+        button(tile, 'Bán', spare.length < 2 ? sellTown(label, offer, 'townSell', { id }) : () =>
+          askCount('Bán', { k, grade: 0 }, { most: Math.min(spare.length, 500), line: 'Ngân sách nhận ' + exactTem(offer) + ' mỗi món · Trong kho có ' + spare.length, total: (n) => 'Ngân sách nhận ' + exactTem(offer * n) + '.' }, (count) => send('townSell', { id, count, price: offer })))
+      }
       layTile(tile)
     }
   }
@@ -5052,7 +5259,7 @@ const townUI = (() => {
       : [photo.host, ...photo.guests].map((x, i) => ({ ...x, ...birthdayParty.seat(i) }))
     // The crop grows with the rows that are in use. Thumbnails share one shape.
     const deepest = Math.max(...people.map((x) => x.y))
-    const crop = { x: hall.x - 200, w: 400, h: names ? Math.max(226, deepest + 20) : 262 }
+    const crop = { x: 0, w: names ? 520 : 480, h: names ? Math.max(300, deepest + 20) : 314 }
     view.width = crop.w * scale
     view.height = crop.h * scale
     view.setAttribute('role', 'img')
@@ -5190,8 +5397,8 @@ function renderStats(p) {
     if (s.project) group('Công trình đang thực hiện', [[s.project.name, s.project.done + ' / 20 lượt']])
   }
   function community(p, key, id) {
- const own=townPlaces.pages[key]||townFair.pages[key]||rankingPages.pages[key]||wonderUI.pages[key]||townAntique.pages[key]||townGuide.pages[key]
- if(own)return own(p,kit())
+ const own=townPlaces.pages[key]||townFair.pages[key]||rankingPages.pages[key]||wonderUI.pages[key]||landmarkUI.pages[key]||commonsUI.pages[key]||townAntique.pages[key]||townGuide.pages[key]
+ if(own)return own(p,kit(),id)
  if(key==='jobs')return jobsCard(p)
  if(key==='budget')return budgetPage(p)
  if(key==='townSign')return townSignPage(p)
@@ -5346,6 +5553,13 @@ function renderStats(p) {
             fmt(x.at) + ' · ' + x.old + (x.age ? ' (' + x.age + ')' : '') + ' → ' + x.name + (x.next ? ' (' + x.next + ')' : '') +
               (x.gender === undefined ? '' : ' · Giới tính ' + (x.gender ? 'Nữ' : 'Nam')) + ' · ' + exactTem(x.fee),
           )
+      }
+      if (s.account) {
+        const seat = card(p, 'Tài khoản · ' + s.account.email, 'Chỉ bạn thấy email này. Đăng nhập cùng tài khoản trên máy khác là chơi tiếp được.')
+        for (const x of s.account.devices) line(seat, (x.here ? '● ' : '○ ') + x.device + (x.here ? ' · Máy này' : ' · Lần cuối ' + new Date(x.seen).toLocaleString('vi-VN', { hour: '2-digit', minute: '2-digit', day: '2-digit', month: '2-digit' })))
+        const out = row(seat)
+        button(out, 'Đăng xuất', () => askGame('Đăng xuất', 'Đăng xuất khỏi máy này?', () => api('logout')))
+        if (s.account.devices.length > 1) button(out, 'Thoát các máy khác', () => send('logoutOthers'))
       }
       const swap = el(p, 'details', undefined, 'kpCard')
       el(swap, 'summary', 'Lấy lại nhân vật cũ bằng mã khôi phục')
@@ -5613,7 +5827,9 @@ function renderStats(p) {
       'Tạo nhân vật test',
       'Tự tạo tên, ngoại hình và chỉ số. Nhân vật mới sẽ xuất hiện ngay trên sân khu phố.',
     )
+    batch.hidden = !s.gmOwner && !s.roster.some((x) => x.management.test)
     const bar = row(batch)
+    bar.hidden = !s.gmOwner
     const count = num(bar, 'Số lượng', 1, 1, 200)
     count.step = 1
     count.required = true
@@ -5685,7 +5901,13 @@ function renderStats(p) {
           send('gmPresence', { id: x.id, online: !x.online }, 'gmPeople', x.id),
         )
       }
+      if (s.gmOwner && !solo && !m.test && x.id !== s.me.id) {
+        const right = card(editor, 'Quyền GM · ' + (m.role === 'owner' ? 'Chủ phố' : m.role ? 'GM phụ' : 'Không có'), 'GM phụ được nhắc nhở, cấm chat, đưa đi cải tạo, khoá, đổi tên, lập biên bản và trả lời khiếu nại. Không chỉnh được tem, vật phẩm và thông số.')
+        const role = m.role ? '' : 'gm'
+        button(right, role ? 'Cho làm GM phụ' : 'Thu quyền GM', () => askGame('Quyền GM', role ? 'Cho ' + x.name + ' làm GM phụ?' : 'Thu quyền GM của ' + x.name + '?', () => send('gmRole', { id: x.id, role }, 'gmPeople', x.id)), role ? '' : 'kpDanger')
+      }
       const form = el(editor, 'form')
+      form.hidden = !s.gmOwner
       form.noValidate = true
       const info = card(form, x.name + ' · #' + id, 'Chỉ số gốc từ 0 đến 100, chưa tính hiệu ứng vật phẩm.')
       const grid = el(info, 'div', undefined, 'cfgGrid')
@@ -5736,6 +5958,7 @@ function renderStats(p) {
     }
     query.oninput = filter
     filter()
+    if (!s.gmOwner) gmLogCard(p)
   }
   function discipline(p, x) {
     const m = x.management
@@ -5751,6 +5974,7 @@ function renderStats(p) {
     ].filter(Boolean)
     line(box, facts.length ? facts.join('\n') : 'Chưa vi phạm lần nào.').className = 'gmFacts'
     if (x.id === s.me.id) line(box, 'Đây là nhân vật của bạn nên không có thao tác kỷ luật.')
+    else if (m.role) line(box, x.name + ' đang có quyền GM. Chủ phố cần thu quyền trước khi xử lý.')
     else {
       const judge = (act, data = {}) => send('gmJudge', { id: x.id, act, ...data }, 'gmPeople', act === 'remove' ? s.me.id : x.id)
       const why = el(el(box, 'label', 'Lý do', 'kpField'), 'input')
@@ -5802,7 +6026,7 @@ function renderStats(p) {
       button(tools, 'Xoá tin nhắn', () =>
         askGame('Xoá tin nhắn', 'Xoá mọi tin của ' + x.name + ' trên kênh chung và bảng tin?', () => judge('purge')))
 
-      if (!m.test) {
+      if (!m.test && s.gmOwner) {
         const lost = card(p, 'Mã khôi phục', 'Dành cho người đổi máy hoặc xoá dữ liệu trình duyệt. Hãy chắc chắn đúng người trước khi đưa mã, vì ai có mã sẽ điều khiển ' + x.name + '.')
         const r = m.recovery
         if (r) {
@@ -5816,6 +6040,7 @@ function renderStats(p) {
       }
 
       const gone = el(p, 'details', undefined, 'kpCard')
+      gone.hidden = !s.gmOwner
       el(gone, 'summary', 'Xoá nhân vật')
       line(gone, 'Mất hẳn tem, đồ đạc, nhà và hôn nhân. Nhà trả lại quầy nhà đất, tem đấu giá trả lại người mua. Không khôi phục được. Nếu chỉ muốn chặn vào phố, hãy dùng Khoá.')
       const last = row(gone)
@@ -5883,8 +6108,16 @@ function renderStats(p) {
     gmTerm = ''
   // Edits not saved yet. They survive a change of tab and a redraw of the page.
   let gmDraft = {}
+  function gmLogCard(p) {
+    const a = card(p, 'Nhật ký GM', (s.gmLog || []).length ? '' : 'Chưa có thao tác nào.')
+    for (const x of (s.gmLog || []).slice(0, 100)) line(a, new Date(x.at).toLocaleString('vi-VN', { hour: '2-digit', minute: '2-digit', day: '2-digit', month: '2-digit' }) + ' · ' + x.by + ' · ' + x.text)
+  }
   function gmNav(p, active) {
     const nav = el(p, 'div', undefined, 'gmNav')
+    if (!s.gmOwner) {
+      if (!solo) button(nav, 'Tắt chế độ GM', () => send('gmExit'))
+      return nav
+    }
     for (const [key, label] of Object.entries(gmTabs))
       button(nav, label, () => {
         gmTerm = ''
@@ -5896,6 +6129,11 @@ function renderStats(p) {
   }
   // Settings by tab. A setting named nowhere here still shows, under "Khác".
   const gmGroups = {
+    town: [
+      ['Quảng trường lễ hội', ['festivalTurns', 'festivalWage', 'festivalGoal', 'festivalPrize'], 'Quảng trường đổi theo ngày lễ, ngày thường là dã ngoại và chợ phiên cuối tuần.'],
+      ['Vườn chung', ['gardenTurns', 'gardenWage', 'gardenBoost', 'gardenGain']],
+      ['Landmark · Thông số', ['landmarkPicks', 'landmarkCost', 'landmarkWork', 'landmarkDays', 'landmarkLock', 'landmarkIdle', 'landmarkShift', 'landmarkTurns', 'landmarkWage', 'landmarkQuizEach', 'landmarkQuizDaily', 'landmarkQuizTem'], 'Đổi giá, công hoặc ngày chỉ áp dụng cho lần khởi công hoặc nâng cấp sau.'],
+    ],
     event: [
       ['Mưa vật phẩm · Thông số', ['batch', 'waves', 'gap', 'dropMinutes', 'rainConfirm']],
     ],
@@ -5927,11 +6165,10 @@ function renderStats(p) {
       ['Thẻ phạt và trại cải tạo', ['cardLimit', 'rehabMinutes', 'rehabFine', 'campRaises']],
     ],
     goods: [
-      ['Số ô túi đồ', [...Object.values(R.capacityKeys).filter((k) => R.config[k]), 'bagGrow'], 'Mỗi cư dân nới thêm được 5 lần mỗi ngăn, giá gấp đôi sau mỗi lần.'],
-      ['Chìa khoá và hộp sự kiện', ['keyFind', 'keyDaily', 'keyGame', 'festBox', 'festSuit'], 'Mỗi lần ra chìa: 50% đồng, 28% bạc, 14% vàng, 6% bạch kim, 2% kim cương.'],
+      ['Số ô túi đồ', [...Object.values(R.capacityKeys).filter((k) => R.config[k]), 'bagGrow'], 'Mỗi cư dân nới được tới ' + R.bagMax + ' ô mỗi ngăn. Giá gấp đôi trong 5 lần đầu, sau đó giữ nguyên.'],
+      ['Chìa khoá và hộp sự kiện', ['keyFind', 'keyDaily', 'keyGame', 'boxGame', 'festDaily', 'festBox', 'festPet', 'festSuit'], 'Mỗi lần ra chìa: 50% đồng, 28% bạc, 14% vàng, 6% bạch kim, 2% kim cương. Mỗi lần ra hộp: 60% đồng, 30% bạc, 10% vàng. Dẫn đầu trò giữa sân cả tuần được hộp bạch kim, cả tháng được hộp kim cương.'],
       ['Dòng bị phong ấn', ['sealChance', 'sealFee', 'sealOdds', 'sealHard', 'sealLuck']],
-      ['Giếng Thần', ['fuseRate', 'fuseHard', 'fuseLuck', 'fuseMax', 'fuseFee', 'fuseRelic', 'offerFee', 'offerRelic'], 'Phí gấp đôi sau mỗi bậc phẩm. Cỏ may mắn cộng thêm 5 đến 30% tỉ lệ dung hợp.'],
-      ['Công trình phố', ['workCost']],
+      ['Giếng Thần', ['fuseRate', 'fuseHard', 'fuseLuck', 'fuseMax', 'fuseWear', 'fusePets', 'fuseFee', 'fuseHigh', 'fuseRelic', 'offerFee', 'offerRelic'], 'Phí gấp đôi sau mỗi bậc phẩm. Vật phẩm siêu hiếm, hộp, chìa, trứng và hoa luôn cần 3 món. Cỏ may mắn cộng thêm 5 đến 30% tỉ lệ dung hợp.'],
       ['Vật phẩm siêu hiếm', ['relicGold', 'relicDig', ...Object.values(R.relicPowers).map((v) => v[0]), 'relicSet']],
       ['Hoá trang', R.body.parts.map((v) => v[1]), 'Mỗi màu hoặc kiểu trả một lần. Cư dân cũ tạo dáng lần đầu miễn phí.'],
       ['Tiệm may', ['suitPrice', 'suitBuff'], 'Mỗi mùa bán một bộ, theo mùa đang hiện trên sân. Vựa đồ cũ mua lại theo giá này.'],
@@ -5942,11 +6179,11 @@ function renderStats(p) {
   }
   // Daylight, weather, season effects and events, switched with one press. Nothing here waits for the save button.
   function skyPanel(p) {
-    const now = { weather: s.cfg.weatherMode, season: s.cfg.seasonMode, light: s.cfg.lightMode }
-    const a = card(p, 'Bầu trời ngay bây giờ', 'Bấm là cả phố thấy ngay, giữ tới khi bạn đổi lại. Chỉ đổi hình ảnh trên sân, giờ và ngày tháng giữ nguyên.')
+    const now = { weather: s.cfg.weatherMode, season: s.cfg.seasonMode, time: s.cfg.skyTime }
+    const a = card(p, 'Bầu trời ngay bây giờ', 'Bấm là cả phố thấy ngay, giữ tới khi bạn đổi lại. Chỉ đổi hình ảnh: đồng hồ, điểm danh, thuê nhà và bầu cử vẫn theo giờ thật.')
     a.classList.add('whole')
     const choice = (parent, label, options, current, pick) => {
-      el(parent, 'h4', label)
+      if (label) el(parent, 'h4', label)
       const r = row(parent)
       for (const [value, text] of options) {
         const b = button(r, text, () => pick(value), current === value ? 'kpMain' : '')
@@ -5954,11 +6191,23 @@ function renderStats(p) {
       }
     }
     const set = (next) => send('gmSky', { ...now, ...next })
-    choice(a, 'Ngày đêm', [[1, '☀️ Ngày'], [2, '🌇 Chiều tà'], [3, '🌙 Đêm'], [0, 'Theo giờ']], now.light, (light) => set({ light }))
+    // The GM sees the sky follow the slider at once; the town gets it when the slider is let go.
+    el(a, 'h4', 'Giờ của bầu trời')
+    const dial = el(a, 'label', undefined, 'skyDial'), told = el(dial, 'output'), slider = el(dial, 'input')
+    const real = Math.floor(townSky.parts(gameNow()).hour * 60)
+    Object.assign(slider, { type: 'range', min: 0, max: 1440, step: 15 })
+    slider.value = now.time < 0 ? real : now.time
+    slider.setAttribute('aria-label', 'Giờ của bầu trời')
+    const clock = (m) => String(Math.floor(m / 60)).padStart(2, '0') + ':' + String(m % 60).padStart(2, '0')
+    const tell = () => { const m = +slider.value; told.textContent = now.time < 0 && s.cfg.skyTime < 0 ? 'Theo giờ thật · ' + clock(real) : clock(m); slider.setAttribute('aria-valuetext', told.textContent) }
+    slider.oninput = () => { s.cfg.skyTime = +slider.value; tell() }
+    slider.onchange = () => set({ time: +slider.value })
+    tell()
+    choice(a, '', [[360, '🌅 6h sáng'], [720, '☀️ 12h trưa'], [1080, '🌇 18h chiều'], [0, '🌙 0h đêm'], [-1, 'Theo giờ thật']], now.time, (time) => set({ time }))
     choice(a, 'Thời tiết', [[1, '🌤 Quang'], [2, '🌧 Mưa'], [4, '🍃 Gió'], [3, '❄️ Tuyết'], [0, 'Tự động']], now.weather, (weather) => set({ weather }))
     // A new season starts with automatic weather, so its effect shows at once.
-    choice(a, 'Hiệu ứng mùa', [[1, '🌼 Xuân · mai rơi'], [2, '🌺 Hạ · ngày phượng, đêm đom đóm'], [3, '🍂 Thu · lá vàng'], [4, '🌨 Đông · tuyết rơi'], [0, 'Theo lịch']], now.season, (season) => set({ season, weather: season ? 0 : now.weather }))
-    button(a, '↩ Trả về bình thường', () => send('gmSky', { weather: 0, season: 0, light: 0 }), 'kpMain').disabled = !now.weather && !now.season && !now.light
+    choice(a, 'Hiệu ứng mùa', [[1, '🌼 Xuân · mai đào rơi'], [2, '🌺 Hạ · ngày phượng, đêm đom đóm'], [3, '🍁 Thu · lá phong'], [4, '🌨 Đông · tuyết rơi'], [0, 'Theo lịch']], now.season, (season) => set({ season, weather: season ? 0 : now.weather }))
+    button(a, '↩ Trả về bình thường', () => send('gmSky', { weather: 0, season: 0, time: -1 }), 'kpMain').disabled = !now.weather && !now.season && now.time < 0
     line(a, 'Nắng chỉ có ban ngày. Mùa hạ: ban ngày hoa phượng rơi, ban đêm đom đóm bay. Khi tự động: mưa 10–15 phút, gió 10–20 phút, còn lại trời quang.')
 
     const shows = townSeasons.shows
@@ -6008,14 +6257,16 @@ function renderStats(p) {
     }
   }
   function gm(p) {
+    if (!s.gm && s.me.role) return void button(p, 'Mở trang GM', () => send('gmLogin'), 'kpMain')
     if (!s.gm) {
-      const code = input(p, 'Mã GM của máy chủ')
+      const code = input(p, 'Mã chủ phố')
       // Masked by CSS. A password field would bring up the browser's own save-password box.
       code.className = 'secret'
       code.spellcheck = false
       button(p, 'Mở trang GM', () => send('gmLogin', { key: code.value }))
       return
     }
+    if (!s.gmOwner) return manageResidents(p, s.me.id)
     const c = s.cfg
     const nav = gmNav(p, gmTab)
     const query = el(nav, 'input')
@@ -6048,8 +6299,10 @@ function renderStats(p) {
     // Town
     townNameForm(panes.town)
     appointForm(panes.town)
+    landmarkUI.gm(panes.town, kit())
     npcForm(panes.town)
-    if (!solo) button(row(panes.town), 'Thoát quyền GM', () => send('gmExit'))
+    if (!solo) button(row(panes.town), 'Tắt chế độ GM', () => send('gmExit'))
+    gmLogCard(panes.backup)
 
     // Events
     skyPanel(panes.event)
@@ -6134,6 +6387,12 @@ function renderStats(p) {
       }
       el(stock, 'span', s.lots.filter((l) => l.kind === kind && l.owner).length)
     }
+    const hotels = card(panes.money, 'Đấu giá khách sạn', 'Thắng phiên được kinh doanh 7 ngày. Phiên không ai trả giá tự mở lại sau 1 giờ.')
+    for (const l of s.lots.filter((v) => v.kind === 'hotel')) {
+      const r = row(hotels), deal = l.listing && s.listings.find((e) => e.id === l.listing)
+      el(r, 'span', l.name + ' · ' + (deal ? 'đang đấu giá ' + exactTem(deal.price) + ', chốt ' + until(deal.end) : l.owner ? name(l.owner) + ' kinh doanh đến ' + fmt(l.end) : 'phiên tới ' + (l.retry ? fmt(l.retry) : 'sắp mở')))
+      if (!deal && !l.owner) button(r, 'Mở phiên ngay', () => send('gmHotel', { id: l.id }), 'kpMain')
+    }
     const homeMore = el(homes, 'div', undefined, 'cfgGrid')
     for (const k of ['homeRate', 'social']) setting(homeMore, k)
     line(homes, 'Có thể giảm số lượng đến số căn đang được sử dụng. Nhà trống bị giảm sẽ được cất đi và mở lại khi tăng số lượng. Bốn nhà riêng đầu và khách sạn đầu nằm trên bản đồ nên luôn được giữ.')
@@ -6148,7 +6407,7 @@ function renderStats(p) {
     const cards = {}
     for (const [pane, list] of Object.entries(gmGroups))
       for (const [title, keys, info] of list) cards[keys[0]] = group(pane, title, keys, info)
-    const rest = Object.keys(R.config).filter((k) => !fields[k] && !R.airEvents[k] && !['weatherMode', 'seasonMode', 'lightMode', 'figure', 'npcFigure', 'petFigure', 'itemFigure', 'sceneNames', 'digLevel'].includes(k))
+    const rest = Object.keys(R.config).filter((k) => !fields[k] && !R.airEvents[k] && !['weatherMode', 'seasonMode', 'skyTime', 'figure', 'npcFigure', 'petFigure', 'itemFigure', 'sceneNames', 'digLevel'].includes(k))
     if (rest.length) group('play', 'Khác', rest)
 
     line(
@@ -6279,8 +6538,40 @@ function renderStats(p) {
     find()
   }
   function actors() {
-    return area === 9 ? s.online.map((v) => ({ ...v, away: v.area >= 0 && v.area !== 9, area: 9, x: v.sx, y: v.sy, size: (v.size || 1) * figureScale() })) : s.online.map((v) => ({ ...v, size: (v.size || 1) * figureScale() }))
+    const list = area === 9 ? s.online.map((v) => ({ ...v, away: v.area >= 0 && v.area !== 9, area: 9, x: v.sx, y: v.sy, size: (v.size || 1) * figureScale() })) : s.online.map((v) => ({ ...v, size: (v.size || 1) * figureScale() }))
+    const now = performance.now()
+    if (s.now !== heardAt) {
+      // A little longer than the wait for the next report, so nobody stops in between.
+      heardGap = Math.max(200, Math.min(900, s.now - heardAt)) + 60
+      heardAt = s.now
+    }
+    let moving = false
+    for (const v of list) {
+      if (v.id === s.me.id) continue
+      const g = glide(glides.get(v.id), v, now, heardGap)
+      glides.set(v.id, g)
+      if (!g.moving) {
+        v.facing = restFacing(v, g.left)
+        continue
+      }
+      Object.assign(v, { x: g.x, y: g.y, facing: g.facing, stride: Math.round(Math.sin(now / 65) * 2) })
+      moving ||= v.area === area
+    }
+    // A full square keeps its slower picture.
+    if (moving && list.length <= 40) requestGlideFrame()
+    return list
   }
+  // Every picture redraws the whole square, so about twenty a second is enough for others and pets walking.
+  let glideTimer = null
+  function requestGlideFrame() {
+    if (glideTimer || walking || district || document.hidden) return
+    glideTimer = setTimeout(() => {
+      glideTimer = null
+      requestPetFrame()
+    }, 40)
+  }
+  const glides = new Map()
+  let heardAt = 0, heardGap = 800
   // How large something lying on the square is drawn. A pet is as large as when it walks along.
   const dropSize = (k) => (R.pets.includes(k) ? 32 * petScale() : (24 * figureScale() * (s.cfg.itemFigure || 100)) / 100)
   let petFramePending = false
@@ -6308,9 +6599,9 @@ function renderStats(p) {
     if (!petSheet?.naturalWidth) return
     const now = performance.now(),
       width = world().width
-    const f = followPet(followers.get(v.id), v, now, area, k, world(), petScale())
+    const f = followPet(followers.get(v.id), v, now, area, k, world(), petScale(), area === 9)
     followers.set(v.id, f)
-    if (f.active) requestPetFrame()
+    if (f.active) requestGlideFrame()
     const weak = v.pet?.hp <= s.cfg.petWeak
     const frame = now - f.last < 140 ? [0, 1, 2, 1][Math.floor(f.step / 10) % 4] : 1
     const x = Math.round(f.x),
@@ -6318,18 +6609,16 @@ function renderStats(p) {
       big = petScale()
     c.save()
     c.imageSmoothingEnabled = false
+    // The same soft shadow as under residents.
+    oval(x, y, Math.round(10 * big), Math.max(2, Math.round(3 * big)), '#81432255')
     if (weak) c.globalAlpha = 0.72
-    c.drawImage(
-      petSheet,
-      R.pets.indexOf(k) * 96 + frame * 32,
-      f.face * 32,
-      32,
-      32,
-      x - 16 * big,
-      y - (weak ? 23 : 30) * big,
-      32 * big,
-      (weak ? 25 : 32) * big,
-    )
+    // Four-legged ones lie along the paving when they walk across it, those that stand upright only look aside.
+    const col = R.pets.indexOf(k) * 96 + frame * 32, side = f.face > 3 && !R.uprightPets.includes(k), squash = weak ? 25 / 32 : 1
+    if (side) {
+      const right = f.face % 2, sheet = turned.lay(petSheet, col, right ? 64 : 32, 32, 32, 0.22 * (right ? 1 : -1) * (f.face > 5 ? -1 : 1))
+      const h = (32 + 2 * turned.PAD) * big * squash
+      c.drawImage(sheet, x - 16 * big, y + 2 * big - h + turned.PAD * big * squash, 32 * big, h)
+    } else c.drawImage(petSheet, col, turned.flat[f.face] * 32, 32, 32, x - 16 * big, y - (weak ? 23 : 30) * big, 32 * big, 32 * big * squash)
     c.globalAlpha = 1
     const tired = weak && paintStatus(c, 'tired', x + (x > width - 28 ? -1 : 1) * (12 * big + 6), y - 12 * big, 19, v.id)
     const label = (weak && !tired ? '💤 ' : '') + (v.pet?.name || '')
@@ -6399,9 +6688,10 @@ function renderStats(p) {
       c.beginPath()
       c.ellipse(x, y + 6, 13 * big, 4 * big, 0, 0, Math.PI * 2)
       c.fill()
-      if (items.includes(o.k) || R.tonics.includes(o.k))
-        paintItem(c, o.k, x - size / 2, y + 9 - size - fall * 70, size, o.grade, o.title)
-      else c.fillText(R.goods[o.k][1], x, y + 4 - fall * 70)
+      if (!paintDrop(c, o.k, x - size * 0.6, y + 11 - size * 1.2 - fall * 70, size * 1.2))
+        if (items.includes(o.k) || R.tonics.includes(o.k))
+          paintItem(c, o.k, x - size / 2, y + 9 - size - fall * 70, size, o.grade, o.title)
+        else c.fillText(R.goods[o.k][1], x, y + 4 - fall * 70)
       if (fall > 0 && !walking)
         requestAnimationFrame(() => {
           if (area === 9 && renderMap.pending) {
@@ -6447,6 +6737,10 @@ function renderStats(p) {
       24: 'auction',
       25: 'lottery',
       26: 'mail',
+      27: 'beach',
+      28: 'festival',
+      29: 'garden',
+      30: 'estate',
     }[i]
     if (!key) return false
     show(key, lotIds[i])
@@ -6836,7 +7130,7 @@ function renderStats(p) {
   }
   return { hasFace, chatLine, chatText, identity, show, play, locked, actors, visit, update, draw, dropSize, pickup, gear, touchPet }
 })()
-if ((!offline && localStorage.cookieTown) || (solo && localStorage.kp2kToken)) {
+if (!offline || (solo && localStorage.kp2kToken)) {
   api('poll').then((v) => {
     if (v?.live) {
       join.close()

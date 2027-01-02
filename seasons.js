@@ -2,15 +2,23 @@
 const townSeasons = (() => {
   const sky = typeof module !== 'undefined' ? require('./sky') : townSky
   const sites = {
-    mai: ['Cây mai', 'Hái lộc', 83, 80],
-    pool: ['Hồ bơi', 'Bắn súng nước', 110, 46],
-    well: ['Giếng nước', 'Thả xu', 48, 58],
-    fire: ['Lửa trại', 'Nướng bánh', 70, 56],
-    pine: ['Cây thông Noel', 'Xếp tháp quà', 78, 91],
+    mai: ['Cây mai', 'Hái lộc'],
+    pool: ['Hồ bơi', 'Bắn súng nước'],
+    well: ['Đài phun nước', 'Thả xu'],
+    fire: ['Lửa trại', 'Nướng bánh'],
+    pine: ['Cây thông Noel', 'Xếp tháp quà'],
+  }
+  // How long the guests of events.js stay: days, and the first civil day of a year. Their scene stands in the middle all that time.
+  const stays = {
+    noel: [22, (y) => solar(y, 12, 15)],
+    tet: [14, (y) => calendar(y).find((e) => e.name === 'Tết Nguyên đán').start - 7],
+    moon: [9, (y) => calendar(y).find((e) => e.name === 'Tết Trung thu').start - 7],
+    ween: [8, (y) => solar(y, 10, 25)],
+    cream: [21, (y) => solar(y, 6, 1)],
   }
   // Events a GM may open on any day: the gift of the matching holiday, the game in the middle and the look.
   // One without a guest leaves the stall empty until it ends.
-  // plain: the season's own game stands in the middle, not the scene of the holiday.
+  // plain: the game alone stands in the middle, not the scene of the holiday.
   const shows = {
     newyear: { name: 'Năm mới', icon: '🎉', festival: 'Năm mới', center: 'pine', season: 4 },
     tet: { name: 'Tết', icon: '🧧', guest: 'tet', festival: 'Tết Nguyên đán', center: 'mai', season: 1 },
@@ -24,42 +32,44 @@ const townSeasons = (() => {
     fire: { name: 'Đêm lửa trại', icon: '🔥', festival: 'Tết Trung thu', center: 'fire', season: 3, plain: true, action: 'Quây quần bên lửa' },
     noel: { name: 'Giáng sinh', icon: '🎄', guest: 'noel', festival: 'Giáng sinh', center: 'pine', season: 4 },
   }
-  // What stands in the middle on a holiday: [row in centers.png, name, half width, height] in picture pixels.
-  // The game played there is still the one of the season.
+  // What stands in the middle on a holiday: [scene of center-iso.js, name]. The game played there is `center` of the show.
   const scenes = {
-    'Năm mới': ['newyear', 'Sân pháo hoa', 70, 118],
-    'Tết Nguyên đán': ['tet', 'Cây mai ngày Tết', 74, 118],
-    'Giỗ Tổ Hùng Vương': ['hung', 'Đền thờ Tổ', 62, 136],
-    'Ngày hội 30/4 – 1/5': ['flag', 'Cột cờ', 60, 114],
-    'Quốc tế Thiếu nhi': ['kids', 'Nhà phao', 60, 114],
-    'Quốc khánh': ['flag', 'Cột cờ', 60, 114],
-    'Tết Trung thu': ['moon', 'Mâm cỗ trông trăng', 74, 112],
-    Halloween: ['ween', 'Bí ngô khổng lồ', 60, 114],
+    'Năm mới': ['newyear', 'Sân pháo hoa'],
+    'Tết Nguyên đán': ['tet', 'Cây mai ngày Tết'],
+    'Giỗ Tổ Hùng Vương': ['hung', 'Đền thờ Tổ'],
+    'Ngày hội 30/4 – 1/5': ['flag', 'Cột cờ'],
+    'Quốc tế Thiếu nhi': ['kids', 'Nhà phao'],
+    'Quốc khánh': ['flag', 'Cột cờ'],
+    'Tết Trung thu': ['moon', 'Mâm cỗ trông trăng'],
+    Halloween: ['ween', 'Bí ngô khổng lồ'],
   }
-  // The same scenes dress up the plain season games.
-  const looks = { mai: ['tet', 74, 118], pool: ['pool', 60, 114], fire: ['fire', 60, 114], pine: ['pine', 70, 134], well: ['well', 66, 118] }
+  // The same scenes dress up the plain games. On ordinary days the fountain stands there.
+  const looks = { mai: 'tet', pool: 'pool', fire: 'fire', pine: 'pine', well: 'fountain' }
+  const solar = (year, month, day) => Date.UTC(year, month - 1, day) / sky.DAY
+  // The show whose guest is in town by the calendar.
+  function staying(game) {
+    const day = dayOf(game), year = sky.parts(game).year
+    for (const y of [year, year - 1])
+      for (const [guest, [days, from]] of Object.entries(stays)) {
+        const start = from(y)
+        if (start <= day && day < start + days) return Object.values(shows).find((v) => v.guest === guest && (guest !== 'cream' || v.plain))
+      }
+  }
   function scene(game, show) {
-    const event = today(game, show)[0]
-    const name = event?.special ? shows[show.key].festival : event?.name
-    if (event && scenes[name] && !(event.special && shows[show.key].plain)) {
-      const [art, label, w, h] = scenes[name]
-      return { art, label: label + ' · ' + event.action, w, h }
+    const event = today(game, show)[0], key = center(game, show), run = show && shows[show.key]
+    if (event && !(event.special && run.plain)) {
+      const [art, label] = scenes[event.special ? run.festival : event.name] || []
+      if (art) return { art, label: label + ' · ' + event.action }
     }
-    const key = center(game, show), look = looks[key]
-    return { art: look?.[0] || key, label: sites[key].slice(0, 2).join(' · '), w: look?.[1], h: look?.[2] }
+    const visit = !run && staying(game), dressed = visit && !visit.plain && scenes[visit.festival]
+    return dressed ? { art: dressed[0], label: dressed[1] + ' · ' + sites[key][1] } : { art: looks[key], label: sites[key].join(' · ') }
   }
   // show: { key, start } while a GM runs one, otherwise nothing.
   function center(game, show) {
     if (show) return shows[show.key].center
     const day = today(game)[0]
-    const own = day && Object.values(shows).find((v) => v.festival === day.name && !v.plain)?.center
-    if (own && own !== 'well') return own
-    const { key, dark } = sky.view(game)
-    return key === 'autumn'
-      ? dark > 0.6
-        ? 'fire'
-        : 'well'
-      : { spring: 'mai', summer: 'pool', winter: 'pine' }[key]
+    const own = day ? Object.values(shows).find((v) => v.festival === day.name && !v.plain) : staying(game)
+    return own?.center || 'well'
   }
   const dayOf = (t) => Math.floor((t + 7 * sky.HOUR) / sky.DAY)
   // Approximate conjunction times (Meeus, Astronomical Algorithms, ch. 49).
@@ -170,6 +180,6 @@ const townSeasons = (() => {
       .filter((e) => e.start + e.length > dayOf(game))
       .slice(0, 9)
   }
-  return { sites, shows, scenes, scene, center, today, upcoming, calendar, dayOf }
+  return { sites, shows, stays, scenes, scene, center, today, upcoming, calendar, dayOf }
 })()
 if (typeof module !== 'undefined') module.exports = townSeasons

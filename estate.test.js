@@ -234,4 +234,46 @@ for (const pay of [100, 350]) {
   assert.equal(db.history[0].salary, pay)
   assert.equal(db.history[0].fund, 1000 - pay)
 }
+{
+  // An auction without bids comes back after an hour, one that is won only after the seven days.
+  const HOUR = 3600e3, hotels = () => gm().lots.filter((l) => l.kind === 'hotel'), sale = (id) => gm().listings.find((x) => x.lot === id)
+  const calls = () => db.chat.filter((m) => /Mở đấu giá/.test(m.msg))
+  db.lots.filter((l) => l.kind === 'hotel').forEach((l) => { if (l.owner) l.end = now })
+  now += 1000; gm(); now += 1000
+  for (const l of hotels()) if (sale(l.id)) now = Math.max(now, sale(l.id).end + 1)
+  gm()
+  const [l] = hotels().filter((v) => !v.owner && !v.listing)
+  assert(l.retry > now && l.retry <= now + HOUR)
+  assert.throws(() => a('gmHotel', { id: l.id }), /GM/)
+  const before = db.airSeq
+  gm('gmHotel', { id: l.id })
+  gm()
+  assert(sale(l.id), 'the GM opens it at once')
+  assert(!hotels().find((v) => v.id === l.id).retry)
+  assert(db.airSeq > before && calls().length, 'and the loudspeaker calls')
+  assert.throws(() => gm('gmHotel', { id: l.id }), /đang mở/)
+  gm('config', { cfg: { ...gm().cfg, start: 9000 } })
+  const buyer = join('Khách mua')
+  buyer('rent', { id: 6, room: 0, days: 1, version: buyer().lots.find((v) => v.id === 6)?.version })
+  buyer('trade', { id: sale(l.id).id, action: 'bid', price: sale(l.id).price })
+  now = sale(l.id).end + 1
+  assert.equal(hotels().find((v) => v.id === l.id).owner, buyer().me.id)
+  assert.throws(() => gm('gmHotel', { id: l.id }), /kinh doanh/)
+  now += 6 * 24 * HOUR
+  assert(!sale(l.id), 'no auction while it is run by the winner')
+  now += 24 * HOUR
+  gm()
+  assert(sale(l.id), 'open again when the seven days are over')
+}
+{
+  // Only a home with an owner can be walked into.
+  const homes = gm().lots.filter((l) => ['house', 'villa'].includes(l.kind)), area = (n) => { a('move', { area: n, x: 400, y: 250 }); return db.users.find((u) => u.id === a().me.id).area }
+  const taken = homes.find((l) => l.owner) || homes[0], free = homes.find((l) => !l.owner)
+  db.lots.find((l) => l.id === taken.id).owner ||= a().me.id
+  area(9)
+  assert.equal(area(100 + free.id), 9)
+  assert.equal(area(100 + taken.id), 100 + taken.id)
+  assert.equal(area(9), 9)
+  assert.equal(area(99999), 9)
+}
 console.log('Estate buyback, budget margin, leases, furniture and auctions OK')

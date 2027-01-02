@@ -48,6 +48,8 @@ header button,header b,#dock button,#msg,#switchMap{font-size:13px;padding:7px 1
 .bubble{position:absolute;max-width:min(245px,42%);width:max-content;padding:6px 11px;border-radius:15px;border:2px solid #302c42;background:#fffef5;color:#232236;font:600 clamp(11px,.92vw,14px)/1.3 system-ui;overflow-wrap:anywhere;box-shadow:0 3px #302c4245}
 .bubble.mine{background:#ccffe6}
 .bubble:after{content:'';position:absolute;left:var(--tip);bottom:-6px;width:9px;height:9px;border:solid #302c42;border-width:0 2px 2px 0;background:inherit;transform:translateX(-50%) rotate(45deg)}
+.bubble span:empty{display:none!important}
+.bubble canvas{display:block;width:88px;height:76px;margin:1px auto;border:0;border-radius:0;box-shadow:none;background:none;image-rendering:pixelated}.bubble.photo{padding:5px;text-align:center}
 .bubble span{display:-webkit-box;-webkit-line-clamp:3;-webkit-box-orient:vertical;overflow:hidden}
 @media(prefers-reduced-motion:no-preference){.bubble{animation:pop .16s ease-out}@keyframes pop{from{opacity:0;transform:translateY(5px) scale(.9)}}}
 #dock{position:relative;display:flex;align-items:center;gap:10px;margin-top:14px}
@@ -67,7 +69,7 @@ body{background:#f5ecd6;color:#3a3025}
 body:has(.inSquare){width:calc(100% - 20px);display:flex;height:100dvh;max-width:none;flex-direction:column}
 #playfield.inSquare{flex:1;min-height:0;grid-template-rows:minmax(0,1fr);padding-bottom:5px}
 .inSquare #stage{align-self:stretch;min-width:0;min-height:0;container-type:size;overflow:hidden}
-.inSquare #stage:before{content:'';position:absolute;inset:-24px;background:url(assets/retro/sanpho.png) center/cover;filter:blur(12px) brightness(.55)}
+.inSquare #stage:before{content:'';position:absolute;inset:-24px;background:url(assets/retro/yard-iso.png) 50% 25%/100% 500%;filter:blur(12px) brightness(.55)}
 .inSquare #worldPane{--tall:min(100cqh,(100cqh - 72px)/.942,56.25cqw);position:absolute;inset:0;margin:0 auto auto;height:var(--tall);width:calc(var(--tall)*1.777777)}
 .inSquare #map{height:100%;width:100%;border-radius:3px}
 @media(max-aspect-ratio:4/5){.inSquare #worldPane{margin-top:44px}}
@@ -113,6 +115,7 @@ body #preview{background:#ffd989;border:3px solid #85482c;border-radius:3px}
   <div id=worldPane><canvas id=map width=1280 height=720></canvas>
   <div id=speech aria-hidden=true></div><div id=npcLayer><div id=npcTip role=status hidden></div></div></div>
   <button id=switchMap hidden>← Về khu phố</button>
+  <button id=mapZoom type=button hidden>Phóng gần</button>
   <div id=playBar hidden role=group aria-label="Trò vui trên sân"></div>
  </div>
  <section id=streetService hidden aria-labelledby=npcName>
@@ -151,11 +154,12 @@ body #preview{background:#ffd989;border:3px solid #85482c;border-radius:3px}
  <small id=campFoot>Hết giờ sẽ tự xoá thẻ và trở về khu phố.</small></div>
 </section>
 <div id=airBand popover=manual hidden role=status aria-live=polite aria-atomic=true><span id=airLabel><i class=hudIcon aria-hidden=true style="--x:2;--y:4"></i>Loa phường</span><div id=airTrack><span id=airText></span></div></div>
-<dialog id=join><h2>Chào bạn đến Hapitown!</h2><p id=joinTown>Khu phố 2K</p><input id=nick placeholder="Tên hiển thị" maxlength=18><div id=joinBirth><span>Ngày sinh</span><small>Từ đủ 18 tuổi. Từ 18 đến 20 tuổi thì người nhỏ hơn một chút.</small></div>
+<dialog id=join><h2>Chào bạn đến Hapitown!</h2><p id=joinTown>Khu phố 2K</p><section id=signIn hidden><div id=signInWays></div><small id=signInWhy role=alert></small></section><section id=signedAs hidden><span id=signedEmail></span><button id=signOut type=button>Đổi tài khoản</button></section><section id=oldFriend hidden><p id=oldFriendText></p><div class=row><button id=oldFriendGo type=button class=active>Chơi tiếp nhân vật này</button><button id=oldFriendNo type=button>Tạo nhân vật mới</button></div></section><input id=nick placeholder="Tên hiển thị" maxlength=18><div id=joinBirth><span>Ngày sinh</span><small>Từ đủ 18 tuổi. Từ 18 đến 20 tuổi thì người nhỏ hơn một chút.</small></div>
 <canvas id=preview width=200 height=256></canvas><div class=row><button id=boy>Nam</button><button id=girl>Nữ</button><button id=luckyLook type=button>Ngẫu nhiên</button></div><div id=joinBody></div><label id=crowdLabel hidden style="margin-top:18px"><input style="width:auto;margin:0" type=checkbox id=crowd> Xem thử sân với 200 nhân vật</label><button id=go>Vào phố →</button><small id=err></small>
 <details id=recoverBox><summary>Mất nhân vật cũ? Nhập mã khôi phục</summary><p>Xin mã từ GM của khu phố. Mỗi mã dùng một lần trong 24 giờ.</p><div class=row><input id=recoverCode aria-label="Mã khôi phục" placeholder="ABCD-EFGH" maxlength=20 autocomplete=off autocapitalize=characters spellcheck=false><button id=recoverGo type=button>Khôi phục</button></div></details></dialog>
 <dialog id=gameConfirm role=alertdialog aria-labelledby=confirmTitle aria-describedby=confirmMessage>
  <h2 id=confirmTitle></h2>
+ <section id=confirmCount hidden></section>
  <p id=confirmMessage></p>
  <div><button id=confirmCancel type=button autofocus>Huỷ</button><button id=confirmAccept type=button>Xác nhận</button></div>
 </dialog>
@@ -165,7 +169,7 @@ body #preview{background:#ffd989;border:3px solid #85482c;border-radius:3px}
  <div class=gmNoteBar><button id=gmNoteOk type=button autofocus>Đã hiểu</button></div>
 </dialog>
 <dialog id=box aria-labelledby=title><div class=dialogHead><button id=dialogBack type=button class=windowControl hidden title="Trang trước" aria-label="Trang trước">‹</button><button id=dialogGrip type=button class=windowGrip title="Kéo để di chuyển"><span id=title></span></button><button id=dialogMin type=button class=windowControl>−</button><button id=dialogMax type=button class=windowControl>□</button><button type=button class=windowControl onclick="backToScene()" aria-label="Quay lại">×</button></div><div id=content></div><small id=note></small></dialog>
-<script src=controls.js></script><script src=sky.js></script><script src=seasons.js></script><script src=events.js></script><script src=center.js></script><script src=square.js></script><script src=meeting.js></script><script src=party.js></script><script src=warden.js></script><script src=friends.js></script><script src=diary.js></script><script src=play.js></script><script src=housing.js></script><script src=explore.js></script><script src=game.js></script><script src=town.js></script><script>
+<script src=controls.js></script><script src=sky.js></script><script src=seasons.js></script><script src=center.js></script><script src=build.js></script><script src=trips.js></script><script src=events.js></script><script src=square.js></script><script src=meeting.js></script><script src=party.js></script><script src=warden.js></script><script src=friends.js></script><script src=diary.js></script><script src=slay.js></script><script src=play.js></script><script src=housing.js></script><script src=explore.js></script><script src=game.js></script><script src=town.js></script><script>
 const offline=location.protocol==='file:'
 const solo=offline&&typeof localStorage!=='undefined'&&location.hash!=='#demo'
 let demo
@@ -205,7 +209,8 @@ async function api(a,data={}){
  if(v.me?.items)v.me.items=townRules.unpackItems(v.me.items)
  if(['join','banned'].includes(v.error)&&s&&(v.ban||v.notice))return location.reload()
  if(v.error==='banned')return townUI.locked(v.ban)
- if(v.error==='join'){s=null;if(v.today&&typeof newcomerBirth!=='undefined'&&newcomerBirth){townToday=v.today;newcomerBirth.setToday(v.today)};err.textContent=v.notice||'';if(v.town){$('townName').textContent=$('joinTown').textContent=v.town;document.title=v.town+' · Hapitown'};join.showModal();return}
+ if(v.error==='login'){if(s||a==='logout')return location.reload();return askSignIn(v)}
+ if(v.error==='join'){s=null;offerOld(v);if(v.today&&typeof newcomerBirth!=='undefined'&&newcomerBirth){townToday=v.today;newcomerBirth.setToday(v.today)};err.textContent=v.notice||'';if(v.town){$('townName').textContent=$('joinTown').textContent=v.town;document.title=v.town+' · Hapitown'};join.showModal();return}
  if(v.error)throw Error(v.error)
  if(n<done)return v
  if(v.delta){
@@ -218,13 +223,15 @@ async function api(a,data={}){
   v={...s,now:v.now,sync:v.sync,fx:v.fx,track:v.track??s.track,start:v.start??s.start,chat:v.chat||s.chat,feedback:'',job:null}
  }
  const arriving=!s||(s.level==='shelter'&&v.level!=='shelter')||(s.me.rehab&&!v.me.rehab)
- done=Math.max(n,done);s=v;offset=v.now-Date.now();if(solo)localStorage.kp2kToken=v.me.token;else if(!offline)localStorage.cookieTown=v.me.token
- if(a==='join'||a==='recover'){join.close();err.textContent=''}
+ done=Math.max(n,done);s=v;offset=v.now-Date.now();if(solo)localStorage.kp2kToken=v.me.token;else if(!offline&&v.me.token)localStorage.cookieTown=v.me.token
+ if(a==='claim')localStorage.removeItem('cookieTown')
+ if(a==='join'||a==='recover'||a==='claim'||(join.open&&v.account)){join.classList.remove('needLogin','hasOld');join.close();err.textContent=''}
  $('status').textContent=''
  if(s.live)townUI.update(a)
- const startInSquare=arriving&&district&&!v.me.rehab&&v.level!=='shelter'
+ // Everyone arrives at the map of the town and picks where to go from there.
+ const onArrival=arriving&&district&&!v.me.rehab&&v.level!=='shelter'
  count.textContent=v.online.length+' trực tuyến';showStampAmount($('walletAmount'),v.me.coins)
- if(!startInSquare)renderMap()
+ renderMap()
  if(v.feedback&&(box.open||squareLife.isOpen())){if(mode==="market")market(a==="list"?(data.minutes?(data.lot?1:2):0):marketTab);else if(mode==="visit")visit(visit.current);else if(["daily","post","quiz"].includes(mode))showPlace(mode);note.textContent=v.feedback}
  if(mode==="market"&&box.open)refreshMarket()
  if(mode==='bag'&&box.open)renderBag()
@@ -236,10 +243,7 @@ async function api(a,data={}){
  drawLog(v.chat)}
  if((box.open||squareLife.isOpen())&&mode==='music')$('song').textContent='Đang phát: '+townMusic.song().name
  if(!s.live&&['lotto','kick','gift'].includes(a))box.close()
- if(startInSquare){
-  if(box.open&&!v.forced)box.close()
-  enterArea(9,true)
- }
+ if(onArrival&&box.open&&!v.forced)box.close()
  return v
  }catch(e){(join.open?err:s?.me?.rehab&&a==='payRehab'?$('campReceipt'):box.open||squareLife.isOpen()?note:$('status')).textContent=e.message}
 }
@@ -251,6 +255,23 @@ function drawLog(chat,bottom){
  if(s.live&&!log.childElementCount){const p=document.createElement('p');p.className='chatEmpty';p.textContent=chatChannels.empty();log.append(p)}
  log.scrollTop=followLog?log.scrollHeight:savedScroll
 }
+// Why the sign-in page sent somebody back without letting them in.
+const signInWhy={uninvited:'Tài khoản này chưa có trong danh sách của khu phố. Hãy báo chủ phố thêm email của bạn.',expired:'Lần đăng nhập đã quá lâu. Hãy bấm lại nhé.',cancelled:'Bạn chưa hoàn tất đăng nhập.',failed:'Chưa đăng nhập được. Hãy thử lại sau ít phút.'}
+function askSignIn(v){
+ join.classList.add('needLogin');if(v.town)$('joinTown').textContent=v.town;$('signIn').hidden=false;$('signInWays').replaceChildren()
+ for(const x of v.providers||[]){const b=document.createElement('button');b.type='button';b.textContent='Đăng nhập bằng '+x.name;b.onclick=()=>location.assign('/login/'+x.id);$('signInWays').append(b)}
+ const why=new URLSearchParams(location.search).get('login')
+ if(why){$('signInWhy').textContent=Object.hasOwn(signInWhy,why)?signInWhy[why]:signInWhy.failed;history.replaceState(null,'','/')}
+ if(!join.open)join.showModal()
+}
+// Signed in, but this account has no resident yet.
+function offerOld(v){
+ join.classList.remove('needLogin');$('signIn').hidden=true
+ $('signedAs').hidden=!v.email;$('signedEmail').textContent=v.email||''
+ $('oldFriend').hidden=!v.old;join.classList.toggle('hasOld',!!v.old)
+ if(v.old)$('oldFriendText').textContent='Máy này đang giữ nhân vật '+v.old.name+'. Nếu là của bạn, nối vào tài khoản để chơi tiếp, đồ đạc và tem giữ nguyên.'
+}
+oldFriendGo.onclick=()=>api('claim');oldFriendNo.onclick=()=>{join.classList.remove('hasOld');$('oldFriend').hidden=true;nick.focus()};signOut.onclick=()=>api('logout')
 // A page that held another character starts afresh, so nothing of it is left on screen.
 async function recover(code){
  if(!code.trim())return
@@ -338,4 +359,4 @@ function toggleMusic(){
  $('listen').textContent=townMusic.playing()?'Tắt tiếng':'Nghe cùng nhau'
 }
 const openMusic=()=>{if(s.live)return townUI.show('music');openBox('music','<p id=song></p><button id=listen onclick="toggleMusic()">'+(townMusic.playing()?'Tắt tiếng':'Nghe cùng nhau')+'</button> <button onclick="api(\'song\')">Bài kế tiếp cho cả phố</button>');api('poll')}
-</script><script src=floating-chat.js></script><script src=district.js></script><script src=market.js></script><script src=bag.js></script><script src=scene.js></script><script src=assets/retro/pack.js></script><script src=townmap.js></script><script src=neighborhood.js></script><script src=theme.js></script><script src=props.js></script><script src=yard.js></script><script src=rules.js></script><script src=channels.js></script><script src=gear-art.js></script><script src=art.js></script><script src=music.js></script><script src=event-ui.js></script><script src=center-ui.js></script><script src=ranking.js></script><script src=achievements.js></script><script src=decor.js></script><script src=wonder.js></script><script src=live.js></script><script src=places.js></script><script src=fair.js></script><script src=decor-ui.js></script><script src=ranking-ui.js></script><script src=wonder-ui.js></script><script src=neighbors.js></script><script src=antique.js></script><script src=guide.js></script><script src=ui.js></script></html>
+</script><script src=floating-chat.js></script><script src=blows.js></script><script src=district.js></script><script src=market.js></script><script src=bag.js></script><script src=scene.js></script><script src=assets/retro/pack.js></script><script src=map-iso-data.js></script><script src=townmap.js></script><script src=landmark-life.js></script><script src=map-iso.js></script><script src=neighborhood.js></script><script src=theme.js></script><script src=yard-iso-data.js></script><script src=center-iso-data.js></script><script src=center-iso.js></script><script src=props.js></script><script src=yard.js></script><script src=rules.js></script><script src=channels.js></script><script src=gear-art.js></script><script src=turned.js></script><script src=art.js></script><script src=music.js></script><script src=event-ui.js></script><script src=center-ui.js></script><script src=build-ui.js></script><script src=trip-ui.js></script><script src=trip-ui2.js></script><script src=ranking.js></script><script src=achievements.js></script><script src=decor.js></script><script src=wonder.js></script><script src=landmark.js></script><script src=commons.js></script><script src=live.js></script><script src=places.js></script><script src=fair.js></script><script src=decor-ui.js></script><script src=ranking-ui.js></script><script src=wonder-ui.js></script><script src=landmark-ui.js></script><script src=commons-ui.js></script><script src=neighbors.js></script><script src=antique.js></script><script src=guide.js></script><script src=ui.js></script></html>

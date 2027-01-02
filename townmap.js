@@ -1,125 +1,102 @@
 // The town map: which plot belongs to which place, so that every home the GM adds gets a real one.
-// Plots use a 640 × 360 grid, shown at twice that size. The pictures are drawn at 1280 × 720.
+// Places are counted in tiles (see map-iso-data.js). Pictures and clicks use the 1280 x 720 map before the camera.
 const townMap = (() => {
-  const ROW = 72,
-    BASE = 47
-  const west = (col, row) => ({ x: 3 + col * 62, y: row * ROW, w: 62, h: 60 })
-  const east = (col, row, cols = 1, rows = 1) => ({
-    x: 272 + col * 61,
-    y: row * ROW,
-    w: 61 * cols,
-    h: ROW * rows - 12,
-  })
-  // Site ids follow `sites` in district.js.
-  const places = {
-    1: west(3, 4),
-    15: east(0, 0),
-    16: east(1, 0),
-    0: east(2, 0),
-    26: east(3, 0),
-    21: east(4, 0),
-    22: east(5, 0),
-    17: east(0, 1),
-    9: east(1, 1, 2, 2),
-    18: east(3, 1),
-    14: east(4, 1),
-    12: east(5, 1),
-    20: east(0, 2),
-    11: east(3, 2),
-    13: east(4, 2, 2),
-    10: east(0, 3),
-    5: east(1, 3),
-    6: east(2, 3),
-    25: east(3, 3),
-    23: east(4, 3),
-    24: east(5, 3),
-    19: east(0, 4, 6),
-  }
-  // The first four houses and the first hotel keep their own rooms to walk into.
-  const slots = {
-    villa: [west(0, 0), west(1, 0), west(2, 0), west(3, 0), west(0, 1), west(1, 1), west(2, 1)],
-    hotel: [west(3, 1), west(2, 4)],
-    house: [0, 1, 2, 3, 4, 5, 6, 7, 8, 9].map((n) => west(n % 4, 2 + Math.floor(n / 4))),
-  }
-  const walkable = { 1: 2, 2: 3, 3: 7, 4: 8, 5: 4 }
-  for (const [n, site] of [2, 3, 7, 8].entries()) places[site] = slots.house[n]
-  places[4] = slots.hotel[0]
-  const streets = [
-    [128, 65, 'PHỐ BIỆT THỰ'],
-    [128, 137, 'NGÕ HOA GIẤY'],
-    [128, 209, 'XÓM NHÀ RIÊNG'],
-    [128, 281, 'NGÕ CÂY KHẾ'],
-    [455, 65, 'ĐƯỜNG ỦY BAN'],
-    [455, 281, 'PHỐ CHỢ'],
-  ]
-  const EXTRA = 100
-  const addresses = Array.from({ length: 27 }, (_, id) => {
-    const p = places[id]
-    return { x: Math.round((p.x + p.w / 2) * 2), y: (p.y + Math.min(26, p.h / 2)) * 2 }
-  })
+  const D = isoMapData, EXTRA = 100
+  const spot = (x, y) => ({ x: Math.round((x - y) * D.T / 2) + D.CX, y: Math.round((x + y) * D.T / 4) + D.CY })
+  const tile = (x, y) => { const a = (x - D.CX) / (D.T / 2), b = (y - D.CY) / (D.T / 4); return [(a + b) / 2, (b - a) / 2] }
+  // The first four houses and the two hotels on the map keep their own rooms to walk into. Site ids follow `sites` in district.js.
+  const walkable = { 1: 2, 2: 3, 3: 7, 4: 8, 5: 4 }, first = { house: [2, 3, 7, 8], hotel: [4] }
+  const samples = [1, 2, 3, 4, 5].map((id) => ({ id, kind: id === 5 ? 'hotel' : 'house' }))
+  const settled = (lots) => lots?.some((l) => l.kind) ? lots : samples
+  // Open grounds: left, right, top and bottom in tiles.
+  const grounds = { 9: [18.4, 24.8, 7.2, 18.6], 13: [28, 33.6, 24.15, 28.2], 19: [16, 26.4, 27 + D.gap, D.M - .3], 11: [28.3, 33.2, 20.9, 24], 28: [25, 33.8, 13.6, 18.4], 29: [1.9, 12.7, 21.5, 27.75], 10: [15.5, 18.5, 20.6 + D.gap, 24.9 + D.gap], 27: [D.beach.x0, D.beach.x1 - .1, D.beach.y0, D.beach.y1] }
   // Lots shown on the map, in the order they were built.
   function homes(lots) {
     const shown = []
-    let hiddenCount = 0
-    for (const kind of Object.keys(slots)) {
+    let hidden = 0
+    for (const kind of Object.keys(D.slots)) {
       const list = lots.filter((l) => l.kind === kind).sort((a, b) => a.id - b.id)
-      hiddenCount += Math.max(0, list.length - slots[kind].length)
-      slots[kind].forEach((plot, n) => {
-        const l = list[n]
-        shown.push({ plot, kind, lot: l, site: l ? (walkable[l.id] ?? EXTRA + l.id) : -1 })
+      hidden += Math.max(0, list.length - D.slots[kind].length)
+      D.slots[kind].forEach(([x, y], n) => {
+        const lot = list[n]
+        shown.push({ x, y, kind, n, lot, site: lot ? walkable[lot.id] ?? (kind === 'hotel' && n === 1 ? 30 : EXTRA + lot.id) : -1 })
       })
     }
-    return { shown, hidden: hiddenCount }
+    return { shown, hidden }
   }
-  const inside = (p, x, y) => x >= p.x && x < p.x + p.w && y >= p.y && y < p.y + p.h
-  // Takes coordinates on the 1280 × 720 map. Extra homes return 100 + lot id.
-  function at(x, y, lots = []) {
-    x /= 2
-    y /= 2
-    const live = lots.some((l) => l.kind)
-    if (live) for (const h of homes(lots).shown) if (inside(h.plot, x, y)) return h.site
-    for (const [id, p] of Object.entries(places)) if (inside(p, x, y)) return +id
-    return -1
+  const picture = ({ kind, lot }) => lot ? D.homes[kind][(lot.id - (kind === 'house' ? 1 : 0)) % D.homes[kind].length] : D.homes.empty[0]
+  // Everything standing on the map, from the back to the front.
+  // (x, y) is the front corner of a large plot. Things beside it stand in front of it although they are further back
+  // than that corner, so a plot takes its turn as soon as everything behind it is painted.
+  const place = (thing, x, y, more) => ({ ...thing, ...more, d: x + y - (more?.size || thing.size || 0), tx: x, ty: y, ...spot(x, y) })
+  // The big plot in the middle and the statue of the chief beside it. Their site ids start at MARK.
+  // stage: 0 waiting, 1 digging, 2 half way up, 3 standing.
+  const MARK = 10000, marks = ['landmark', 'statue']
+  let scene = { key: null, stage: 0 }
+  // What stands on the festival square: the occasion, and whether the weekend market is on.
+  let feast = { key: 'picnic', market: false }
+  const celebrate = (next) => { feast = next }
+  const festival = () => D.festival.kinds[feast.key]
+  // The landmark that stands finished, if any: only that one is alive.
+  const alive = () => (scene.stage === 3 ? scene.key : null)
+  const raise = (next) => { scene = next || { key: null, stage: 0 } }
+  const plot = ({ key, stage }) => !key || !stage ? D.landmarks.empty : stage === 1 ? D.landmarks.dig : D.landmarks.kinds[key][stage - 2]
+  let pieces, key
+  function standing(lots) {
+    const list = settled(lots), next = list.map((l) => l.kind + l.id).join() + scene.key + scene.stage + feast.key + feast.market
+    if (next === key) return pieces
+    key = next
+    pieces = [
+      ...D.things.map((t) => place(t, t.x, t.y)),
+      place(plot(scene), D.landmarks.x, D.landmarks.y, { site: MARK, mark: 'landmark', size: D.landmarks.size }),
+      place(D.landmarks.statue.thing, D.landmarks.statue.x, D.landmarks.statue.y, { site: MARK + 1, mark: 'statue', size: D.landmarks.statue.size }),
+      place(festival(), D.festival.x, D.festival.y, { site: 28, feast: true, size: 3 }),
+      ...(feast.market ? D.festival.stalls.map((t) => place(t, t.x, t.y, { site: 28 })) : []),
+      ...homes(list).shown.map((h) => h.lot ? place(picture(h), h.x + 1.05, h.y + 1.05 + (picture(h).deep || 0), { site: h.site, lot: h.lot.id }) : place(picture(h), h.x + .9, h.y + 1.2, { empty: spot(h.x, h.y) })),
+    ].sort((a, b) => a.d - b.d)
+    return pieces
   }
-
-  function canvas(w, h) {
-    const el = document.createElement('canvas')
-    el.width = w
-    el.height = h
-    return el
+  const box = (p) => { const [cell, x, y] = p.f[0], [, , w, h] = D.at[cell]; return { x: p.x + x, y: p.y + y, w, h, cell } }
+  // The resident in stone is about 20 wide and 30 high, above the pedestal.
+  const TALL = 30
+  function covers(p, x, y) {
+    if (p.top && Math.abs(x - p.x - p.top[0]) < 10 && y <= p.y + p.top[1] && y > p.y + p.top[1] - TALL) return true
+    const b = box(p), row = Math.floor(y - b.y), col = x - b.x, spans = D.spans[b.cell]
+    return row >= 0 && row < b.h && col >= spans[row * 2] && col < spans[row * 2 + 1] + 1 && spans[row * 2] >= 0
   }
-  // map-places.png: 8 x 4 pictures of 122 x 100, standing on y = 96. The square, the pitch and the park are part of map-back.png.
-  const order = [1, 15, 16, 0, 26, 21, 22, 17, 18, 14, 12, 20, 5, 6, 25, 23, 24]
-  const kinds = { villa: [17, 18], hotel: [19, 20], house: [21, 22, 23, 24, 25] }
-  const empty = [26, 27], market = 28, cinema = 29
-  function homePicture(kind, lot, n) {
-    if (!lot) return empty[n % 2]
-    const list = kinds[kind]
-    return list[(lot.id - (kind === 'house' ? 1 : 0)) % list.length]
+  // The place under a point of the map: first what stands there, then the ground. Homes without a room return 100 + lot id.
+  function at(x, y, lots) {
+    const all = standing(lots)
+    for (let i = all.length - 1; i >= 0; i--) if (all[i].site !== undefined && covers(all[i], x, y)) return all[i].site
+    const [u, v] = tile(x, y)
+    for (const [site, [l, r, t, b]] of Object.entries(grounds)) if (u >= l && u <= r && v >= t && v <= b) return +site
+    return all.find((p) => p.wall && !p.mark && Math.abs(u - p.tx + 1.05) < 1.5 && Math.abs(v - p.ty + 1.05) < 1.5)?.site ?? -1
   }
-  let back, sheet, layer, layerKey
-  function background(lots) {
-    const { shown } = homes(lots)
-    back ||= scenery('assets/retro/map-back.png')
-    sheet ||= scenery('assets/retro/map-places.png')
-    const ready = !!back?.naturalWidth && !!sheet?.naturalWidth
-    const key = ready + shown.map((h) => h.lot?.id || 0).join()
-    if (key === layerKey) return layer
-    layerKey = key
-    layer ||= canvas(1280, 720)
-    const g = layer.getContext('2d')
-    g.imageSmoothingEnabled = false
-    g.fillStyle = '#8fbf5a'
-    g.fillRect(0, 0, 1280, 720)
-    if (!ready) return layer
-    g.drawImage(back, 0, 0)
-    const put = (plot, n) => g.drawImage(sheet, (n % 8) * 122, Math.floor(n / 8) * 100, 122, 100, plot.x * 2 + plot.w - 61, (plot.y + BASE) * 2 - 96, 122, 100)
-    order.forEach((id, n) => put(places[id], n))
-    put(places[10], market)
-    put(places[11], cinema)
-    shown.forEach((h, n) => put(h.plot, homePicture(h.kind, h.lot, n)))
-    return layer
+  // The building that stands for a place, and the point where its name hangs.
+  function landmark(site, lots) {
+    const own = standing(lots).filter((p) => p.site === site)
+    if (site === 27) return own.find((p) => p.b === 'market-stall')
+    if (site === 29) return own.filter((p) => p.b === 'glass')[3]
+    return own.find((p) => p.wall) || own.sort((a, b) => box(b).h - box(a).h)[0]
   }
+  function anchor(site, lots) {
+    const p = landmark(site, lots)
+    if (!p) { const [l, r, t, b] = grounds[site], q = spot((l + r) / 2, (t + b) / 2); return { x: q.x, top: q.y - 14, foot: q.y + 24 } }
+    const b = box(p)
+    return { x: Math.round(b.x + b.w / 2), top: p.top ? p.y + p.top[1] - TALL : b.y, foot: p.y }
+  }
+  // A point that surely belongs to each fixed place, clear of whatever stands in front.
+  const addresses = Array.from({ length: 30 }, (_, id) => {
+    const p = landmark(id)
+    if (!p) { const [l, r, t, b] = grounds[id]; return spot((l + r) / 2, (t + b) / 2) }
+    const b = box(p), cx = b.x + b.w / 2, cy = b.y + b.h / 2
+    let best, near = Infinity
+    for (let y = b.y; y < b.y + b.h; y += 2) for (let x = b.x; x < b.x + b.w; x += 2) {
+      const far = Math.hypot(x - cx, y - cy)
+      if (far < near && at(x, y) === id) { near = far; best = { x, y } }
+    }
+    return best
+  })
   // What a passer-by should know about a home, from the resident's point of view.
   function status(l, me, listings = []) {
     const deal = l.listing && listings.find((e) => e.id === l.listing)
@@ -131,5 +108,5 @@ const townMap = (() => {
     if (l.rates?.some((v, i) => v && !l.occupied.includes(i))) return { tag: 'Có phòng', color: '#36697a' }
     return {}
   }
-  return { at, homes, status, background, addresses, places, streets, BASE, EXTRA }
+  return { celebrate, feast: () => feast, alive, at, homes, standing, anchor, box, spot, tile, status, addresses, grounds, settled, raise, plot, marks, MARK, EXTRA }
 })()

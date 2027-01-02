@@ -108,7 +108,7 @@ const townRules = (() => {
   for (const [k, [name, icon]] of Object.entries(flowers)) goods[k] = [name, icon]
   // A rose at the morning roll call: Valentine, women's days, teachers' day.
   const roseDays = ['02-14', '03-08', '10-20', '11-20']
-  const garage = { x: 1500, y: 490 }
+  const garage = { x: 1536, y: 610 }
   const vehicles = {
     bike: ['Xe đạp', '🚲', 40, 20],
     iceCart: ['Xe kem', '🍦', 60, 25],
@@ -159,6 +159,8 @@ const townRules = (() => {
     goods[key] = [label, icon, price]
     snacks[key] = price * 5
   }
+  // These stand on two feet or are round, so they are not laid along the paving of the square.
+  const uprightPets = 'dinoSky dinoRose dinoSun dinoLeaf pinkling owlet aquaImp beaver mole greenBat santaPal snowPal gingerPal zodSnake ghostPal pumpkinPal nightBat conePal crabPal melonPal'.split(' ')
   // Sprite order in pets.png. Each animal keeps its own record on the item.
   const pets = ['cat', 'dog', 'nightCat', 'pepperDog', 'gingerCat', 'snowDog']
   goods.nightCat = ['Mèo mun', '🐈‍⬛', 18, 3, 'Thú cưng', 2, 1]
@@ -217,7 +219,7 @@ const townRules = (() => {
   const sizeAt = (age) => (age <= 20 ? 0.8 : 1)
   const skins = ['Mặc định','Nắng','Đất','Phù thủy lam','Lữ khách','Mộc','Tia chớp','Mây xám','Gió',
     'Khăn đỏ','Choco','Cỏ non','Kẹo bông','Thủy thủ','Tím','Hoa đào','Lá non']
-  const zoo = { x: 1090, y: 848 }
+  const zoo = { x: 1536, y: 418 }
   const parkSpots = [[215,290],[285,385],[520,265],[600,375]]
   const wildlife = {
     bear: ['Gấu nâu', 3, 1], sparrow: ['Chim sẻ', 1, 3], boar: ['Heo rừng', 2, 1],
@@ -241,6 +243,8 @@ const townRules = (() => {
   goods.clover5 = ['Cỏ 5 lá', '🍀', 45]
   goods.clover6 = ['Cỏ 6 lá', '🍀', 70]
   goods.cloverUS = ['Cỏ Mỹ', '🍀', 150]
+  // Left over when a thing is taken apart at the well. Goes along with a fusion or an offering in place of a real thing, see wonder.js.
+  goods.fishBone = ['Hũ xương cá', '🐟']
   for (const [k, [name, , stat]] of Object.entries(wildlife)) {
     pets.push(k)
     goods[k] = [name, '🐾', 0, 3, 'Thú cưng', stat, 1]
@@ -301,7 +305,7 @@ const townRules = (() => {
     towel: 'Lau sạch keo dán trên người mình.',
     mirror: 'Để trong túi. Món đồ nghịch kế tiếp ném vào bạn sẽ dội lại người ném, rồi gương vỡ.',
   }
-  const vet = { x: 1200, y: 848 }
+  const vet = { x: 1536, y: 514 }
   const petStats = ['Tốc độ', 'Sức bền', 'Tập trung']
   // Label, units, default, upper limit. A pet stores keys, never client-provided amounts.
   const buffs = {
@@ -532,7 +536,7 @@ const townRules = (() => {
   const lineText = (l, cfg) => (l.buff ? buffs[l.buff][0] + ' ' + cfg[l.buff] + buffs[l.buff][1] : stats[l.stat] + ' +' + l.n)
   const loot = ['trash', 'tem', 'cake', 'hat', 'pearl', 'thread', 'scissors', ...boxes]
   const vows = ['thread', 'betel', 'pastry', 'tea', 'candles']
-  const depot = { x: 390, y: 848 }
+  const depot = { x: 64, y: 802 }
   // Items without a retail price still have a fixed reference value in tem.
   const depotValues = {
     ...Object.fromEntries(Object.entries(flowers).map(([k, v]) => [k, v[2]])),
@@ -545,6 +549,7 @@ const townRules = (() => {
     windSkates: 50,
     dragonPack: 50,
     trash: 1,
+    fishBone: 1,
     pearl: 20,
     gem: 40,
     scissors: 120,
@@ -608,6 +613,8 @@ const townRules = (() => {
   }
   // How many things exactly alike lie in one place of the bag.
   const pileMax = 999
+  // The most things thrown at once, so the square stays walkable.
+  const throwMax = 30
   function marketKey(e) {
     return e.o && !e.end ? e.seller + '/' + e.price + '/' + stockKey(e.o) : '#' + e.id
   }
@@ -622,7 +629,7 @@ const townRules = (() => {
     const offer = souvenir ? Math.ceil((value * (100 + cfg.depotBonus)) / 100) : value
     return { offer, price: offer + Math.ceil((offer * cfg.depotMargin) / 100), souvenir }
   }
-  const fair = { x:1476, y:130, atY:174, delay:1050,
+  const fair = { x:1440, y:188, atX:1408, atY:226, delay:1050,
     // The prizes on the table, back to front, on a picture 480 wide. The duck swims, the bottles stand.
     prizes: [
       { k:'duck', y:150, worth:3, rx:17, ry:11 },
@@ -659,17 +666,17 @@ const townRules = (() => {
     const base=cfg[kind], offer=Math.floor(base*cfg.homeRate/100)
     return {base,offer,margin:base-offer}
   }
-  const supplier = {x:70,y:765}
+  const supplier = {x:160,y:850}
   // Everything that decorates the town itself: signs, text effects and outdoor items.
-  const contractor = {x:490,y:848}
-  const tailor = {x:580,y:848}
-  // The wishing spirit's well, between the gate and the pet shop.
-  const genie = {x:893,y:848}
+  const contractor = {x:544,y:850}
+  const tailor = {x:288,y:850}
+  // The wishing spirit's well, along the hedge right of the gate, in a row with the bins, the sandpit and the phoenix tree.
+  const genie = {x:1056,y:860}
   // The make-up artist, at the top of the left edge.
-  const salon = {x:70,y:290}
+  const salon = {x:416,y:850}
   // The podium with the three cups, right of the notice board.
-  const awards = {x:512,y:160}
-  const board = {x:1040,y:160}
+  const awards = {x:352,y:170}
+  const board = {x:480,y:146}
   // Name, price, and whether it belongs to the town. Sizes on the grid are in decor.js.
   const supplies = {
     pcDesk:['Bàn máy tính CRT',65],studyDesk:['Bàn viết',26],swivelChair:['Ghế xoay',14],fileCabinet:['Tủ hồ sơ',29],
@@ -686,6 +693,24 @@ const townRules = (() => {
     planter:['Chậu cây',20,true],flowers:['Bồn hoa',30,true],
     stoneTable:['Bàn đá cờ tướng',60,true],flowerArch:['Cổng hoa giấy',90,true],statue:['Tượng vịt vàng',150,true],lanternPole:['Cột đèn lồng',45,true],
     swing:['Xích đu gỗ',110,true],bikeRack:['Giá để xe đạp',35,true],hedge:['Hàng cây cắt tỉa',25,true],pond:['Hồ sen nhỏ',130,true],
+    snowmanHat:['Người tuyết đội mũ',60,true],
+    snowmanScarf:['Người tuyết quàng khăn',60,true],
+    giftPile:['Đống hộp quà',45,true],
+    giftBig:['Hộp quà lớn',35,true],
+    candyCane:['Cột kẹo gậy',30,true],
+    reindeerLight:['Tuần lộc đèn',90,true],
+    maiPot:['Chậu mai vàng',70,true],
+    daoPot:['Chậu đào hồng',70,true],
+    kumquatPot:['Chậu quất',55,true],
+    neuPole:['Cây nêu',65,true],
+    beachSet:['Dù và ghế nằm',75,true],
+    surfboard:['Ván lướt sóng',30,true],
+    iceCreamSign:['Cây kem lớn',40,true],
+    starLamp:['Đèn ông sao',50,true],
+    moonRabbit:['Thỏ ngọc phát sáng',80,true],
+    pumpkinPile:['Đống bí ngô',45,true],
+    ghostLamp:['Ma nhỏ phát sáng',40,true],
+    hayBale:['Đống rơm mùa gặt',35,true],
   }
   for(const [k,[name,price,outside]] of Object.entries(supplies)) {
     if(outside)continue
@@ -711,6 +736,7 @@ const townRules = (() => {
     airRelic: 'Tìm được vật phẩm siêu hiếm',
     airRain: 'Mưa vật phẩm',
     airHotel: 'Trúng đấu giá khách sạn',
+    airHotelOpen: 'Mở phiên đấu giá khách sạn',
     airElection: 'Mở bầu cử và công bố kết quả',
     airBirthday: 'Sinh nhật công khai',
     airProject: 'Khởi công và khánh thành',
@@ -815,7 +841,8 @@ const townRules = (() => {
     // 1440 real minutes for one town day is real time, 1 is the fastest.
     dayMinutes: ['Số phút thật cho 1 ngày trong phố', 1440, 1, 1440],
     weatherMode: ['Thời tiết sân khu phố', 0, 0, 4],
-    lightMode: ['Ngày đêm trên sân', 0, 0, 3],
+    // Minute of the day the sky shows, -1 to follow the clock.
+    skyTime: ['Giờ của bầu trời', -1, -1, 1440],
     figure: ['Cỡ nhân vật trên sân (%)', 100, 100, 300],
     npcFigure: ['Cỡ NPC trên sân (%)', 100, 100, 200],
     petFigure: ['Cỡ thú cưng (%)', 150, 100, 300],
@@ -861,14 +888,20 @@ const townRules = (() => {
   capacityKeys.forEach((k, i) => (config[k] = ['Ô túi ' + bags[i], [48, 40, 80, 48, 12, 40][i], 1, 500]))
   // A resident can enlarge each part of the bag a few times. Every step costs twice the one before.
   config.fuseFee = ['Dung hợp · phí bậc Thường, gấp đôi mỗi bậc (tem)', 20, 1, 1000000]
+  config.fuseHigh = ['Dung hợp · phí từ Sử thi nhân thêm (lần)', 2, 1, 20]
+  config.fuseWear = ['Dung hợp · số món mỗi lần với đồ mặc', 4, 2, 5]
+  config.fusePets = ['Dung hợp · số món mỗi lần với thú và xe', 2, 2, 5]
   config.fuseRate = ['Dung hợp · tỉ lệ gốc ở bậc Thường, giảm 5 mỗi sao (%)', 90, 1, 100]
   config.fuseHard = ['Dung hợp · khó thêm mỗi bậc phẩm (%)', 8, 0, 20]
   config.fuseLuck = ['Dung hợp · 100 May mắn cộng thêm (%)', 20, 0, 100]
   config.fuseMax = ['Dung hợp · tỉ lệ cao nhất (%)', 95, 1, 100]
   config.fuseRelic = ['Dung hợp siêu hiếm · phí mỗi sao (tem)', 1000, 1, 1000000]
   config.keyFind = ['Chìa khoá · tỉ lệ khi đào cát, bới rác (%)', 8, 0, 100]
-  config.keyDaily = ['Chìa khoá · tỉ lệ khi điểm danh (%)', 25, 0, 100]
+  config.keyDaily = ['Chìa khoá · tỉ lệ khi điểm danh (%)', 10, 0, 100]
   config.keyGame = ['Chìa khoá · tỉ lệ khi thắng trò chơi (%)', 10, 0, 100]
+  config.boxGame = ['Hộp đồng, bạc, vàng · tỉ lệ khi thắng trò chơi (%)', 20, 0, 100]
+  config.festDaily = ['Hộp sự kiện · tỉ lệ khi điểm danh, từ ngày thứ hai (%)', 30, 0, 100]
+  config.festPet = ['Hộp sự kiện · tỉ lệ ra thú cưng (%)', 35, 0, 100]
   config.festBox = ['Hộp sự kiện · tỉ lệ khi trọn sao một chuyến (%)', 60, 0, 100]
   config.festSuit = ['Hộp sự kiện · tỉ lệ ra trang phục mùa (%)', 6, 0, 100]
   config.sealChance = ['Phong ấn · tỉ lệ đồ mặc từ hộp, giếng, mưa có dòng ẩn (%)', 35, 0, 100]
@@ -878,13 +911,39 @@ const townRules = (() => {
   config.sealLuck = ['Giải phong ấn · 100 May mắn cộng thêm (%)', 20, 0, 100]
   config.offerFee = ['Hiến tế · phí bậc Thường, gấp đôi mỗi bậc (tem)', 20, 1, 1000000]
   config.offerRelic = ['Hiến tế ra Thần thoại · cơ hội là siêu hiếm (%)', 5, 0, 100]
-  config.workCost = ['Công trình phố · tem cho cấp 1 (cấp 2 gấp 3, cấp 3 gấp 8)', 1500, 1, 1000000]
+  config.landmarkCost = ['Landmark · giá so với bảng giá (%)', 100, 1, 1000]
+  config.landmarkWork = ['Landmark · số công so với bảng giá (%)', 100, 1, 1000]
+  config.landmarkDays = ['Landmark · số ngày thi công tối thiểu so với bảng giá (%)', 100, 0, 1000]
+  config.landmarkLock = ['Landmark · đã góp từ bao nhiêu phần trăm thì phải xây xong mới được đổi', 50, 1, 100]
+  config.landmarkIdle = ['Landmark · số ngày không ai góp thì được đổi', 7, 1, 365]
+  config.landmarkShift = ['Landmark · phút mỗi ca góp công', 10, 1, 240]
+  config.landmarkPicks = ['Landmark · số lần KPT được chọn mỗi nhiệm kỳ', 1, 0, 100]
+  config.landmarkTurns = ['Landmark · số ca mỗi ngày', 5, 0, 100]
+  config.landmarkQuizEach = ['Landmark · số câu đố đúng trung bình mỗi cư dân để mở buff đặc biệt', 6, 1, 10]
+  config.landmarkQuizDaily = ['Landmark · số câu đố mỗi người trả lời mỗi ngày', 1, 1, 10]
+  config.landmarkQuizTem = ['Landmark · tem cho mỗi câu đố đúng', 1, 0, 1000]
+  config.landmarkWage = ['Landmark · tem công mỗi ca', 1, 0, 1000]
+  config.festivalTurns = ['Quảng trường lễ hội · số món góp mỗi ngày', 1, 0, 100]
+  config.festivalWage = ['Quảng trường lễ hội · tem cho mỗi món góp', 3, 0, 1000]
+  config.festivalGoal = ['Quảng trường lễ hội · số món cho mốc 1 (mốc 2 gấp 3, mốc 3 gấp 6)', 5, 1, 10000]
+  config.festivalPrize = ['Quảng trường lễ hội · tem quà mốc 1 cho mỗi người góp (mốc 2 gấp 2, mốc 3 gấp 3)', 10, 0, 100000]
+  config.gardenTurns = ['Vườn chung · số lượt tưới giúp mỗi ngày', 5, 0, 100]
+  config.gardenWage = ['Vườn chung · tem cho mỗi lượt tưới giúp', 1, 0, 1000]
+  config.gardenBoost = ['Vườn chung · mỗi lượt tưới giúp cây lớn nhanh hơn (%)', 5, 0, 15]
+  config.gardenGain = ['Vườn chung · tem thu hoạch so với bảng giá (%)', 100, 0, 1000]
   config.lottoBuyers = ['Vé số · số người mua tối thiểu để chủ nhật chắc chắn có giải', 3, 1, 100]
   config.bagGrow = ['Nới túi · giá lần đầu mỗi ngăn (tem)', 100, 1, 1000000]
-  const bagSteps = 5
+  // The first five steps double in price. After them every step adds 20 places for the price of the fifth, up to bagMax.
+  const bagSteps = 5, bagMax = 200
   const bagStep = [8, 8, 16, 8, 2, 8]
-  const bagPrice = (level, cfg) => cfg.bagGrow * 2 ** level
-  const bagLimit = (u, i, cfg) => cfg[capacityKeys[i]] + bagStep[i] * (u.bagLevels?.[i] || 0)
+  const bagPrice = (level, cfg) => cfg.bagGrow * 2 ** Math.min(level, bagSteps - 1)
+  const bagRoom = (level, i, cfg) => {
+    const early = cfg[capacityKeys[i]] + bagStep[i] * Math.min(level, bagSteps)
+    return Math.max(early, Math.min(bagMax, early + 20 * Math.max(0, level - bagSteps)))
+  }
+  // Places the next step adds, 0 once a part is as large as it gets.
+  const bagMore = (level, i, cfg) => bagRoom(level + 1, i, cfg) - bagRoom(level, i, cfg)
+  const bagLimit = (u, i, cfg) => bagRoom(u.bagLevels?.[i] || 0, i, cfg)
   Object.assign(config, {
     onlineMinutes: ['Phút mỗi tem online', 10, 1, 240],
     onlineMax: ['Nhiệm vụ online · số tem cần đạt mỗi ngày', 6],
@@ -919,8 +978,8 @@ const townRules = (() => {
   const npcs = {
     shop: ['Cô Hai', 'Tạp hóa'],
     supplier: ['', 'Cửa hàng vật tư'],
-    contractor: ['', 'Nhà thầu'],
-    daily: ['Sao đỏ', 'Điểm danh'],
+    contractor: ['', 'Kiến Trúc Sư'],
+    daily: ['', 'Trực Ban'],
     registrar: ['', 'Hộ tịch'],
     bulletin: ['', 'Bảng tin'],
     chief: ['', 'Ủy ban tạm quản'],
@@ -1143,6 +1202,7 @@ const townRules = (() => {
     isSouvenir,
     stockKey,
     pileMax,
+    throwMax,
     marketKey,
     sentence,
     releaseCost,
@@ -1174,7 +1234,7 @@ const townRules = (() => {
     compactTem,
     maxGMCoins: 999_999_999_999_999,
     rarityRates,
-    capacityKeys, bagSteps, bagStep, bagPrice, bagLimit,
+    capacityKeys, bagSteps, bagStep, bagMax, bagPrice, bagMore, bagLimit,
     grades,
     colors,
     stats,
@@ -1183,7 +1243,7 @@ const townRules = (() => {
     snacks,
     tonics,
     skins, body, readBody, randomBody, wildlife, festive, festiveNames, tierOf, catchOdds, dodgeOdds, petPace, campCut, statNotes, parkSpots, zoo, zooPrice,
-    pets,
+    pets, uprightPets,
     petFood,
     petStats,
     buffs,

@@ -48,7 +48,7 @@ try {
   // Selling to the depot never pays more than the shop asks.
   for (const rate of [10, 100, 1000]) assert(R.depotQuote({ k: 'winterBack', grade: 0 }, { ...R.defaults, suitPrice: rate }).offer < R.suitPrice('winterBack', { suitPrice: rate }))
 
-  // Slay needs the whole set on, lasts three seconds and rests ten.
+  // Slay needs the whole set on, lasts as long as its show and rests ten.
   place(an, 900, 500)
   assert.throws(() => an('play', { kind: 'slay' }), /đủ 7 món/)
   const plain = an().me.stats.slice()
@@ -57,7 +57,27 @@ try {
   an('emote', { what: 'dance' })
   an('play', { kind: 'slay' })
   assert.deepEqual(binh().fx.map((e) => e.kind), ['slay'], 'slay ends the dance')
-  assert(P.slay(binh().fx, an.id, now + 2999) && !P.slay(binh().fx, an.id, now + 3000))
+  assert(P.slay(binh().fx, an.id, now + 4499) && !P.slay(binh().fx, an.id, now + 4500))
+  // Every set has a show, and drawing any moment of it leaves the canvas as it was.
+  const sheets = new Map()
+  global.propArt = { cached(key, w, h, draw) { if (!sheets.has(key)) { draw((...a) => assert(a.slice(0, 4).every(Number.isFinite) && a[4], key)); sheets.set(key, { width: w, height: h }) } return sheets.get(key) } }
+  const show = require('./slay')
+  assert.equal(show.LIFE, P.kinds.slay.life)
+  assert.deepEqual(Object.keys(show.shows).sort(), Object.keys(R.suits).sort())
+  let depth = 0, drawn = 0, alpha = 1
+  const g = new Proxy({}, { get: (_, k) => (k === 'globalAlpha' ? alpha : k === 'save' ? () => depth++ : k === 'restore' ? () => depth-- : k === 'createRadialGradient' ? () => ({ addColorStop() {} }) : (...a) => { drawn++; assert(a.every((n) => typeof n === 'string' || Number.isFinite(n) || n?.width || n === undefined), String(k)) }), set: (_, k, v) => { if (k === 'globalAlpha') { assert(v >= 0 && v <= 1, 'alpha ' + v); alpha = v } return true } })
+  for (const suit of Object.keys(R.suits)) {
+    for (let age = 0; age < show.LIFE; age += 50) for (const side of ['back', 'front']) show[side](g, { x: 100, ground: 200, size: 1.1 }, suit, age, false)
+    drawn = 0
+    show.back(g, { x: 0, ground: 0 }, suit, 2000, true)
+    assert(drawn && !depth, suit)
+  }
+  // They turn round through all eight directions and end up facing us.
+  const ways = Array.from({ length: show.LIFE }, (_, t) => show.facing(t, false))
+  assert(new Set(ways).size === 8 && ways.at(-1) === 5 && show.facing(300, true) === 5)
+  drawn = 0
+  show.back(g, { x: 0, ground: 0 }, undefined, 2000, false)
+  assert.equal(drawn, 0)
   assert.throws(() => an('play', { kind: 'slay' }), /Chờ/)
   now += 10001
   an('play', { kind: 'slay' })
@@ -128,6 +148,28 @@ try {
   place(an, 905, 500)
   assert.equal(P.emote(binh().fx, an.id, now), undefined)
 
+  // A selfie: three shots, then the pictures. Walking off in between means no picture, later it stays.
+  now += 1000
+  an('emote', { what: 'selfie' })
+  assert.equal(P.photo(binh().fx, an.id, now), null)
+  place(an, 900, 500)
+  now += 5000
+  assert.equal(P.photo(binh().fx, an.id, now), null)
+  an('emote', { what: 'selfie' })
+  now += 4600
+  assert.equal(P.emote(binh().fx, an.id, now), undefined)
+  assert.equal(P.photo(binh().fx, an.id, now).shot, 0)
+  place(an, 905, 500)
+  now += 5000
+  assert.equal(P.photo(binh().fx, an.id, now).shot, 2)
+  an('emote', { what: 'wave' })
+  assert(P.photo(binh().fx, an.id, now))
+  now += 1000
+  an('emote', { what: 'selfie' })
+  assert.equal(P.photo(binh().fx, an.id, now), null, 'a new one replaces the old pictures')
+  now += 13000
+  assert.equal(P.photo(binh().fx, an.id, now), null)
+
   // Faces travel as plain emoji.
   assert.equal(R.emoji.length, 32)
   an('chat', { msg: 'Chào 😂❤️' })
@@ -159,12 +201,20 @@ try {
     // Every pose is a real one and stays on the carpet.
     for (let t = 0; t < 20000; t += 37) {
       const p = P.emotePose(e, now + t, false)
-      assert([0, 1, 2, 3].includes(p.facing) && Number.isFinite(p.up) && Number.isFinite(p.stride) && Math.abs(p.dx || 0) <= 24 && Number.isFinite(p.tilt || 0), style + ' ' + t)
+      assert([0, 1, 2, 3, 4, 5, 6, 7].includes(p.facing) && Number.isFinite(p.up) && Number.isFinite(p.stride) && Math.abs(p.dx || 0) <= 24 && Number.isFinite(p.tilt || 0), style + ' ' + t)
     }
   }
   now += 1000
   an('emote', { what: 'dance', style: 'moonwalk' })
   assert.equal(P.emote(binh().fx, an.id, now), undefined)
+  // Every action has its own arms or face, toward us along the paving, and only known ones.
+  for (const what of Object.keys(P.emotes))
+    for (let t = 0; t < 4400; t += 53)
+      for (const still of [true, false]) {
+        const p = P.emotePose({ kind: 'emote', what, style: 'free', id: 7, at: 0 }, t, still)
+        assert((p.act || p.facing > 5) && p.facing > 3, what + ' ' + t)
+        for (const arm of p.act?.arms || []) assert(['down', 'up', 'upOut', 'in', 'apart', 'face', 'hip', 'gone'].includes(arm), what + ' ' + arm)
+      }
 
   console.log('Tiệm may, slay, Hoa Khôi và hành động: ổn')
 } finally {

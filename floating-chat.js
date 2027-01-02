@@ -88,6 +88,12 @@ function floatingWindow(dock, grip, min, max, kind) {
     max.setAttribute('aria-pressed', String(large))
     if (chatMode && !small) $('chatDot').hidden = $('chatNews').hidden = true
     if (chatMode) $('chatToggle').setAttribute('aria-expanded', String(!small))
+    // A dialog locks the page behind it. Folded up it must let go, so the map can be pointed at again.
+    if (dialogMode && dock.open && dock.matches?.(':modal') === small) {
+      dock.close()
+      small ? dock.show() : dock.showModal()
+      if (small) document.activeElement?.blur?.()
+    }
     layout()
   }
   function resize(small, large) {

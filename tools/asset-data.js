@@ -1,8 +1,8 @@
 // Build metadata from the same ordered lists as the renderer. No browser or save file needed.
 const path = require('path')
 const fs = require('fs')
-const R = require('../rules')
-const { hosts } = require('../events')
+const R = require('../rules'), commons = require('../commons')
+const { hosts } = require('../events'), { centerIsoData: centers } = require('../center-iso-data')
 const root = path.resolve(__dirname, '..')
 const read = (file) => fs.readFileSync(path.join(root, file), 'utf8')
 const slug = (value) =>
@@ -326,29 +326,32 @@ function metadata(library) {
     const at = kind.layer === 'wall' ? ['wall-items', kind.at % 8, Math.floor(kind.at / 8), 96, 64]
       : kind.layer === 'rug' ? ['rugs', 0, kind.at, 96, 96]
       : cup ? ['c', kind.at, 8, 96, 128]
-      : outside ? ['out', 0, kind.at, 96, 128] : ['abc'[Math.floor(kind.at / 10)], 0, kind.at % 10, 96, 128]
-    const [sheet, col, row, w, h] = at, frames = kind.layer === 'wall' || cup ? 1 : kind.layer === 'rug' ? 2 : 3
+      : outside ? ['out', 0, kind.at, 96, 144] : ['abc'[Math.floor(kind.at / 10)], 0, kind.at % 10, 96, 128]
+    const [sheet, col, row, w, h] = at, frames = outside ? 4 : kind.layer === 'wall' || cup ? 1 : kind.layer === 'rug' ? 2 : 3
     add(type, key, nice[key] || R.supplies[key][0], 'decor-' + sheet, [col * w, row * h, w * frames, h], 'hapitown-ui', 'decor-ui.js#sprite',
       decor.groups[kind.group], frames > 1 ? { cell: [w, h], frames } : undefined)
   }
   grid('scene', decor.paper.map(([v], i) => ['paper' + (i + 1), 'Giấy dán tường ' + v]), 'decor-walls', 1, 800, 96, 'hapitown-ui', 'decor-ui.js#shell')
   grid('scene', decor.tiles.map(([v], i) => ['flooring' + (i + 1), 'Sàn nhà ' + v]), 'decor-floors', 8, 64, 64, 'hapitown-ui', 'decor-ui.js#shell')
   grid('scene', ['bình trà', 'tivi', 'radio', 'máy may'].map((v, i) => ['cabinet' + (i + 1), 'Tủ ' + v]), 'decor-cabinets', 4, 72, 64, 'hapitown-ui', 'decor-ui.js#shell')
-  grid('scene', [['podium1', 'Bục trao giải'], ['podium2', 'Bục trao giải lấp lánh']], 'awards-stand', 2, 96, 128, 'hapitown-ui', 'ranking-ui.js#stand')
   grid('scene', [['podiumback', 'Sân khấu trao giải']], 'awards-back', 1, 480, 200, 'hapitown-ui', 'ranking-ui.js#podium')
   grid('scene', ['vàng', 'bạc', 'đồng'].map((v, i) => ['certificate' + (i + 1), 'Tờ bằng khen ' + v]), 'awards-diploma', 1, 360, 240, 'hapitown-ui', 'ranking-ui.js#diplomas')
   grid('scene', races.keys.map((k) => ['race-' + k, 'Hạng mục ' + races.titles[k]]), 'awards-icons', 9, 32, 32, 'hapitown-ui', 'ranking-ui.js#icon')
   grid('item', [...R.flowerKeys, ['vase', 'Lọ hoa sứ']], 'flowers', 8, 32, 32, 'hapitown-ui', 'art.js#paintItem', null, 'hoa flower')
+  const keepers = list('counterKeys'), counters = [0, 8].flatMap((n) => ['down-left', 'down-right'].flatMap((way) => keepers.slice(n, n + 8).map((k) => ['counter-' + k + '-' + way, 'Quầy ' + R.npcs[k][1]])))
+  grid('scene', counters, 'npc-counters', 8, 30, 36, 'hapitown-ui', 'art.js#drawCounter', null, 'quầy bàn npc isometric')
+  grid('item', list('shelfKeys').map((k) => ['drop-' + k, (R.goods[k]?.[0] || k) + ' rơi trên sân']), 'drops-iso', 10, 24, 24, 'hapitown-ui', 'art.js#paintDrop', null, 'đồ rơi isometric')
+  grid('item', art.match(/const dropKeys = `([^`]+)`/)[1].trim().split(/\s+/).map((k) => ['drop-' + k, (R.goods[k]?.[0] || k) + ' rơi trên sân']), 'drops-more', 10, 24, 24, 'hapitown-ui', 'art.js#paintDrop', null, 'đồ rơi isometric')
   grid('item', R.suitKeys, 'suit-icons', 7, 48, 48, 'hapitown-ui', 'art.js#suitArt', null, 'trang phục thợ may mùa')
   const suitRides = R.suitKeys.filter((k) => R.vehicleKeys.includes(k))
   grid('vehicle', suitRides, 'suit-rides', 1, 48, 32, 'hapitown-ui', 'art.js#drawRide', null, (i) => 'tiệm may bộ mùa' + (R.mounts.includes(suitRides[i]) ? ' thú cưỡi mount animal' : ''))
+  grid('vehicle', Object.keys({ ...require('./ride-models'), ...require('./ride-models-2') }).map((k) => ['ride-' + k, R.goods[k][0] + ' tám hướng']), 'rides-iso', 1, 1920, 64, 'hapitown-ui', 'art.js#drawRide', null, 'phương tiện thú cưỡi isometric')
   grid('character', R.suitKeys.filter((k) => !suitRides.includes(k)), 'suits', 6, 144, 192, 'hapitown-ui', 'art.js#suitArt', null, 'trang phục mặc trên người')
   grid('ui', R.emoji.map((v, i) => ['face' + (i + 1), 'Biểu cảm ' + v]), 'emoji', 8, 20, 20, 'hapitown-ui', 'ui.js#faceIcon', null, 'chat cảm xúc emotion')
-  grid('ui', ['Hành động', 'Nhảy', 'Hát', 'Cười', 'Khóc', 'Ngủ', 'Thiền', 'Vẫy tay', 'Vỗ tay', 'Thả tim', 'Giận', 'Slay'].map((v, i) => ['act' + i, v]), 'emote-icons', 12, 24, 24, 'hapitown-ui', 'ui.js#actIcon')
+  grid('ui', ['Hành động', 'Nhảy', 'Hát', 'Cười', 'Khóc', 'Ngủ', 'Thiền', 'Vẫy tay', 'Vỗ tay', 'Thả tim', 'Giận', 'Slay', 'Selfie'].map((v, i) => ['act' + i, v]), 'emote-icons', 13, 24, 24, 'hapitown-ui', 'ui.js#actIcon')
   grid('ui', ['Nốt nhạc bay', 'Tiếng cười', 'Nước mắt', 'Zzz', 'Tim bay'].map((v, i) => ['emoteFx' + i, v]), 'emote-fx', 1, 192, 32, 'hapitown-ui', 'play.js#drawEmote')
   grid('ui', [['zenLotus', 'Tòa sen thiền']], 'zen', 1, 288, 48, 'hapitown-ui', 'play.js#drawEmote')
   grid('scene', ['Đất mới xới', 'Mầm hoa', 'Cây hoa có lá', 'Nụ hoa', 'Luống hoa nở'].map((v, i) => ['bed' + (i + 1), v]), 'camp-flowers', 5, 24, 32, 'hapitown-ui', 'ui.js#growBed')
-  grid('scene', [['board1', 'Bảng tin khu phố'], ['board2', 'Bảng tin sáng đèn']], 'board-news', 2, 184, 108, 'hapitown-ui', 'props.js#board')
   // Same order as rideArt in art.js. Column 0 stands still, 1 and 2 are the steps.
   const rides = [...art.match(/const rideArt = \{([^}]+)\}/)[1].matchAll(/^\s*(\w+):/gm)].map((m) => m[1])
   grid('vehicle', rides, 'rides', 1, 48, 32, 'hapitown-ui', 'art.js#drawRide', null, (i) =>
@@ -360,13 +363,14 @@ function metadata(library) {
   ])
     for (const k of keys) add(kind, k, R.goods[k][0], null, null, 'hapitown', render)
   grid('item', [...R.pranks, ['bananaPeel', 'Vỏ chuối'], ['pigCharm', 'Bùa heo'], ['bubble', 'Bong bóng']], 'pranks', 9, 16, 16, 'hapitown-ui', 'art.js#paintItem', null, 'đồ nghịch prank')
-  const seasonNames = ['xuân', 'hè', 'thu', 'đông']
-  grid('scene', ['Cây mai ngày Tết', 'Sân pháo hoa', 'Đền thờ Tổ', 'Mâm cỗ trông trăng', 'Bí ngô Halloween', 'Cột cờ ngày lễ', 'Nhà phao thiếu nhi', 'Hồ bơi mùa hè', 'Đống lửa trại', 'Cây thông Noel', 'Giếng nước ước nguyện'].map((v, i) => ['center' + (i + 1), v]), 'centers', 11, 160, 152, 'lunar-new-year', 'props.js#sceneArt')
+  for (const [k, name] of Object.entries({ pine: 'Cây thông Noel', fountain: 'Đài phun nước', tet: 'Cây mai ngày Tết', newyear: 'Sân pháo hoa', hung: 'Đền thờ Tổ', moon: 'Mâm cỗ trông trăng', ween: 'Bí ngô Halloween', flag: 'Cột cờ ngày lễ', kids: 'Nhà phao thiếu nhi', pool: 'Hồ bơi mùa hè', fire: 'Đống lửa trại' }))
+    add('scene', 'center-' + k, name, 'centers-iso', centers[k].slice(0, 4), 'hapitown-ui', 'center-iso.js')
   grid('scene', ['Ụ cát 1', 'Ụ cát 2', 'Ụ cát 3', 'Ụ cát 4', 'Cát xẹp 1', 'Cát xẹp 2', 'Hố cát trống', 'Hố có rương mở', 'Hố có rương lún', 'Cờ đỏ', 'Cờ cam', 'Cờ xanh', 'Cát bắn 1', 'Cát bắn 2', 'Cát bắn 3', 'Cát bắn 4', 'Xẻng', 'Xẻng đang xúc', 'Xẻng còn lại', 'Xẻng đã dùng', 'Sao đào khéo', 'Sao trống', 'Vỏ sò', 'Sao biển'].map((v, i) => ['dig' + (i + 1), v]), 'dig-tiles', 8, 56, 48, 'hapitown-ui', 'yard.js#openSand')
   grid('item', ['platinum', 'diamond', ...Object.keys(R.festBoxes), ...R.keyKinds, ['seal', 'Phong ấn']], 'antique', 14, 16, 16, 'hapitown-ui', 'art.js#paintItem', null, 'hộp chìa khoá phong ấn sự kiện chest box key seal')
   const eggNames = ['Trứng cỏ', 'Trứng mây', 'Trứng rồng']
   grid('item', [...R.eggs.flatMap((k, i) => [[k, eggNames[i]], [k + 'Crack', eggNames[i] + ' nứt'], [k + 'Split', eggNames[i] + ' sắp nở'], [k + 'Shell', 'Vỏ ' + eggNames[i].toLowerCase()]]), ['hammer', 'Búa gỗ đập trứng'], ['sparkle', 'Tia lấp lánh']], 'wonder', 14, 32, 32, 'hapitown-ui', 'wonder-ui.js#eggIcon', null, 'trứng egg đập nở hatch')
   Object.keys(R.clovers).forEach((k, i) => add('item', k, R.goods[k][0], 'wonder', [384 + (i % 2) * 32, 32 + (i >> 1) * 32, 32, 32], 'hapitown-ui', 'wonder-ui.js#eggIcon', 'cỏ may mắn clover luck'))
+  add('item', 'fishBone', R.goods.fishBone[0], 'wonder', [416, 96, 32, 32], 'hapitown-ui', 'wonder-ui.js#cloverIcon', 'hũ lọ xương cá phân rã nguyên liệu jar fish bone')
   add('scene', 'genie-well', 'Giếng Thần', 'wonder', [0, 32, 256, 72], 'hapitown-ui', 'wonder-ui.js#wellSprite', 'giếng well ước dung hợp hiến tế')
   add('scene', 'genie-spirit', 'Ông Bụt', 'wonder', [256, 32, 128, 80], 'hapitown-ui', 'wonder-ui.js#spirit', 'ông bụt tiên wizard genie spirit')
   add('scene', 'genie-back', 'Rừng tre đêm trăng', 'wonder-back', [0, 0, 320, 160], 'hapitown-ui', 'wonder-ui.js#scene', 'nền rừng tre bamboo night')
@@ -387,14 +391,6 @@ function metadata(library) {
   grid('scene', ['Mâm trầu cau', 'Mâm bánh phu thê', 'Mâm trà sen', 'Mâm nến song hỷ'].map((v, i) => ['gift' + (i + 1), v]), 'memo-gifts', 4, 96, 96, 'hapitown-ui', 'fair.js#challenge')
   grid('scene', [['triviaback', 'Bảng đố vui']], 'trivia-back', 1, 480, 200, 'hapitown-ui', 'fair.js#trivia')
   grid('scene', ['Sóc chỉ bảng', 'Sóc đang nghĩ', 'Sóc vui mừng', 'Sóc tiếc nuối'].map((v, i) => ['soc' + (i + 1), v]), 'trivia-soc', 4, 96, 96, 'hapitown-ui', 'fair.js#trivia')
-  grid('scene', seasonNames.map((v, i) => ['ground' + (i + 1), 'Nền sân mùa ' + v]), 'grounds', 4, 128, 128, 'hapitown-ui', 'theme.js#lay')
-  grid('scene', seasonNames.flatMap((v, i) => [1, 2, 3, 4, 5, 6, 7, 8].map((n) => ['bit' + (i + 1) + n, 'Chi tiết nền mùa ' + v + ' ' + n])), 'ground-bits', 8, 24, 24, 'hapitown-ui', 'theme.js#lay')
-  grid('scene', [1, 2, 3, 4, 5, 6].map((n) => ['brawl' + n, 'Đám bụi ẩu đả ' + n]), 'brawl', 6, 96, 72, 'hapitown-ui', 'play.js#drawBrawl')
-  grid('scene', [1, 2, 3, 4].map((n) => ['dizzy' + n, 'Sao choáng ' + n]), 'brawl-dizzy', 4, 32, 16, 'hapitown-ui', 'play.js#drawBrawl')
-  grid('scene', [1, 2, 3, 4, 5, 6].map((n) => ['god' + n, 'Thiên Lôi nhòm ngó ' + n]), 'thunder-god', 6, 64, 56, 'hapitown-ui', 'play.js#drawBolt')
-  grid('scene', [1, 2, 3, 4].map((n) => ['bolt' + n, 'Tia sét ' + n]), 'thunder-bolt', 4, 64, 192, 'hapitown-ui', 'play.js#drawBolt')
-  grid('scene', [1, 2, 3, 4].map((n) => ['smoke' + n, 'Khói cháy đen ' + n]), 'thunder-smoke', 4, 32, 40, 'hapitown-ui', 'play.js#drawBolt')
-  grid('scene', [1, 2, 3].map((n) => ['hex' + n, 'Bùa xui ' + n]), 'hex', 3, 16, 16, 'hapitown-ui', 'play.js#drawPrank')
   const effects = [
     ['work', 'Làm công ích', 'mầm cây sprout'],
     ['waiting', 'Đang chờ', 'đồng hồ cát hourglass'],
@@ -408,19 +404,29 @@ function metadata(library) {
   effects.forEach(([key,name,tags], i) => add('effect',key,name,'prank-fx',[0,48+i*20,160,20],
     'hapitown',key==='pickup'?'ui.js#pickup':'art.js#paintStatus','hiệu ứng trạng thái animation '+tags,
     {cell:[20,20],frames:8,fps:key==='pickup'?1000/60:5,idle:3,loop:key!=='pickup'}))
-  grid('scene', [['ice1', 'Khối băng 1'], ['ice2', 'Khối băng 2'], ['glue1', 'Vũng keo 1'], ['glue2', 'Vũng keo 2']], 'prank-fx', 4, 40, 48, 'hapitown-ui', 'play.js#drawPrank')
   grid('scene', [['garden', 'Vườn cây trại cải tạo']], 'garden', 1, 320, 128, 'hapitown-ui', 'ui.js#garden')
   grid('scene', ['Hướng dương', 'Cà chua', 'Hoa hồng'].map((n, i) => ['plant' + i, n]), 'garden-plants', 1, 120, 32, 'hapitown-ui', 'ui.js#garden')
   grid('scene', [['wateringCan', 'Bình tưới']], 'watering-can', 1, 48, 24, 'hapitown-ui', 'ui.js#garden')
   const locations = sites.map((name, i) => [String(i).padStart(2, '0'), name])
   for (const [i, [key, name]] of locations.entries())
     // Homes are put together from walls, floors and the owner's furniture.
-    if (![2, 3, 7, 8, 9].includes(i)) grid('hall', [[key, name]], 'room-' + i, 1, 800, 450, 'hapitown-ui', 'neighborhood.js#interior')
-  grid('scene', [['lotterybooth', 'Quầy vé số ở sân']], 'booth-lottery', 1, 128, 104, 'hapitown-ui', 'props.js#put')
-  grid('scene', [['musicbooth', 'Góc nhạc ở sân']], 'booth-music', 1, 112, 80, 'hapitown-ui', 'props.js#put')
-  grid('scene', [['fair1', 'Khu vui chơi, phần sau'], ['fair2', 'Khu vui chơi, phần trước'], ['fair3', 'Hội chợ Xuân, phần sau'], ['fair4', 'Hội chợ Xuân, phần trước']], 'fair', 4, 216, 212, 'hapitown-ui', 'props.js#fair')
-  grid('scene', [['mapback', 'Nền bản đồ khu phố']], 'map-back', 1, 1280, 720, 'hapitown-ui', 'townmap.js#background')
-  grid('scene', ['Chung cư', 'Ủy ban', 'Đồn công an', 'Nhà đất', 'Bưu điện', 'Trung tâm bảo trợ', 'Nhà ở xã hội', 'Nhà văn hóa', 'Phòng truyền thống', 'Đình làng', 'Nhà hát', 'Phòng nhạc', 'Tạp hóa', 'Thời trang', 'Quầy vé số', 'Đấu giá nhà đất', 'Đấu giá vật phẩm', 'Biệt thự A', 'Biệt thự B', 'Khách sạn A', 'Khách sạn B', 'Nhà Đào', 'Nhà Mơ', 'Nhà Trúc', 'Nhà Thông', 'Nhà ống', 'Đất trống 1', 'Đất trống 2', 'Chợ phố', 'Sân chiếu phim', 'Cây phượng nhỏ', 'Cây hoa hồng nhỏ'].map((v, i) => ['place' + (i + 1), v + ' trên bản đồ']), 'map-places', 8, 122, 100, 'hapitown-ui', 'townmap.js#background')
+    if (![2, 3, 7, 8, 9, 30].includes(i)) grid('hall', [[key, name]], 'room-' + i, 1, 800, 450, 'hapitown-ui', 'neighborhood.js#interior')
+  grid('scene', ['xuân', 'hè', 'thu', 'đông', 'ban đêm, cửa sổ sáng đèn'].map((v, i) => ['yard' + (i + 1), 'Sân chính isometric ' + v]), 'yard-iso', 1, 800, 450, 'hapitown-ui', 'district.js#squareSlice', null, 'sân khu phố square')
+  // Everything that stands on the square, by its place in yard-iso-data.js.
+  const yardNames = { 'stage-closed': 'Sân khấu đóng màn', 'stage-meeting': 'Sân khấu họp phố', 'stage-party': 'Sân khấu sinh nhật', podium: 'Bục vinh danh', board: 'Bảng tin khu phố', radio: 'Góc nhạc ở sân', lotto: 'Quầy vé số ở sân', fairBack: 'Khu vui chơi, phần sau', fairFront: 'Khu vui chơi, phần trước', fairBackTet: 'Hội chợ Xuân, phần sau', fairFrontTet: 'Hội chợ Xuân, phần trước', bin: 'Thùng rác ở sân', sand: 'Hố cát ở sân', genie: 'Giếng của thần giếng', 'tree-spring': 'Cây phượng xuân', 'tree-summer': 'Cây phượng hè', 'tree-autumn': 'Cây phượng thu', 'tree-winter': 'Cây phượng đông' }
+  const yardCells = new Function(fs.readFileSync(path.join(root, 'yard-iso-data.js'), 'utf8') + ';return yardIsoData')()
+  for (const [key, cell] of Object.entries(yardCells)) add('scene', 'yard-' + key, yardNames[key] || 'Quầy khách mùa lễ ' + key.slice(6), 'yard-props', cell.slice(0, 4), 'hapitown-ui', 'props.js#iso')
+  grid('scene', [['mapisosheet', 'Nhà, cây, xe và người của bản đồ isometric']], 'map-iso', 1, 1280, 3329, 'hapitown-ui', 'map-iso.js#draw')
+  grid('scene', [['mapisosheetwinter', 'Nhà, cây, xe và người của bản đồ isometric mùa đông']], 'map-iso-winter', 1, 1280, 3329, 'hapitown-ui', 'map-iso.js#draw')
+  grid('scene', [['mapisosheetspring', 'Nhà, cây, xe và người của bản đồ isometric mùa xuân']], 'map-iso-spring', 1, 1280, 3329, 'hapitown-ui', 'map-iso.js#draw')
+  grid('scene', [['mapisosheetautumn', 'Nhà, cây, xe và người của bản đồ isometric mùa thu']], 'map-iso-autumn', 1, 1280, 3329, 'hapitown-ui', 'map-iso.js#draw')
+  grid('scene', [['mapiso', 'Nền bản đồ isometric']], 'map-iso-ground', 1, 1280, 720, 'hapitown-ui', 'map-iso.js#draw')
+  grid('scene', [['mapisowinter', 'Nền bản đồ isometric mùa đông']], 'map-iso-ground-winter', 1, 1280, 720, 'hapitown-ui', 'map-iso.js#draw')
+  grid('scene', [['mapisospring', 'Nền bản đồ isometric mùa xuân']], 'map-iso-ground-spring', 1, 1280, 720, 'hapitown-ui', 'map-iso.js#draw')
+  grid('scene', [['mapisoautumn', 'Nền bản đồ isometric mùa thu']], 'map-iso-ground-autumn', 1, 1280, 720, 'hapitown-ui', 'map-iso.js#draw')
+  grid('scene', [...['noel', 'tet', 'moon', 'ween', 'picnic'].flatMap((k) => commons.themes[k].gifts.map((v) => [k, v, '', 'trong quảng trường'])), ...['noel', 'tet', 'moon', 'ween', 'picnic'].flatMap((k) => commons.themes[k].gifts.map((v) => [k, v, 'map', 'trên bản đồ']))].map(([k, v, size, where], i) => ['commons' + k + size + (i % 5 + 1), v + ' · món góp ' + where]), 'commons', 25, 60, 64, 'hapitown-ui', 'commons-ui.js#stamp')
+  grid('scene', Object.keys(commons.themes).map((k) => ['festival' + k, commons.themes[k].name + ' · giữa quảng trường lễ hội']), 'festival', 5, 180, 250, 'hapitown-ui', 'commons-ui.js#drawRoom')
+  grid('scene', [['mapback', 'Tranh khu phố trong rạp chiếu']], 'map-back', 1, 1280, 720, 'hapitown-ui', 'neighborhood.js#openVenue')
   grid('landmark', locations, 'landmarks', 9, 32, 32, 'farm-sim', 'ui.js')
   const sources = {
     0: 'china-festival',
@@ -504,36 +510,6 @@ function metadata(library) {
         sources[24 + i] || 'hapitown',
         i === 6 ? 'event-ui.js#stall' : i ? 'art.js#parkIcon' : 'art.js#paintItem',
       ),
-  )
-  add(
-    'tree',
-    'pine',
-    'Cây thông Noel',
-    'trees',
-    [0, 0, 72, 102],
-    'christmas-icons',
-    'props.js',
-    'winter christmas',
-  )
-  add(
-    'tree',
-    'phoenix',
-    'Cây phượng',
-    'trees',
-    [84, 0, 70, 97],
-    'topdown-forest',
-    'props.js',
-    'summer mùa hè',
-  )
-  add(
-    'scene',
-    'square',
-    'Sân khu phố',
-    'sanpho',
-    [0, 0, 800, 450],
-    'mixed',
-    'district.js',
-    'sân chính plaza',
   )
   add(
     'scene',

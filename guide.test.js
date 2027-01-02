@@ -8,7 +8,7 @@ const neighbors = fs.readFileSync('neighbors.js', 'utf8'), screens = fs.readFile
 const used = []
 class Node { constructor() { this.style = { setProperty() {} }; this.kids = [] } append(...v) { this.kids.push(...v) } setAttribute() {} getContext() { return new Proxy({}, { get: () => () => {}, set: () => true }) } }
 const context = {
-  townRules: R, townWonder: require('./wonder'), s: { cfg: R.defaults, works: {} }, Node,
+  townRules: R, townWonder: require('./wonder'), townLandmark: require('./landmark'), s: { cfg: R.defaults }, Node,
   document: { createElement: () => new Node() }, setTimeout() {},
   itemIcon: (k) => (used.push(k), new Node()), hudIcon: (k) => (used.push('#' + k), new Node()),
   squareLife: { roles: [], tabs: {} }, centerArt: { draw() {} }, wonderUI: { wellSprite() {} },

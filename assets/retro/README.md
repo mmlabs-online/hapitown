@@ -9,11 +9,11 @@ Game đọc PNG đã ghép sẵn. Mở thư mục dự án trong VS Code rồi n
 | people.png | 384 × 512, 4 cột × 4 hàng nhân vật | Mỗi nhân vật có 3 cột × 4 hàng khung 32 × 32 px |
 | items.png | 64 × 64, 4 cột × 4 hàng | Biểu tượng vật phẩm 16 × 16 px |
 | extras.png | 128 × 32 | 4 rương 16 px trên cùng bên trái rồi mèo và chó 32 px |
-| sanpho.png | 800 × 450 | Sân chính. NPC, bảng tin, cây phượng, hố cát, giếng, thùng rác, quầy vé số và cư dân được vẽ riêng |
+| yard-iso.png | 800 × 2250 | Sân chính isometric: xuân, hè, thu, đông, cửa sổ sáng đèn ban đêm, mỗi lớp 800 × 450, vẽ đúng 2 lần |
+| yard-props.png | theo `yard-iso-data.js` | Sân khấu, bục, bảng tin, quầy, cây phượng, giếng, thùng rác, hố cát. Tạo bằng `tools/yard-iso-art.js` |
 | khupho.png | 640 × 360 | Bản đồ cũ, nay làm nền màn hình đăng nhập |
 | room-<mã>.png | 800 × 450 | Bên trong từng địa điểm, vẽ đúng 2 lần như ảnh sân. Trừ sân (9) và bốn nhà ở (2, 3, 7, 8) ghép từ tường, sàn và nội thất. Quầy ở giữa (x = 400), mép sau ở y = 104. Vùng x 264–536, y 0–150 có hình động đè lên |
-| map-back.png, map-places.png | 1280 × 720, ô 122 × 100 | Nền bản đồ và từng công trình, chân ở y = 96. Thứ tự ô nằm trong `townmap.js` |
-| booth-lottery.png, booth-music.png, fair.png | 128 × 104, 112 × 80, 4 ô 216 × 212 | Quầy ở sân. fair.png gồm phần sau, phần trước của ngày thường rồi của Tết |
+| map-back.png | 1280 × 720 | Tranh khu phố trong rạp chiếu phim (`neighborhood.js`) |
 | details.png | 240 × 354 | Ba cảnh cận 240 × 118 lần lượt là cây phượng, thùng rác và hố cát. Không còn dùng, cảnh mới vẽ trong `props.js` |
 
 Các bảng hình được đọc từ trái qua phải, từ trên xuống, không có khe giữa các ô. Với nhân vật, thứ tự hướng là xuống, trái, phải, lên. Khung giữa là tư thế đứng. Nhân vật chính phát hoạt ảnh theo hướng di chuyển. NPC đứng tại quầy. Người chơi khác hiện tại được đồng bộ vị trí.
@@ -34,9 +34,7 @@ Sóc và chú Sáu dùng hai bộ đầu của neighbors.png. Trưởng khu ph�
 - **shelf.png** (160 × 96) giữ 28 ô từ 250 - icons sprite sheet 1x, ba món ăn thú cưng và bảy món cưới do dự án vẽ. Hai hàng ở y=64 và y=80 là bảy túi con và năm chỉ số, vẽ bằng `node tools/personal-art.js`. Huy chương nằm ở **medals.png**.
 - **drinks.png** lấy năm dải hoạt ảnh từ AnimatedPotions 16x16. Mỗi ô 16 × 16 px.
 - **landmarks.png** gồm 27 ô theo mã địa điểm từ bộ building_asset_pack trong Farm Sim Asset Pack. Dùng làm hình nhà ở văn phòng nhà đất. Hàng 4 là chung cư và nhà ở xã hội do Codex vẽ, ghép bằng `node tools/landmarks.js <thư mục kho>`.
-- **sanpho.png** dùng thêm chậu cây, đèn lồng, tủ và đồ trang trí từ The Jade Pack.
 - **xmas.png** (400 × 192) có 16 biểu tượng Giáng sinh 32 px ở góc trái trên, quầy hàng, người tuyết, quả cầu tuyết và hoa ở (128, 0), 2 chân dung ông già Noel 104 × 128 ở (192, 0), 4 khung đứng và vẫy tay 40 × 48 ở hàng y = 128.
-- **trees.png** (160 × 112) có cây thông Noel 72 × 102 ở (0, 0), phóng từ Christmas Icons Free, và cây phượng 70 × 97 ở (84, 0), là cây lớn của TopDown Fantasy Forest nhuộm hoa đỏ.
 - **hud.png** (144 × 180, ô 18 px, 8 ô mỗi hàng, thứ tự theo `hudIcons` trong `art.js`) và **hud-slot, hud-slot-on, hud-go, hud-no, hud-off, hud-panel, hud-window, hud-photo, hud-bar** là hình của thanh HUD, cửa sổ và nút trong cả game. Bốn hàng biểu tượng từ hàng 6 và hàng trời mưa, tuyết, gió do Codex vẽ riêng cho Hapitown (`giao-dien/hapitown-ui` trong kho). Cắt bằng `node tools/hud-art.js <thư mục kho>` từ Sprout Lands UI của Cup Nooble (khung, thời tiết), Raven Fantasy Icons của Clockwork Raven và 250 icons (biểu tượng, đã đổi về cùng bảng màu). Sprout Lands chỉ cho dùng phi thương mại và không cho phân phối lại.
 - **collection.png** minh họa một số phối đồ và món ăn trong README.
 
@@ -71,10 +69,11 @@ Trong 32 ô, 19 ô vẽ mới từ lưới 16 px và 13 ô ghép từ kho. Ngu�
 
 Codex vẽ cho Hapitown, bản gốc ở `assets/kho/giao-dien/hapitown-ui/`. Kích thước tính theo ô 32 px, danh sách ở `decor.js`, hàm vẽ ở `decor-ui.js`.
 
-- **decor-a.png**, **decor-b.png**, **decor-c.png**, **decor-out.png**: mỗi món một hàng, 3 ô 96 × 128 (trước, cạnh phải, sau), tâm ở x = 48, đáy ở y = 124. Hướng trái do game lật. Thứ tự hàng theo `floor` và `outdoor`; hàng cuối của `decor-c.png` là cúp vàng, bạc, đồng.
+- **decor-a.png**, **decor-b.png**, **decor-c.png**: mỗi món một hàng, 3 ô 96 × 128 (trước, cạnh phải, sau), tâm ở x = 48, đáy ở y = 124. Hướng trái do game lật. Thứ tự hàng theo `floor`; hàng cuối của `decor-c.png` là cúp vàng, bạc, đồng.
+- **decor-out.png**: đồ ngoài sân, 4 ô 96 × 128 cho bốn hướng (trái dưới, phải dưới, phải trên, trái trên), không lật. Tạo bằng `tools/yard-iso-art.js`.
 - **decor-rugs.png** (4 hàng, 2 ô 96 × 96: nằm, đứng, đáy ở y = 96) và **decor-wall-items.png** (8 × 2 ô 96 × 64, tâm x = 48, mép trên y = 0, theo `walls`).
 - **decor-walls.png** (8 dải 800 × 96), **decor-floors.png** (8 ô 64 × 64 ghép liền) và **decor-cabinets.png** (4 ô 72 × 64, chân y = 62: trà, tivi, radio, máy may).
-- **awards-stand.png** (2 khung 96 × 128, chân y = 122), **awards-back.png** (480 × 200, mặt bục ở y = 128, 144, 152), **awards-diploma.png** (3 tờ 360 × 240), **awards-icons.png** (9 ô 32 px theo `races` trong `ranking.js`) .
+- **awards-back.png** (480 × 200, mặt bục ở y = 128, 144, 152), **awards-diploma.png** (3 tờ 360 × 240), **awards-icons.png** (9 ô 32 px theo `races` trong `ranking.js`) .
 - **bodies.png** (6 màu da × 2 hàng: nam, nữ), **swimwear.png** (10 màu × nam, nữ), **eyes.png** (8 màu mắt × nam, nữ), **marks.png** (râu xám để nhuộm, hình trên má, trán và sẹo, theo thứ tự trong `rules.js` → `body`; râu, má hồng, sẹo chéo lấy từ Pipoya, còn lại vẽ thêm), **legwear.png** (quần bò, giày vải) và **hair.png** (33 kiểu tóc xám, mỗi kiểu 4 ô: trước, sau, trước khi đội mũ, sau khi đội mũ) ghép từ Pipoya Character Sprite 32 Generator bằng `node tools/body-art.js <thư mục pipoya32x32_characters>`. Mỗi ô 96 × 128. Đồ bơi được ghép sẵn vào thân.
 - **suits.png** (864 × 768, 6 món mặc và cầm, mỗi món 144 × 192: 3 bước × 4 hướng, khung 48 với thân ở (8,16)), **suit-rides.png** (3 × 4 ô 48 × 32, phương tiện theo bộ), **suit-icons.png** (7 × 4 ô 48), **emoji.png** (8 × 4 ô 20, theo `R.emoji`), **emote-icons.png** (12 ô 24), **emote-fx.png** (5 hàng × 6 khung 32) và **zen.png** (6 khung 48) dựng bằng `node tools/suit-art.js`. Hàng bộ đồ theo `R.suits`, cột theo `R.suitSlots`.
 - **flowers.png** (8 ô 32 px: bảy loại hoa theo `R.flowers`, rồi lọ hoa), **camp-flowers.png** (5 ô 24 × 32, luống hoa công ích lớn dần) và **board-news.png** (2 khung 184 × 108, chân y = 104).
@@ -92,15 +91,12 @@ Codex vẽ cho Hapitown, bản gốc ở `assets/kho/giao-dien/hapitown-ui/`.
 - **pranks.png** (144 × 16): ô 16 px theo thứ tự `pranks` trong `rules.js`, rồi vỏ chuối, bùa heo, bong bóng để dành.
 - **medals.png** (240 px ngang, ô 24 × 24): mỗi danh hiệu một huy chương, 10 danh hiệu một hàng, mỗi hàng có 4 dòng hạng Đồng, Bạc, Vàng, Bạch kim. Nét khắc 7 × 7 ở `tools/medal-patterns.js`. Thêm danh hiệu thì thêm một dòng ở đó rồi chạy `node tools/medal-art.js`.
 - **wonder.png** (448 × 184): hàng đầu 14 ô 32 px gồm ba loại trứng × 4 trạng thái (nguyên, nứt, sắp nở, vỏ), búa, tia sáng; 5 loại cỏ may mắn từ (384, 32), hai ô một hàng; rồi 4 khung giếng 64 × 72 và 2 khung Ông Bụt 64 × 80 từ y = 32. **wonder-back.png** (320 × 160): nền cửa sổ Giếng Thần. Vẽ bằng `node tools/wonder-art.js`.
-- **centers.png** (ô 160 × 152, chân cảnh ở y = 144): cảnh lớn giữa sân cho từng ngày hội, `tools/center-art.js` ghép từ Lunar New Year Pixel Pack và hình của dự án. Bảy cảnh cuối (bí ngô, cột cờ, nhà phao, hồ bơi, lửa trại, cây thông Noel, giếng nước) do dự án vẽ; lửa, đèn nhấp nháy và gợn nước do game vẽ động.
+- **centers-iso.png**: cảnh giữa sân trên bệ đá tròn, máy sinh bằng `tools/center-iso-art.js` từ mẫu khối ở `tools/center-models.js`; vị trí ở `center-iso-data.js`. Nước, đèn và tia sáng do `center-iso.js` vẽ động.
 - **dig-back-tall.png** (480 × 440), **dig-tiles.png** (8 × 3 ô 56 × 48, bàn 5 và 7) và **dig-tiles-small.png** (8 × 2 ô 36 × 32, bàn 9 và 11): trò Đào cát, `yard.js#openSand` vẽ ở nửa kích thước lên khung 240 × 220.
 - **tree-back.png**, **tree-trunk.png** (480 × 270), **tree-front.png** (480 × 60) và **tree-bits.png** (8 ô 40 × 40: hoa đỏ, hoa vàng, sâu mỗi thứ 2 khung, nón lá, lấp lánh): cây phượng, `yard.js#openTree`.
 - **bin-back.png** (480 × 270), **bin-cans.png** (6 ô 104 × 128, đóng rồi mở) và **bin-junk.png** (10 × 2 ô 40 × 40 theo thứ tự `rubbish` trong `square.js`, hai ô cuối là mèo): phân loại rác, `yard.js#openBin`.
 - **ring-back.png** (2 cảnh 480 × 300: ngày thường, Tết), **ring-bits.png** (8 ô 48 × 64, chân ở y = 60) và **ring-hoop.png** (4 ô 48 × 32: vòng, nửa sau, nửa trước, bóng): Ném vòng, `fair.js#rings`.
 - **memo-back.png** (480 × 180), **memo-tiles.png** (6 × 4 ô 48 × 48, mỗi hàng một lễ vật) và **memo-gifts.png** (4 ô 96 × 96): Nhớ nhanh, `fair.js#challenge`.
 - **trivia-back.png** (480 × 200) và **trivia-soc.png** (4 ô 96 × 96: chỉ bảng, nghĩ, vui, tiếc): Đố vui, `fair.js#trivia`.
-- **grounds.png** (4 ô 128 × 128, ghép liền mạch: xuân, hè, thu, đông) và **ground-bits.png** (8 × 4 ô 24 × 24, mỗi hàng một mùa): nền sân theo mùa, `theme.js` thay vào phần gạch của `sanpho.png`.
-- **brawl.png** (576 × 72, 6 khung 96 × 72) và **brawl-dizzy.png** (128 × 16, 4 khung 32 × 16): đám bụi ẩu đả và sao choáng khi tấn công.
-- **thunder-god.png** (6 khung 64 × 56), **thunder-bolt.png** (4 khung 64 × 192, điểm đánh ở x=32, y=184), **thunder-smoke.png** (4 khung 32 × 40), **hex.png** (3 ô 16 × 16): Thiên Lôi, tia sét, khói và bùa xui.
 - **prank-fx.png** (160 × 208) giữ bốn ô 40 × 48 đầu cho khối băng và vũng keo. Từ y=48 là tám dải hoạt ảnh, mỗi dải gồm tám khung 20 × 20. Chạy `node tools/status-art.js` để dựng lại phần này. Công cụ giữ nguyên bốn ô đầu.
 - **garden.png** (320 × 128), **garden-plants.png** (ô 24 × 32, 5 giai đoạn × 3 loại cây), **watering-can.png** (2 ô 24 × 24): trang trại cải tạo.

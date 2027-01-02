@@ -1080,6 +1080,8 @@ body #box[open].wide #content {
 }
 .inSquare #streetService.mini:not([hidden]),
 body #box[open].mini:not(.mandatory) {
+  position: fixed;
+  z-index: 60;
   width: min(292px, calc(100% - 16px));
   height: auto;
   min-height: 0;
@@ -1396,11 +1398,12 @@ button.attack {
 .appraisalResult .kpRow,
 .appraisalResult .itemGrade {
   display: flex;
+  flex-wrap: wrap;
   justify-content: center;
   align-items: center;
   gap: 8px;
 }
-#box .appraisalResult .prizeIcon {
+:is(#box, .kpPanel) .appraisalResult .prizeIcon {
   display: block;
   margin: 17px auto;
   background: radial-gradient(#69466d, #2d243c);
@@ -1480,16 +1483,6 @@ button.attack {
 }
 .prizeDetails p {
   margin: 4px 0;
-}
-#box:has(.purchaseQuantity):not(.wide):not(.mini) {
-  width: min(400px, 94vw);
-}
-.purchaseQuantity input {
-  font-size: max(10px, calc(15px * var(--type)));
-  text-align: center;
-}
-.purchaseQuantity .kpRow {
-  justify-content: flex-end;
 }
 .itemTile > strong {
   font-size: max(10px, calc(12px * var(--type)));
@@ -1644,16 +1637,17 @@ button.attack {
   pointer-events: none;
 }
 .characterPortrait .kpMirror {
-  width: 84%;
+  width: 100%;
   background: transparent;
   position: relative;
   border: 0;
-  margin: 0 0 10%;
+  margin: 0;
   box-shadow: none;
   filter: drop-shadow(0 3px #594e4733);
 }
 .characterPortrait small {
   position: absolute;
+  right: 5px;
   bottom: 2px;
   color: #553520;
   font-size: max(10px, calc(11px * var(--type)));
@@ -1864,6 +1858,9 @@ button.attack {
   background: #fffae7;
   border-bottom: 1px solid #d2b881;
 }
+.titleEntry.isWorn { outline: 2px solid #28664f; outline-offset: -2px }
+.titleGroups { display: flex; flex-wrap: wrap; gap: 6px; margin: 4px 0 8px }
+.titleShelves h4, .medalAlbum h4 { margin: 12px 0 4px }
 .titleEntry div {
   flex: 1;
 }
@@ -3491,10 +3488,7 @@ body input.secret {
   padding: 0 3px;
   font-size: 10px;
 }
-.kpPanel .buyMany {
-  flex-wrap: nowrap;
-}
-:is(#box, #streetService) .kpPanel .itemGrid :is(.buyMany, .tileActs) input[type='number'] {
+:is(#box, #streetService) .kpPanel .itemGrid .tileActs input[type='number'] {
   box-sizing: border-box;
   width: 38px;
   min-width: 38px;
@@ -3507,7 +3501,6 @@ body input.secret {
 .itemGrid input[type='number']::-webkit-inner-spin-button {
   display: none;
 }
-.itemGrid:has(.buyMany),
 .itemGrid.depotList {
   --slot: 205px;
 }
@@ -3683,7 +3676,7 @@ body header #townName {
 .kpPanel canvas.eventHost, .kpPanel canvas.eventIcon { margin: 0; padding: 0; border: 0; border-radius: 0; background: none; box-shadow: none }
 .eventIcon { image-rendering: pixelated; flex: none }
 .eventGot { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 8px; font-weight: 700 }
-.eventSteps { display: grid; grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); gap: 6px; margin: 4px 0 8px; padding: 0; list-style: none }
+.eventSteps { display: grid; grid-template-columns: repeat(auto-fit, minmax(170px, 1fr)); gap: 8px; margin: 4px 0 8px; padding: 0; list-style: none }
 .eventSteps li { padding: 6px 8px; background: #fff8e2; border-left: 3px solid #d9bd86 }
 .eventSteps li.now { background: #ffefb8; border-color: #c42a30 }
 .eventSteps li.past { border-color: #3f8f5b }
@@ -3698,7 +3691,8 @@ body header #townName {
 .eventSet .missing small { color: #75606a; font-weight: 400 }
 .eventSet button { margin: 0; padding: 1px 8px }
 .eventStage { display: block; width: 100%; max-width: 640px; image-rendering: pixelated; border: 3px solid #643440; cursor: pointer; touch-action: none; outline-offset: 2px }
-.eventHud { display: flex; justify-content: space-between; gap: 8px; margin-bottom: 4px; font-weight: 700; font-size: max(10px, calc(13px * var(--type))); font-variant-numeric: tabular-nums }
+.kpPanel .eventSteps canvas.tripShot { display: block; width: 100%; height: auto; margin: 0 0 6px; padding: 0; border: 2px solid #643440; border-radius: 0; box-shadow: none; image-rendering: pixelated }
+.eventSteps .eventStars { color: #c47a08; font-weight: 700 }
 
 /* Album: small pictures in a grid, one large picture on its own page. */
 .albumGrid {
@@ -4225,6 +4219,10 @@ body:has(.inSquare:is(.chatTop, .serviceTop)) header #radio { visibility: hidden
 /* The bag is as tall as what it holds. A large window gets larger squares, not empty space. */
 .inSquare #streetService.wide:not([hidden], .mini):has(.characterSheet) { height: auto; max-height: calc(100% - 88px) }
 body #box[open].wide:not(.mandatory):has(.characterSheet) { height: auto }
+/* The title stays, the page under it scrolls: otherwise the whole window would, and lose its place at every choice. */
+body #box[open]:not(.mandatory, .mini):has(.characterSheet) { display: flex; flex-direction: column; overflow: hidden }
+body #box[open]:not(.mandatory, .mini):has(.characterSheet) > * { flex: none }
+body #box[open]:not(.mandatory, .mini):has(.characterSheet) > #content { flex: 0 1 auto; min-height: 0; max-height: none; overflow: auto }
 /* Every other maximized window is as tall as what it holds, too. A few lines need no empty board under them. */
 .inSquare #streetService.wide:not([hidden], .mini) { height: auto; min-height: min(300px, calc(100% - 88px)); max-height: min(88%, calc(100% - 88px)) }
 body #box[open].wide:not(.mandatory) { height: auto; min-height: min(320px, 88dvh); align-self: center }
@@ -4240,14 +4238,21 @@ body #box[open].wide:not(.mandatory) { height: auto; min-height: min(320px, 88dv
   .characterBody .kpItems { --slot: 50px }
   .bioPage { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 0 14px; align-items: start }
   .bioPage .statUses { grid-column: 1 / -1 }
-  .titlesPage { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 0 14px; align-items: start }
-  .titlesPage > :not(.titleEntry) { grid-column: 1 / -1 }
+  .titleList { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 0 14px; align-items: start }
 }
-/* A smaller window gives the whole width to the bag until somebody chooses an item. */
-@container (max-width: 959px) {
+/* The squares and the chosen item scroll apart, and both keep their height, so choosing never moves the window. */
+@container (min-width: 761px) {
+  .bagSplit { --tall: clamp(300px, calc(100dvh - 290px), 560px) }
+  .characterBody, .bagDetail { height: var(--tall); max-height: none; overflow: auto; overscroll-behavior: contain }
+  .characterBody:has(> .kpItems) { display: flex; flex-direction: column; overflow: hidden }
+  .characterBody:has(> .kpItems) > * { flex: none }
+  .characterBody > .kpItems { flex: 1 1 0; min-height: 0; grid-auto-rows: max-content; align-content: start; margin: 0; padding: 3px; overflow-y: auto; overscroll-behavior: contain; scrollbar-width: thin }
+}
+@container (max-width: 760px) {
+  /* Too narrow for two columns: the chosen item lies over the lower edge and the squares stay in place. */
   .bagDetail.isGuess { display: none }
-  .bagSplit.hasDetail:has(> .isGuess) { grid-template-columns: minmax(0, 1fr) }
   :is(#box, #streetService) .kpPanel .bagSplit:has(> .isGuess) .kpItems .itemTile[aria-pressed='true'] { outline: 0; background: #fff8e8 }
+  .kpPanel .bagDetail { order: 1; position: sticky; bottom: -14px; z-index: 2; max-height: min(274px, 44dvh); padding: 6px 0 14px; overflow: auto; overscroll-behavior: contain; background: #fff3d5; border-top: 2px solid #bd9561 }
 }
 
 /* The price of a thing, always among its words and never inside the button. */
@@ -4296,7 +4301,7 @@ button.inkDrop[aria-pressed='true'] i { outline: 3px solid #2f7a63; outline-offs
 .kpPanel .songNow { display: block; margin: 0 0 6px; font: 800 15px/1.3 system-ui; letter-spacing: 0 }
 /* Narrow enough to leave the counter, the screen or the goal in sight. */
 @media (min-width: 1000px) {
-  .inSquare #streetService[data-role^='place']:is([data-page='film'], [data-page='play'], [data-page='kick'], [data-page='temple'], [data-page='park'], [data-page='jobs'], [data-page='social'], [data-page='terms'], [data-page='music'], [data-page='mail'], [data-page='police'], [data-page='news'], [data-page='record'], [data-page='loto']):not([hidden], .mini) { width: min(460px, 32vw) !important }
+  .inSquare #streetService[data-role^='place']:is([data-page='film'], [data-page='play'], [data-page='kick'], [data-page='temple'], [data-page='park'], [data-page='beach'], [data-page='jobs'], [data-page='social'], [data-page='terms'], [data-page='music'], [data-page='mail'], [data-page='police'], [data-page='news'], [data-page='record'], [data-page='loto']):not([hidden], .mini) { width: min(460px, 32vw) !important }
 }
 .songRow, .parkList > div { display: flex; align-items: center; gap: 10px; padding: 5px 0; border-top: 1px solid #e0c793 }
 :is(.songRow, .parkList > div) > span { flex: 1; min-width: 0 }
@@ -4389,7 +4394,6 @@ button.inkDrop[aria-pressed='true'] i { outline: 3px solid #2f7a63; outline-offs
   cursor: pointer;
   touch-action: manipulation;
 }
-.wonderDeal,
 .workCard {
   display: grid;
   gap: 6px;
@@ -4402,11 +4406,6 @@ button.inkDrop[aria-pressed='true'] i { outline: 3px solid #2f7a63; outline-offs
 .workCard progress {
   display: block;
   width: 100%;
-}
-.wonderThree {
-  display: flex;
-  align-items: center;
-  gap: 8px;
 }
 :is(#box, #streetService) .kpPanel .wonderSlot {
   display: grid;
@@ -4443,7 +4442,7 @@ button.inkDrop[aria-pressed='true'] i { outline: 3px solid #2f7a63; outline-offs
   background: #fff7dd;
   color: #573421;
 }
-:is(#box, #streetService) :is(.wonderDeal, .workCard) > strong {
+:is(#box, #streetService) .workCard > strong {
   font-size: 14px;
   letter-spacing: normal;
   line-height: 1.3;
@@ -4464,10 +4463,6 @@ button.inkDrop[aria-pressed='true'] i { outline: 3px solid #2f7a63; outline-offs
   color: #b0562a;
   font-size: 10px;
   line-height: 1;
-}
-:is(#box, #streetService) .wonderDeal > .fuseChance {
-  color: #256453;
-  font-size: 17px;
 }
 .cloverRow {
   display: flex;
@@ -4491,10 +4486,16 @@ button.inkDrop[aria-pressed='true'] i { outline: 3px solid #2f7a63; outline-offs
   background: #d8f0c4;
 }
 .kpPanel .itemTile:has(> .itemStar) { position: relative; }
+.itemTile .tileText > .itemStar { display: none }
 .itemTile > .itemStar {
   position: absolute;
   top: 1px;
   left: 2px;
+  padding: 0;
+  border: 0;
+  background: none;
+  box-shadow: none;
+  transform: none;
   color: #ffd23e;
   font-size: 9px;
   line-height: 1;
@@ -4735,3 +4736,245 @@ body:has(.inSquare) header #hudMenu #howTo {
 .antiqueCard > .kpRow {
   align-self: end;
 }
+.wellWarn { color: #b3261e; font-weight: 700 }
+
+/* How many: buying, throwing, giving and selling share this window, see askCount in ui.js. */
+#gameConfirm #confirmCount { display: grid; gap: 10px; margin: 14px 16px 0 }
+#gameConfirm #confirmCount[hidden] { display: none }
+#gameConfirm #confirmCount + p { margin: 10px 16px 14px; min-height: 1.5em }
+.countHead { display: flex; align-items: center; gap: 10px }
+.countHead > div { display: grid; gap: 2px; min-width: 0 }
+.countHead small { color: #7c5636 }
+.countBar { display: grid; grid-template-columns: 48px 1fr 48px; gap: 6px }
+.countBar input {
+  min-width: 0;
+  margin: 0;
+  padding: 6px;
+  border: 2px solid #bc9366;
+  border-radius: 4px;
+  background: #fffaf0;
+  color: #50321f;
+  font: 800 20px system-ui;
+  text-align: center;
+  appearance: textfield;
+  -moz-appearance: textfield;
+}
+.countBar input::-webkit-inner-spin-button { display: none }
+body #gameConfirm .countBar button { font-size: 20px; line-height: 1; padding: 6px 0 }
+.countQuick { display: flex; flex-wrap: wrap; gap: 4px }
+.countQuick[hidden] { display: none }
+body #gameConfirm .countQuick button { flex: 1 1 auto; min-width: 40px; padding: 5px 6px }
+#gameConfirm .countQuick button[aria-pressed='true'] { color: #256453; text-decoration: underline }
+
+/* The well: what goes in on the left, the bag on the right. Narrow windows put the bag in the middle. */
+.inSquare #streetService:is([data-page='fuse'], [data-page='offer'], [data-page='split']):not([hidden], .mini, .wide) {
+  width: min(740px, calc(100% - 16px));
+}
+.kpPanel:has(> .wellDesk) { container-type: inline-size }
+.wellDesk {
+  display: grid;
+  grid-template: 'stage' auto 'pick' 218px 'deal' auto / minmax(0, 1fr);
+  gap: 8px;
+}
+.wellStage { grid-area: stage; position: relative; width: min(100%, 420px); margin: 0 auto }
+.wellStage .wonderScene { width: 100%; box-sizing: border-box; margin: 0 }
+:is(#box, #streetService) .kpPanel .wellStage .wonderSlot {
+  position: absolute;
+  width: 12.6%;
+  height: auto;
+  min-height: 0;
+  aspect-ratio: 1;
+  margin: 0;
+  transform: translate(-50%, -50%);
+  border-width: 2px;
+  background: #fff7ddf2;
+}
+:is(#box, #streetService) .kpPanel .wellStage .wonderSlot.empty { border-style: dashed; border-color: #a9d9f5; background: #17244fb0; color: #d5efff }
+:is(#box, #streetService) .kpPanel .wellStage .wonderSlot.main:not(.empty) { border-color: #ffcf4a; box-shadow: 0 0 0 2px #7a4a18 }
+:is(#box, #streetService) .kpPanel .wellStage .wonderSlot.on { outline: 2px solid #ffffff; outline-offset: 2px }
+.wellStage .wonderSlot canvas { width: 82%; height: auto }
+.wellStage .wonderSlot i {
+  position: absolute;
+  top: -7px;
+  right: -7px;
+  width: 15px;
+  height: 15px;
+  border-radius: 50%;
+  background: #a8392c;
+  color: #fff;
+  font: 800 11px/15px system-ui;
+}
+.wellDeal { grid-area: deal; display: flex; flex-direction: column; align-items: center; gap: 6px; min-width: 0; text-align: center }
+.wellResult { display: flex; align-items: center; justify-content: center; gap: 8px }
+.wellResult > div { display: grid; text-align: left }
+:is(#box, #streetService) .wellResult strong { font-size: 14px; letter-spacing: normal; line-height: 1.25 }
+.wellChance { color: #256453; font-size: 17px; font-weight: 800; line-height: 1.2 }
+.cloverRow .gain { color: #256453; font-size: 12px; font-weight: 800 }
+.wellDeal .wonderOdds > span { min-width: 48px; padding: 2px 4px }
+.wellDeal .cloverRow { flex-wrap: nowrap }
+:is(#box, #streetService) .kpPanel .wellDeal .cloverRow button { gap: 1px; min-width: 0; width: 55px; padding: 0; margin: 0; white-space: nowrap; letter-spacing: 0 }
+.wellDesk small { margin: 0; line-height: 1.3 }
+:is(#box, #streetService) .kpPanel .wellStage .wonderSlot > span { font-size: 15px }
+:is(#box, #streetService) .kpPanel .wellStage .wonderSlot.main > span { font-size: 9px }
+.wellGo { display: flex; align-items: center; justify-content: center; gap: 10px }
+.wellHelp { align-self: stretch; text-align: left }
+.wellHelp ul { margin: 4px 0 0; padding-left: 18px }
+.wellPick {
+  grid-area: pick;
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+  min-height: 0;
+  padding: 6px;
+  border: 2px solid #dcb888;
+  border-radius: 4px;
+  background: #fffaf0;
+}
+.wellPick .kpRow { margin: 0 0 4px; gap: 3px }
+:is(#box, #streetService) .kpPanel .wellPick .kpRow button { margin: 0; padding: 3px 5px; font-size: 11.5px }
+.wellPick .kpItems { --slot: 80px; flex: 1; grid-auto-rows: max-content; align-content: start; min-height: 0; margin: 0; padding: 3px; overflow-y: auto; overscroll-behavior: contain }
+.wellPick .kpItems > p { grid-column: 1 / -1 }
+:is(#box, #streetService) .kpPanel .wellPick .itemTile { position: relative; margin: 0 }
+:is(#box, #streetService) .kpPanel .wellPick .itemTile[aria-pressed='true'] { background: #d8f0c4; border-color: #256453 }
+:is(#box, #streetService) .kpPanel .wellPick .itemTile.over > canvas { opacity: .5 }
+:is(#box, #streetService) .kpPanel .wellPick .itemTile .itemType { display: block; font-size: 11px; line-height: 1.15 }
+.wellPick .itemTile > .itemCount { inset: 1px 2px auto auto }
+.wellPick .itemTile > small { font-size: 10.5px }
+.wellPick .itemTile > .taken { color: #256453; font-weight: 800 }
+@container (min-width: 600px) {
+  .wellDesk { grid-template: 'stage pick' auto 'deal pick' minmax(0, 1fr) / minmax(0, 340px) minmax(0, 1fr); height: 442px }
+  .wellDeal { overflow-y: auto }
+}
+:is(#box, #streetService) .kpPanel .wellDeal .cloverRow button.on { outline: 3px solid #256453; outline-offset: -1px }
+#gameConfirm .countHead strong { font-size: 16px; letter-spacing: normal; line-height: 1.25 }
+
+/* Nearness of the town map. */
+#mapZoom { position: absolute; right: 14px; top: 14px; z-index: 3; padding: 6px 12px 9px; font-size: 13px }
+/* Where the window is wider or taller than the map, its sky goes on. */
+.skyMoon { display: none; box-sizing: content-box; max-width: none; margin: 0; padding: 0; border: 0; border-radius: 0; background: none; box-shadow: none; position: absolute; z-index: -1; pointer-events: none; image-rendering: pixelated }
+.inSquare.onMap .skyMoon:not([hidden]) { display: block }
+/* The map's own frame would show as two thin lines on the black sky. */
+.inSquare.onMap #map { border-color: #05060b }
+.inSquare.onMap #stage:before { z-index: -2; inset: 0; background: #05060b var(--space, none) center / var(--space-size, 100%); filter: none }
+@media (max-aspect-ratio: 4/5) { #mapZoom { top: calc(52px + 56.25cqw) } }
+
+/* The hidden task of a landmark, and the window of the building games. */
+.landmarkSecret { display: grid; gap: 3px; padding: 8px 10px; border: 2px dashed #b79a6b; border-radius: 10px; background: #f6ecd6 }
+.landmarkSecret.found { border: 2px solid #d9901a; background: #fff3c4 }
+.landmarkDetail > strong, .landmarkSecret strong { font: 700 14px/1.3 system-ui; letter-spacing: 0 }
+.landmarkSecret small { margin: 0 }
+.landmarkSecret .way { margin-top: 5px; font: 700 12px/1.3 system-ui }
+.landmarkSecret .chiefTip { padding: 5px 8px; border-radius: 7px; background: #fff3c4 }
+.landmarkSecret q { font-style: italic }
+.landmarkGood { display: inline-flex; align-items: center; gap: 5px }
+.buildGame { box-sizing: border-box; width: min(1010px, 96vw); max-height: 96dvh; padding: 14px; border: 4px solid #6b4028; border-radius: 14px; background: #fff7df; color: #432d40; text-align: center }
+.buildGame::backdrop { background: #1a1426b0 }
+.buildGame h3, .buildGame p { margin: 0 0 8px }
+.buildGame p { margin-top: 8px }
+.buildGame > div:last-child:not(.buildStage) { display: flex; flex-wrap: wrap; gap: 10px; justify-content: center; margin-top: 10px }
+.quizGame { width: min(560px, 94vw) }
+.quizGame .quizAsk { margin: 10px 0; font-size: 17px; font-weight: 700; line-height: 1.4 }
+.quizPicks { display: grid; grid-template-columns: repeat(auto-fit, minmax(200px, 1fr)); gap: 8px }
+.quizGame .quizPicks .right { border-color: #2f7a63; background: #cdeccb; color: #1d4d38; opacity: 1 }
+.quizGame .quizPicks .wrong { border-color: #b5402f; background: #f7cfc4; color: #7a2415; opacity: 1 }
+.quizGame .quizWords { min-height: 4.2em; line-height: 1.4 }
+.buildStage { height: min(560px, 68dvh); display: grid; place-items: center; overflow: hidden }
+/* The gifts of a landmark, one for each level. Those still to come are faint. */
+.landmarkGifts { margin: 0; padding: 0; list-style: none; font-size: 12px; line-height: 1.6 }
+.landmarkGifts li { color: #7a6652 }
+.landmarkGifts li:before { content: '☆ ' }
+.landmarkGifts .open { color: #2c6b4f; font-weight: 700 }
+.landmarkGifts .open:before { content: '★ '; color: #d9901a }
+/* Landmarks: small tiles to choose from, and the chosen one large beside them. */
+.landmarkPage { display: grid; grid-template-columns: minmax(0, 1fr) minmax(250px, 38%); gap: 12px; align-items: start }
+.landmarkList > p { margin: 0 0 8px }
+.landmarkTally { display: flex; align-items: center; gap: 10px; margin-bottom: 6px; font-size: 13px }
+.landmarkTally progress { flex: 1; min-width: 0; height: 10px; margin: 0; accent-color: #2f7a63 }
+.landmarkGrid { display: grid; grid-template-columns: repeat(auto-fill, minmax(100px, 1fr)); gap: 6px }
+.landmarkTile { display: grid; grid-template-rows: 1fr auto; gap: 4px; justify-items: center; text-align: center }
+.landmarkTile > small { color: #7a6652; font-size: 11px }
+.landmarkTile.here > small, .landmarkHead .here { color: #2c6b4f; font-weight: 700 }
+:is(#box, #streetService) #content .landmarkTile .landmarkFace { display: grid; grid-template-rows: 64px 1fr auto; gap: 3px; justify-items: center; align-items: center; width: 100%; min-width: 0; margin: 0; padding: 6px 4px; border: 2px solid #dcc08c; border-image: none; border-radius: 0; background: #fff8e6; box-shadow: none; color: #4a2f1f; font-size: 12px; line-height: 1.2; white-space: normal; cursor: pointer }
+:is(#box, #streetService) #content .landmarkTile .landmarkFace:hover:not([aria-pressed='true']) { border-image: none; background: #fdeec8 }
+:is(#box, #streetService) #content .landmarkTile .landmarkFace[aria-pressed='true'] { border-color: #2f7a63; border-image: none; background: #e7f3df; box-shadow: inset 0 0 0 1px #2f7a63 }
+:is(#box, #streetService) #content .landmarkFace strong { font: 700 max(11px, calc(12px * var(--type)))/1.25 system-ui; letter-spacing: 0 }
+:is(#box, #streetService) #content :is(.landmarkTile, .landmarkHead) > small { margin: 0 }
+/* The one on the plot wears a gold frame and a ribbon; green is only the one being read about. */
+:is(#box, #streetService) #content .landmarkTile.here .landmarkFace { position: relative; border-color: #d9901a; border-image: none; background: #ffedb8; box-shadow: 0 0 0 2px #ffd75e }
+:is(#box, #streetService) #content .landmarkTile.here .landmarkFace[aria-pressed='true'] { box-shadow: 0 0 0 2px #ffd75e, inset 0 0 0 2px #2f7a63 }
+:is(#box, #streetService) #content .landmarkMark { position: absolute; z-index: 1; top: -2px; left: -2px; margin: 0; padding: 3px 6px; background: #c8322b; color: #fff; font: 700 11px/1.2 system-ui; pointer-events: none }
+.kpPanel .landmarkPic { display: block; margin: 0; padding: 0; border: 0; border-radius: 0; background: none; box-shadow: none; object-fit: contain; image-rendering: pixelated; pointer-events: none }
+.landmarkFace .landmarkPic { width: 100%; height: 64px }
+.landmarkTile.plan .landmarkPic { opacity: .72 }
+.landmarkStars { color: #d9901a; font-size: 12px; letter-spacing: 0; line-height: 1 }
+.landmarkStars i { color: #dccdb0; font-style: normal }
+#content:has(> .kpPanel .landmarkPage) { container: landmarks / inline-size }
+/* A large window whose head and tabs stay in sight. The list and the details scroll each on their own. */
+body #box[open].wide:not(.mandatory, .mini):has(.landmarkPage) { width: min(1240px, calc(100vw - 16px)); height: calc(100dvh - 24px) }
+.inSquare #streetService:not([hidden], .mini):has(.landmarkPage) { width: min(1160px, calc(100% - 16px)); height: calc(100% - 88px); max-height: none }
+:is(#box[open], .inSquare #streetService:not([hidden])):not(.mini):has(.landmarkPage) { display: flex; flex-direction: column; overflow: hidden }
+:is(#box[open], .inSquare #streetService):not(.mini):has(.landmarkPage) > * { flex: none }
+:is(#box[open], .inSquare #streetService):not(.mini):has(.landmarkPage) > #content { flex: 1 1 0; display: flex; flex-direction: column; min-height: 0; max-height: none; overflow: hidden }
+#content > .kpPanel:has(> .landmarkPage) { flex: 1 1 0; display: flex; flex-direction: column; min-height: 0 }
+.kpPanel:has(> .landmarkPage) > * { flex: none }
+.kpPanel > .landmarkPage { flex: 1 1 0; min-height: 0; grid-template-rows: minmax(0, 1fr); align-items: stretch }
+.landmarkList, .kpPanel .landmarkDetail { min-height: 0; overflow: hidden auto; overscroll-behavior: contain; scrollbar-gutter: stable }
+.landmarkList { padding: 2px 4px 2px 2px }
+.kpPanel .landmarkDetail { margin: 0; display: grid; gap: 6px; align-content: start }
+.landmarkDetail > * { margin: 0 }
+.landmarkDetail > .landmarkPic { width: 100%; height: 200px }
+.landmarkDetail h4 { margin-top: 4px }
+.landmarkDetail p { line-height: 1.5 }
+.landmarkDetail .landmarkAbout { font-weight: 700 }
+.landmarkDetail .kpRow:empty { display: none }
+.landmarkHead { display: flex; flex-wrap: wrap; gap: 4px 10px; align-items: center }
+.gameTip { white-space: pre-line }
+@container landmarks (max-width: 560px) {
+  .kpPanel > .landmarkPage { grid-template: none / minmax(0, 1fr); grid-auto-rows: max-content; align-items: start; overflow: hidden auto }
+  .landmarkDetail { order: -1 }
+  .landmarkList, .kpPanel .landmarkDetail { overflow: visible }
+  .landmarkGrid { grid-template-columns: repeat(auto-fill, minmax(94px, 1fr)) }
+}
+
+/* The festival square and the shared garden. */
+.commonsBar { display: block; width: 100%; height: 11px; margin: 6px 0; accent-color: #2f7a63 }
+.commonsSteps { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 6px; margin: 6px 0; padding: 0; list-style: none }
+.commonsSteps li { display: grid; gap: 2px; align-content: start; padding: 6px 8px; border: 2px solid #dcc08c; background: #fff8e6 }
+.commonsSteps li.done { border-color: #2f7a63; background: #e7f3df }
+.commonsSteps small { color: #6b5743 }
+.commonsGrid { display: grid; grid-template-columns: repeat(auto-fill, minmax(96px, 1fr)); gap: 8px; margin-top: 6px }
+:is(#box, #streetService) #content .commonsTile { display: grid; gap: 2px; justify-items: center; align-content: start; min-width: 0; margin: 0; padding: 8px 4px; border: 2px solid #dcc08c; border-image: none; border-radius: 0; background: #fff8e6; box-shadow: none; color: #4a2f1f; font-size: 12px; line-height: 1.3; white-space: normal; text-align: center }
+:is(#box, #streetService) #content .commonsTile:not(:disabled):hover { border-color: #2f7a63; border-image: none; background: #e7f3df }
+:is(#box, #streetService) #content .commonsTile strong { font: 700 12px/1.25 system-ui; letter-spacing: 0 }
+:is(#box, #streetService) #content .commonsTile small { margin: 0; font-size: 11px; font-weight: 500; color: #6b5743 }
+:is(#box, #streetService) #content .commonsTile .commonsGain { color: #2c6b4f; font-weight: 700 }
+.kpPanel .commonsPic { display: block; width: 60px; height: 64px; margin: 0; padding: 0; border: 0; border-radius: 0; background: none; box-shadow: none; image-rendering: pixelated; pointer-events: none }
+.kpPanel .commonsPic.small { width: 30px; height: 32px }
+.commonsNews { display: grid; grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); gap: 4px 10px; margin-bottom: 6px }
+.commonsNews span { display: grid; grid-template-columns: 30px minmax(0, 1fr); column-gap: 6px; align-items: end; line-height: 1.2 }
+.commonsNews .commonsPic { grid-row: 1 / 3 }
+/* Names in plain bold: the windows paint a bar behind other bold words. */
+:is(#box, #streetService) #content :is(.commonsSteps, .commonsNews, .commonsBed) b { display: block; margin: 0; padding: 0; border: 0; background: none; box-shadow: none; color: #4a2f1f; font: 700 12px/1.3 system-ui; letter-spacing: 0; text-align: left }
+:is(#box, #streetService) #content :is(.commonsSteps, .commonsNews, .commonsBed) small { margin: 0 }
+.commonsNews small { align-self: start; color: #6b5743 }
+.commonsBeds { display: grid; grid-template-columns: repeat(auto-fill, minmax(230px, 1fr)); gap: 8px }
+.commonsBed { display: grid; grid-template-columns: 60px minmax(0, 1fr) auto; gap: 8px; align-items: center; padding: 6px 8px; border: 2px solid #dcc08c; background: #fff8e6 }
+.commonsBed > div { display: grid; gap: 2px }
+.commonsBed .commonsBar { margin: 2px 0 0 }
+
+/* The hour of the sky, set by the GM. */
+.skyDial { display: grid; gap: 6px; max-width: 520px }
+.skyDial output { font-weight: 700 }
+.skyDial input { width: 100% }
+
+/* A confirmation may have several lines. */
+#confirmMessage { white-space: pre-line }
+
+/* Signing in: until then the welcome window only shows the ways to do it. */
+#join.needLogin > :not(h2, #joinTown, #signIn),
+#join.hasOld > :not(h2, #joinTown, #signedAs, #oldFriend, #err) { display: none }
+#signInWays { display: grid; gap: 10px; margin: 16px 0 }
+#signInWhy:not(:empty) { display: block; margin-top: 8px }
+#signedAs { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px; margin: 6px 0; font-size: 13px }
+#signedAs[hidden] { display: none }
+#oldFriend p { margin: 6px 0 }

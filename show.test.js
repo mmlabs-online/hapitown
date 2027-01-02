@@ -88,7 +88,7 @@ try {
   assert.equal(S.center(now, binh().show), 'pool')
   now = Date.parse('2027-02-20T09:00:00+07:00'); api.settle()
   assert.equal(binh().show.key, 'summer')
-  assert.equal(S.center(now, null), 'mai')
+  assert.equal(S.center(now, null), 'well')
   console.log('shows ok')
 } finally {
   Date.now = real

@@ -19,7 +19,7 @@ function scenery(file){
  return img
 }
 const landmarkIcons=scenery('assets/retro/landmarks.png')
-const courtyard=scenery('sanpho.png')
+const courtyard=scenery('assets/retro/yard-iso.png')
 function paintPhoto(img,size=plaza){
  if(!img?.naturalWidth)return false
  c.imageSmoothingEnabled=!img.retro
@@ -27,10 +27,52 @@ function paintPhoto(img,size=plaza){
  c.drawImage(img,0,0,size.width,size.height)
  return true
 }
+// The name plates of the last frame can be pointed at as well as the buildings. x and y are on the canvas.
+let mapPlates=[]
+function mapPick(x,y){
+ const plate=[...mapPlates].reverse().find(p=>x>=p.x&&x<p.x+p.w&&y>=p.y&&y<p.y+p.h)
+ if(plate)return plate.site
+ const p=isoTown.toMap(x,y)
+ return destinationAt(p.x,p.y)
+}
+// Two steps of nearness: the wheel, the button, and dragging the map while it is near.
+const smallMap=()=>!!map.clientWidth&&map.clientWidth<700
+function mapZoom(near,x,y){
+ isoTown.look(near?smallMap()?3:2:1,x,y)
+ showMapZoom()
+ if(district&&s&&!zooming)renderMap()
+}
+function showMapZoom(){
+ const near=isoTown.camera.zoom>1
+ $('mapZoom').textContent=near?'Xem cả phố':'Phóng gần'
+ map.style.touchAction=district&&near?'none':''
+}
+$('mapZoom').onclick=()=>mapZoom(isoTown.camera.zoom===1)
+let mapDrag=null,mapDragged=false
+map.addEventListener?.('wheel',e=>{
+ if(!district||!s||zooming||Math.abs(e.deltaY)<4)return
+ e.preventDefault()
+ if(e.deltaY<0!==isoTown.camera.zoom>1)mapZoom(e.deltaY<0,e.offsetX/map.clientWidth*1280,e.offsetY/map.clientHeight*720)
+},{passive:false})
+map.addEventListener?.('pointerdown',e=>{
+ mapDragged=false
+ if(district&&isoTown.camera.zoom>1&&e.button===0)mapDrag={x:e.clientX,y:e.clientY,from:{...isoTown.camera}}
+})
+map.addEventListener?.('pointermove',e=>{
+ if(!mapDrag||!district)return
+ const dx=e.clientX-mapDrag.x,dy=e.clientY-mapDrag.y
+ if(!mapDragged&&Math.hypot(dx,dy)<6)return
+ if(!mapDragged)map.setPointerCapture?.(e.pointerId)
+ mapDragged=true;hovered=-1
+ const k=1280/map.clientWidth/isoTown.camera.zoom
+ isoTown.pan(mapDrag.from.x-dx*k,mapDrag.from.y-dy*k)
+ renderMap()
+})
+for(const type of ['pointerup','pointercancel'])map.addEventListener?.(type,()=>{mapDrag=null})
 map.onmousemove=e=>{
- if(!district||!s||zooming)return
- const next=destinationAt(e.offsetX/map.clientWidth*1280,e.offsetY/map.clientHeight*720)
- if(next!==hovered){hovered=next;renderMap()}
+ if(!district||!s||zooming||mapDrag&&mapDragged)return
+ const next=mapPick(e.offsetX/map.clientWidth*1280,e.offsetY/map.clientHeight*720)
+ if(next!==hovered){hovered=next;hoverAt=performance.now();renderMap()}
 }
 map.onmouseleave=()=>{hovered=-1;if(district&&s&&!zooming)renderMap()}
 function plaque(x,y,label,width,bg=ink,size=16){
@@ -54,95 +96,173 @@ function board(x,y,w,h,tone){
  r(x+1,y,w-2,h,edge);r(x,y+1,w,h-2,edge)
  r(x+1,y+1,w-2,h-2,face);r(x+2,y+1,w-4,1,light);r(x+1,y+h-3,w-2,2,foot)
 }
-const plates={hover:true,square:['#6d1f1a','#c8463a','#e2705c'],mine:['#6b430d','#e0a437','#f6cc6d']}
-function mapLabel(plot,label,tone,focus){
- const x=(plot.x+plot.w/2)*2,y=(plot.y+townMap.BASE)*2+3-(focus?3:0)
- c.font='bold 12px system-ui';c.textAlign='center'
- const text=fitText(label,plot.w*2-14),w=Math.min(plot.w*2-2,Math.ceil(c.measureText(text).width)+14)
- board(x-w/2,y,w,21,tone)
- c.fillStyle=tone===true||tone===plates.square?'#fff4e6':'#3b2418';c.fillText(text,x,y+14)
+// The state of a home written straight on the map: the colour of its tag, made light.
+const tagInk={'#b8322c':'#ff9c8a','#2c7a5e':'#7ff0b8','#c77a16':'#ffd75e','#36697a':'#8fe0ff'}
+const plates={hover:true,square:['#6d1f1a','#c8463a','#e2705c'],mine:['#6b430d','#e0a437','#f6cc6d'],public:['#4a2b1a','#8a5532','#b07544']}
+// A name on a post over the roof, with the state of a home beside it. (x, y) is where the post meets the roof.
+function mapLabel(site,x,y,label,tone,{tag,color,size=11,skip}={}){
+ const h=size+7
+ c.font='bold '+size+'px system-ui';c.textAlign='left'
+ const text=fitText(label,size*(site>=townMap.MARK?15:10)),wide=Math.ceil(c.measureText(text).width)+12
+ c.font='bold '+(size-1)+'px system-ui'
+ const side=tag?Math.ceil(c.measureText(tag).width)+9:0,w=wide+side
+ let left=Math.round(clamp(x-w/2,2,1278-w)),top=Math.round(Math.max(2,y-h-5))
+ // Step aside for the plates already hanging there; the post stays over the roof.
+ const taken=(l,t)=>mapPlates.some(p=>l<p.x+p.w+1&&p.x<l+w+1&&t<p.y+p.h&&p.y<t+h)
+ const free=[[0,0],[-10,0],[10,0],[-20,0],[20,0],[-30,0],[30,0],[0,-9],[-20,-9],[20,-9],[-40,0],[40,0],[-34,-9],[34,-9],[0,-18],[-24,-18],[24,-18]].find(([a,b])=>Math.abs(a)<w/2-4&&!taken(left+a,top+b))
+ if(!free&&skip&&tone!==plates.hover)return top
+ if(free&&tone!==plates.hover){left+=free[0];top+=free[1]}
+ const focus=tone===plates.hover
+ if(focus){
+  r(Math.round(x)-1,top+h-1,2,Math.max(6,Math.round(y)-top-h+1),'#5f3f28')
+  board(left,top,w,h,tone)
+  if(tag){r(left+wide,top+2,side-2,h-4,color);c.fillStyle='#fff';c.fillText(tag,left+wide+3,top+size+1)}
+ }
+ // Only the words, with a dark edge, until the place is pointed at.
+ const write=(words,at,ink,font)=>{
+  c.font='bold '+font+'px system-ui'
+  if(!focus){c.lineJoin='round';c.lineWidth=3.5;c.strokeStyle='#1d1220';c.strokeText(words,at,top+size+1)}
+  c.fillStyle=ink;c.fillText(words,at,top+size+1)
+ }
+ write(text,left+6,focus?'#fff4e6':tone===plates.mine?'#ffd75e':tone===plates.square?'#ffc2b0':'#ffffff',size)
+ if(tag&&!focus)write(tag,left+wide+1,tagInk[color]||'#ffe27a',size-1)
+ mapPlates.push({site,x:left,y:top,w,h})
+ return top
 }
-function mapTag(plot,text,color){
- c.font='bold 11px system-ui';c.textAlign='center'
- const w=Math.ceil(c.measureText(text).width)+12,x=(plot.x+plot.w)*2-w/2-3
- // The clock and the radio cover the top edge of the map on the left.
- const y=plot.y*2+(plot.y||plot.x>200?4:44)
- board(x-w/2,y,w,18,['#3b2418',color,'#ffffff55'])
- c.fillStyle=white;c.fillText(text,x,y+12)
-}
-function mapCard(plot,lines){
+// A little sign of wood and paper with a tip that points at the place. t runs from 0 to 1 while it opens.
+// Rows are [text, value, icon]: the text to the left, the value in bold to the right.
+// at is the middle of a building on the canvas: its x, the top of its roof and its foot.
+function mapCard(at,{title,sub,rows},t=1){
+ const bold='bold 13px system-ui',plain='12px system-ui',icon=16
+ const wide=(text,font)=>{c.font=font;return c.measureText(text).width}
+ let w=Math.max(wide(title,'bold 14px system-ui')+28,wide(sub,plain)+24)
+ for(const [text,value,mark] of rows)w=Math.max(w,wide(text,plain)+(value?wide(value,bold)+14:0)+(mark?icon+3:0)+24)
+ w=Math.min(300,Math.ceil(w/2)*2)
+ const HEAD=27,h=HEAD+22+rows.length*20+(rows.length?6:3),cx=at.x,above=at.foot+h+14>664&&at.top-h>4
+ const x=Math.round(clamp(cx-w/2,6,1274-w)),y=Math.round((above?at.top-h-2:Math.min(at.foot+12,706-h))+(1-t)*(above?6:-6))
+ const tip=Math.round(clamp(cx,x+16,x+w-16)),foot=above?y+h:y
+ c.save()
+ c.globalAlpha=t
+ // Soft shadow, then the frame with its corners cut.
+ r(x+3,y+4,w,h,'#2a18124d')
+ const box=(d,color)=>{r(x+d+2,y+d,w-d*2-4,h-d*2,color);r(x+d,y+d+2,w-d*2,h-d*2-4,color)}
+ box(0,'#3b2418');box(2,'#b9824e');box(4,'#5f3a22');box(5,'#f7e8c6')
+ r(x+7,y+5,w-14,HEAD-5,'#8a5532');r(x+5,y+7,w-10,HEAD-7,'#8a5532');r(x+7,y+5,w-14,2,'#b07544');r(x+5,y+HEAD-2,w-10,2,'#5f3a22')
+ for(const px of [x+8,x+w-11]){r(px,y+14,3,3,'#e9c27a');r(px+1,y+15,2,2,'#6b4024')}
+ for(let i=0;i<8;i++){
+  const half=8-i,ty=above?foot-2+i:foot+1-i
+  r(tip-half-2,ty,half*2+4,1,'#3b2418');r(tip-half,ty,half*2,1,i<2?'#b9824e':'#c8925c')
+ }
+ c.textAlign='center';c.font='bold 14px system-ui'
+ c.fillStyle='#3b2418';c.fillText(fitText(title,w-30),x+w/2,y+21)
  c.font='bold 14px system-ui'
- let w=c.measureText(lines[0]).width
- c.font='13px system-ui'
- for(const text of lines.slice(1))w=Math.max(w,c.measureText(text).width)
- w=Math.ceil(w)+24
- const h=16+lines.length*19,cx=(plot.x+plot.w/2)*2
- const x=clamp(cx-w/2,4,1276-w),y=plot.y*2>h+8?plot.y*2-h-4:(plot.y+plot.h)*2+4
- r(x-2,y-2,w+4,h+4,'#ffcf53');r(x,y,w,h,'#302337')
- c.textAlign='left'
- lines.forEach((text,n)=>{
-  c.font=(n?'':'bold ')+(n?13:14)+'px system-ui';c.fillStyle=n?'#fff4dc':'#ffdf98'
-  c.fillText(text,x+12,y+22+n*19)
+ c.fillStyle='#fff4dc';c.fillText(fitText(title,w-30),x+w/2,y+20)
+ c.font=plain;c.fillStyle='#8a5a36';c.fillText(sub,x+w/2,y+HEAD+15)
+ rows.forEach(([text,value,mark],n)=>{
+  const top=y+HEAD+22+n*20
+  for(let i=x+12;i<x+w-12;i+=4)r(i,top,2,1,'#d3b184')
+  c.textAlign='left';c.font=plain;c.fillStyle='#6b4630';c.fillText(text,x+12,top+15)
+  if(!value)return
+  if(mark)paintItem(c,mark,x+w-12-icon,top+3,icon)
+  c.textAlign='right';c.font=bold;c.fillStyle=mark?'#a8481f':'#3b2418';c.fillText(value,x+w-12-(mark?icon+3:0),top+15)
  })
+ c.restore()
 }
 const homeKind=l=>l.kind==='hotel'?'Khách sạn':townRules.homeKinds[l.kind]
+const tems=n=>n.toLocaleString('vi-VN')
+// When a hotel goes under the hammer again, short enough for a card.
+const hotelTime=t=>new Date(t).toLocaleString('vi-VN',{timeZone:'Asia/Ho_Chi_Minh',day:'2-digit',month:'2-digit',hour:'2-digit',minute:'2-digit'})
 function homeFacts(l){
  const {deal}=townMap.status(l,s.me.id,s.listings)
  const owner=l.owner&&s.roster.find(v=>v.id===l.owner)?.name
- const free=l.rates.filter((v,i)=>v&&!l.occupied.includes(i))
- return [l.name,homeKind(l)+(owner?' · Chủ '+owner:'')+(l.address!==l.name?' · '+l.address:''),
-  deal?(deal.end?'Đang đấu giá · ':'Đang rao · ')+deal.price.toLocaleString('vi-VN')+' tem':
-  !l.owner&&l.sale?'Giá '+l.sale.toLocaleString('vi-VN')+' tem':'',
-  free.length?free.length+' phòng trống · từ '+Math.min(...free)+' tem/ngày':''].filter(Boolean)
+ const free=l.rates.filter((v,i)=>v&&!l.occupied.includes(i)),rows=[]
+ if(owner)rows.push(['Chủ nhà',owner])
+ if(deal)rows.push([deal.end?'Đang đấu giá':'Đang rao bán',tems(deal.price),'tem'])
+ else if(l.kind==='hotel'&&!l.owner&&l.retry)rows.push(['Phiên đấu giá tới',hotelTime(l.retry)])
+ else if(!l.owner&&l.sale)rows.push(['Giá bán',tems(l.sale),'tem'])
+ if(deal?.end)rows.push(['Còn lại',Math.max(1,Math.ceil((deal.end-Date.now()-offset)/60000))+' phút'])
+ if(l.kind==='hotel'&&l.owner&&l.end)rows.push(['Đấu giá lại',hotelTime(l.end)])
+ if(free.length)rows.push([free.length+' phòng trống, mỗi ngày từ',tems(Math.min(...free)),'tem'])
+ return {title:l.name,sub:homeKind(l)+(l.address!==l.name?' · '+l.address:''),rows}
 }
+function placeFacts(id){
+ const here=s.online.filter(v=>v.area===id&&!v.hidden).length
+ return {title:sites[id],sub:id===9?'Gặp gỡ, vui chơi, mua sắm':counter[id],rows:here?[['Đang có mặt',here+' người']]:[]}
+}
+// The map moves by itself: traffic, smoke, water. It rests with the page out of sight.
+let mapTimer,hoverAt=0
+function scheduleMapFrame(){
+ if(mapTimer||document.hidden||motionPreference?.matches)return
+ mapTimer=setTimeout(()=>{mapTimer=null;if(s&&district&&!zooming&&!s.me.rehab&&!document.hidden)renderMap()},33)
+}
+if(typeof document!=='undefined')document.addEventListener?.('visibilitychange',()=>{if(!document.hidden&&s&&district)renderMap()})
+let mapSeen=false
 function drawDistrict(){
- const live=s.lots.some(l=>l.kind),lots=live?s.lots:[1,2,3,4,5].map(id=>({id,kind:id===5?'hotel':'house'}))
- const {shown,hidden}=townMap.homes(lots)
- c.imageSmoothingEnabled=false
+ // A phone starts near, where a finger can hit a house.
+ if(!mapSeen){mapSeen=true;if(smallMap())isoTown.look(3,745,375);showMapZoom()}
+ const live=s.lots.some(l=>l.kind),lots=townMap.settled(s.lots)
+ const standing=townLandmark.scene(s.landmarks),chief=live&&s.roster.find(v=>v.id===s.chief)
+ townMap.raise(standing)
+ if(live)townMap.celebrate(commonsUI.occasion())
+ const {shown,hidden}=townMap.homes(lots),homes=shown.filter(h=>h.lot)
+ const now=Date.now()+offset,still=!!motionPreference?.matches,sky=live?skyNow():{dark:0},dark=sky.dark||0
+ const owned=','+homes.filter(h=>h.lot.owner||h.lot.occupied?.length).map(h=>h.lot.id).join()+',',{zoom,x,y}=isoTown.camera
  map.style.imageRendering='pixelated'
- c.drawImage(townMap.background(lots),0,0)
- // A billboard by the lake carries the town's name on the map.
- if(s.town)paintTownSign(c,s.town,1056,586,{letters:false,posts:s.town.slogan?74:52})
- const lit=[...Object.values(townMap.places),...shown.filter(h=>h.lot).map(h=>h.plot)]
- // The square is the brightest spot of the map as well.
- drawSky(1280,720,{pools:[[793,286,118,44,1],...lit.map(p=>[(p.x+p.w/2)*2,(p.y+p.h)*2-4,Math.max(44,p.w*1.15),Math.max(12,p.w*.3),.65])],lifts:[[793,262,130,110,.75],...lit.map(p=>[(p.x+p.w/2)*2,(p.y+p.h*.55)*2,p.w*1.1,p.h*1.1,.55])]},false)
- if(s.town)paintTownSign(c,s.town,1056,586,{boards:false,frozen:true})
- c.textAlign='center';c.font='bold 12px system-ui';c.fillStyle='#fff4dcd9'
- for(const [x,y,label] of townMap.streets){
-  const w=c.measureText(label).width+16
-  r(x*2-w/2,y*2-4,w,14,'#a18c7d')
-  c.fillStyle='#fff4dc';c.fillText(label,x*2,y*2+7)
+ c.save()
+ c.scale(zoom,zoom);c.translate(-x,-y)
+ const ready=isoTown.draw(c,now,{lots,owned,still,dark,rain:sky.weather==='rain',look:sky.look||'summer',chief,hour:sky.shown})
+ if(ready){
+  isoTown.surround(map)
+  if(live)isoTown.wash(c,townSky.seasons[sky.look||'summer'].wash)
+  drawSky(1280,720,{...isoTown.lights(lots,dark),rays:false,wash:false})
+  isoTown.glow(c,dark,still)
+  if(live)isoTown.blessing(c,standing.level,still)
+  if(hovered>=0)isoTown.highlight(c,hovered,lots,still?undefined:now)
  }
- let focus
- const homeSites=new Set(shown.map(h=>h.site))
- for(const [key,plot] of Object.entries(townMap.places)){
-  const id=+key
+ c.restore()
+ // Names and cards keep their size however near the map is.
+ mapPlates=[]
+ if(s.town&&zoom===1)paintTownSign(c,s.town,172,588,{frozen:still})
+ // On a phone the canvas is shrunk a lot, so its letters grow.
+ const small=smallMap(),size=small?Math.round(clamp(9*1280/map.clientWidth,13,30)):zoom>1?13:11,homeSites=new Set(homes.map(h=>h.site)),names=[]
+ for(let id=0;id<=29;id++){
   if(homeSites.has(id)||[2,3,4,7,8].includes(id))continue
-  if(hovered===id)focus={plot}
   const flats=live&&id===1?s.lots.filter(l=>l.kind==='flat'&&l.owner).length:0
-  const label=id===1&&flats?sites[1]+' · '+flats:id===0&&hidden?sites[0]+' · +'+hidden+' nhà':sites[id]
-  mapLabel(id===9?{...plot,y:plot.y+plot.h-60}:plot,label,hovered===id||(id===9?plates.square:undefined),hovered===id)
+  names.push({site:id,label:id===1&&flats?sites[1]+' · '+flats:id===0&&hidden?sites[0]+' · +'+hidden+' nhà':mapNames[id]||sites[id],tone:id===9?plates.square:plates.public})
  }
- for(const {plot,lot,site} of shown){
-  if(!lot)continue
-  const {tag,color}=live?townMap.status(lot,s.me.id,s.listings):{}
-  if(hovered===site)focus={plot,lot}
-  mapLabel(plot,live?lot.name:sites[site],hovered===site||(lot.owner===s.me.id&&live?plates.mine:undefined),hovered===site)
-  if(tag)mapTag(plot,tag,color)
+ for(const {lot,site} of homes)names.push({site,lot,label:live?lot.name:sites[site],tone:lot.owner===s.me.id&&live?plates.mine:undefined,...live?townMap.status(lot,s.me.id,s.listings):{}})
+ if(live)townMap.marks.forEach((mark,i)=>{
+  const site=townMap.MARK+i,busy=mark==='landmark'&&townLandmark.site(s.landmarks)
+  // The empty plot says its name only when it is pointed at.
+  const label=mark==='statue'?chief?'KPT '+chief.name:'':standing.key?townLandmark.kinds[standing.key].name:''
+  if(label||hovered===site)names.push({site,mark,label:label||(mark==='statue'?'Bệ tượng KPT':'Đất xây landmark'),tone:plates.public,...mark==='landmark'&&standing.key?{tag:standing.level?standing.level+' ★'+(busy?' · Nâng cấp':''):'Đang xây',color:busy?'#c77a16':'#a8741a'}:{}})
+ })
+ for(const v of names){
+  const a=townMap.anchor(v.site,lots),top=isoTown.toScreen(a.x,a.top),foot=isoTown.toScreen(a.x,a.foot)
+  v.at={x:top.x,top:top.y,foot:foot.y}
  }
- if(focus){
-  const p=focus.plot
-  c.strokeStyle='#ffcf53';c.lineWidth=3;c.strokeRect(p.x*2+2,p.y*2+2,p.w*2-4,p.h*2-4)
-  if(focus.lot&&live)mapCard(p,homeFacts(focus.lot))
+ names.sort((a,b)=>(a.site===hovered)-(b.site===hovered)||a.at.top-b.at.top)
+ for(const v of names){
+  const {at}=v,focus=v.site===hovered
+  if(at.x<-60||at.x>1340||at.top<-30||at.top>750)continue
+  const top=mapLabel(v.site,at.x,at.top,focus?sites[v.site]||v.label:v.label,focus?plates.hover:v.tone,{...v,tag:small?undefined:v.tag,size:focus?size+1:size,skip:small})
+  if(!focus)continue
+  const since=performance.now()-hoverAt,facts=live&&(v.mark?landmarkUI.facts(v.mark):v.lot?homeFacts(v.lot):commonsUI.facts(v.site)||placeFacts(v.site))
+  if(facts)mapCard({...at,top:top-32},facts,still?1:clamp(since/140,0,1))
+  isoTown.arrow(c,at.x,top,still?undefined:now,since)
  }
- map.style.cursor=hovered>=0?'pointer':'default'
+ map.style.cursor=mapDragged&&mapDrag?'grabbing':hovered>=0?'pointer':zoom>1?'grab':'default'
+ if(live||!ready)scheduleMapFrame()
 }
+// Shorter names for the plates that hang close together.
+const mapNames={9:'Sân khu phố',21:'Bảo trợ',23:'Đấu giá nhà',24:'Đấu giá đồ',28:'Quảng trường'}
 // Homes keep their floor free for the furniture of the owner. Everywhere else has a counter in the middle.
-const homeRooms=[2,3,7,8]
+const homeRooms=[2,3,7,8],isHome=i=>homeRooms.includes(i)||i>=townMap.EXTRA&&i<townMap.MARK
 const roomFiles={}
 // room-<site>.png is 800 x 450, the size of a room. Counters, stages and screens are placed in the middle part, MID from the left. Loaded when somebody first walks in.
-const roomArt=i=>roomFiles[i]??=scenery('assets/retro/room-'+i+'.png')
-const attendants={0:15,1:15,4:15,5:11,6:9,10:11,15:15,16:10,17:9,18:15,21:8,20:9,22:15,23:15,24:15,25:11,26:14}
+// Both hotels share the picture of one lobby.
+const roomArt=i=>i===HOTEL2?roomArt(4):roomFiles[i]??=scenery('assets/retro/room-'+i+'.png')
+const attendants={0:15,1:15,4:15,5:11,6:9,10:11,15:15,16:10,17:9,18:15,21:8,20:9,22:15,23:15,24:15,25:11,26:14,27:9,30:15}
 // The owner's own thing stands on the cabinet at the left wall.
 const MID=160
 const cabinet={x:270,y:84,atX:270}
@@ -153,10 +273,12 @@ const keepsakes={
  8:{id:'tailor',label:'Máy may',...cabinet}
 }
 function hallTarget(i){
- return homeRooms.includes(i)?{id:'counter',x:400,y:64,w:48,h:34,atX:400,atY:150}:{id:'counter',x:400,y:92,w:64,h:42,atX:400,atY:i===11||i===12?192:158}
+ if(i===28)return {id:'counter',x:400,y:190,w:84,h:78,atX:400,atY:296}
+ if(i===29)return {id:'counter',x:400,y:88,w:46,h:44,atX:400,atY:160}
+ return isHome(i)?{id:'counter',x:400,y:64,w:48,h:34,atX:400,atY:150}:{id:'counter',x:400,y:92,w:64,h:42,atX:400,atY:i===11||i===12?192:158}
 }
 function interior(i){
- const home=homeRooms.includes(i),art=home?null:roomArt(i)
+ const home=isHome(i),art=home?null:roomArt(i)
  map.style.imageRendering='pixelated'
  c.imageSmoothingEnabled=false
  const lot=home&&s.live&&s.lots.find(l=>l.id===lotIds[i])
@@ -165,6 +287,7 @@ function interior(i){
  else if(art?.naturalWidth)c.drawImage(art,0,0)
  else r(0,0,800,450,'#d6b985')
  if(s.live&&i===19&&s.park)drawWildlife()
+ if(s.live&&commonsUI.drawRoom(c,i))scheduleIdleFrame(false)
  const prop=keepsakes[i]
  // Furniture put in front of the cabinet hides it, and its mark with it.
  if(prop&&!lot?.furniture?.some(o=>townDecor.kinds[o.k]?.layer==='floor'&&o.placed[1]<2&&o.placed[0]<9&&o.placed[0]+townDecor.size(o.k,o.placed[2])[0]>7)){
@@ -180,7 +303,7 @@ function interior(i){
  }
  if(i===13)paintItem(c,'kick',229,99,22)
  // The sign over the counter turns green when a press on E is enough.
- const t=destination?.target||nearby(),near=t?.id==='counter',top=home?0:i===11||i===12?112:30
+ const t=destination?.target||nearby(),near=t?.id==='counter',top=home?0:i===28?278:i===29?142:i===11||i===12||i===14?112:30
  const low=(text)=>{
   c.font='bold 9px system-ui';c.textAlign='center'
   const w=Math.ceil(c.measureText(text).width)+16
@@ -234,7 +357,7 @@ function openVenue(i){
   content.append(el);return el
  }
  if(i===14){
-  const shrine=add('p','🪔  Đình làng · Cầu an')
+  const shrine=add('p','🪔  Chùa · Cầu an')
   add('button','Thắp hương',()=>{
    shrine.textContent='🕯️  Hương đã thắp. Chúc bạn và gia đình bình an.'
    shrine.animate?.([{opacity:.1},{opacity:1}],{duration:900})
@@ -270,5 +393,8 @@ function openVenue(i){
   const tree=add('h2','🌱')
   add('button','Tưới cây',()=>{tree.textContent='🌳';tree.animate?.([{transform:'scale(.5)'},{transform:'scale(1)'}],{duration:600})})
  }else if(i===22)add('p','Khu nhà ở xã hội đang được quy hoạch. Hiện bạn có thể đăng ký căn hộ tại chung cư.')
+ else if(i===27)add('p','Biển lặng, gió mát. Mời bạn đi dạo dọc bờ cát.')
+ else if(i===28)add('p','Quảng trường của cả phố, đổi áo theo từng mùa lễ hội.')
+ else if(i===29)add('p','Vườn chung của cả phố. Mỗi người trồng một luống nhỏ.')
  else if(i===18)add('p','Phòng truyền thống sẽ trưng bày huy chương, kỷ lục và ảnh kỷ niệm của cư dân.')
 }

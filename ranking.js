@@ -8,7 +8,7 @@ const townRanking = (() => {
     luck: ['Thần Tài', 'Số lần trúng số, lô tô và giải của khu phố', 'Mua vé số, chơi lô tô, chơi trò có giải tài trợ.', 'giải', 'lottery'],
     brain: ['Trí Thức', 'Câu đố trả lời đúng', 'Đố vui của Sóc mỗi ngày và câu đố của hàng xóm.', 'câu', 'quiz'],
     reform: ['Tái Hòa Nhập', 'Số lần làm xong việc ở trại cải tạo', 'Lỡ vào trại thì chăm cây cho xong rồi ra làm người tốt.', 'lần', 'police'],
-    helper: ['Người Tốt Việc Tốt', 'Lượt công ích', 'Nhận việc chung mỗi ngày.', 'lượt', 'home'],
+    helper: ['Người Tốt Việc Tốt', 'Lượt công ích', 'Nhận việc chung mỗi ngày.', 'lượt', 'jobs'],
     gamer: ['Vua Trò Chơi', 'Điểm ném vòng và món nhớ được ở Khu vui chơi', 'Chơi ở Khu vui chơi mỗi ngày.', 'điểm', 'rings'],
     host: ['Chủ Nhà Mến Khách', 'Lượt khách ghi sổ ghé thăm', 'Mở cửa nhà và mời hàng xóm sang chơi.', 'lượt', 'decor'],
   }
